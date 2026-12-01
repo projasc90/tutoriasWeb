@@ -69,14 +69,6 @@ Formato: **Contexto → Error observado → Causa → Solución → Aprendido en
 - **Solución:** al crear un servicio/validador nuevo, añadirlo a la sección "Application (servicios + validadores)" de `Program.cs` en el mismo cambio; verificar con curl el endpoint antes de cerrar.
 - **Aprendido en:** 2026-10-16 (`AdminUserService` olvidado en DI → 500 en smoke).
 
-## GOTCHA-011 — Anclas de la landing en un header compartido
-
-- **Contexto:** tocar `SiteHeader` (`components/landing/currency-toggle.tsx`) o agregar secciones con `id` en `components/landing/`.
-- **Error observado:** los ítems del menú principal "no hacían nada" o llevaban a un lugar inesperado: `#catalogo` no existía (el `id` vivía en el grid de `Mentors`, que solo se renderiza en estado success con tutores) y `#como-funciona` apuntaba a la `SearchCard` del hero, no a `Steps`.
-- **Causa:** el header es global (se usa en `/tutores`, paneles, checkout, `/postular`), pero sus enlaces eran hash puros de la portada; además los `id` se colocaron en ramas condicionales del render.
-- **Solución:** (a) `NAV_ITEMS` separa `href` (ruta real) de `hash`, resuelto con `usePathname()` → `#seccion` en `/` y `/#seccion` en el resto; (b) las rutas que existen como página usan `Link` a esa página (`/tutores`, `/postular`), no a un ancla; (c) el `id` de sección va en la `<section>` de todos los estados de carga/error/vacío; (d) `scroll-mt-24` en cada sección ancla por el header sticky (top ≈ 96 px); (e) sin `href="#"` (renderizar texto si la página no existe).
-- **Aprendido en:** 2026-10-30 (fix de navegación del menú, 0.12.2).
-
 ## GOTCHA-012 — El token de Blob impone su propio `maximumSizeInBytes`
 
 - **Contexto:** validar la subida directa a Vercel Blob (ADR-009) con archivos grandes.
@@ -87,10 +79,10 @@ Formato: **Contexto → Error observado → Causa → Solución → Aprendido en
 
 ## GOTCHA-014 — Npgsql no acepta URIs y las variables PG* vienen incompletas
 
-- **Contexto:** conectar el API a Neon (o a cualquier Postgres gestionado) usando las variables que inyecta la plataforma (`DATABASE_URL`, `PGHOST`, `PGUSER`, …).
-- **Error observado:** (a) `ArgumentException: Format of the initialization string does not conform…` al pasar `postgresql://user:pass@host/db?sslmode=require` a `UseNpgsql`; (b) con solo `PGHOST`/`PGUSER`/`PGPASSWORD` la conexión cae a `localhost` o al usuario del SO.
-- **Causa:** Npgsql **solo** entiende `keyword=value;`; el formato URI es de libpq/psql. Y del entorno solo respeta `PGUSER`, `PGPASSWORD`, `PGSSLCERT`…: **no** lee `PGHOST`, `PGPORT` ni `PGDATABASE`.
-- **Solución:** pasar siempre por `DatabaseConnectionString.Resolve(...)` (prioridad `ConnectionStrings__Default` → `DATABASE_URL` → `POSTGRES_URL` → `PG*`), que normaliza URIs con `NpgsqlConnectionStringBuilder`, decodifica la contraseña (`Uri.UnescapeDataString`) e ignora parámetros del proveedor. En modo migraciones usar la URL directa (`DATABASE_URL_UNPOOLED`).
+- **Contexto:** conectar el API a Neon usando las variables que inyecta la plataforma (`DATABASE_URL`, `PGHOST`, `PGUSER`, …).
+- **Error observado:** (a) `ArgumentException: Format of the initialization string does not conform…` al pasar `postgresql://user:pass@host/db` a `UseNpgsql`; (b) con solo `PGHOST`/`PGUSER`/`PGPASSWORD` cae a `localhost` o al usuario del SO.
+- **Causa:** Npgsql **solo** entiende `keyword=value;` (la URI es de libpq/psql) y del entorno solo respeta `PGUSER`, `PGPASSWORD`, `PGSSLCERT`…: **no** lee `PGHOST`, `PGPORT` ni `PGDATABASE`.
+- **Solución:** pasar siempre por `DatabaseConnectionString.Resolve(...)` (`ConnectionStrings__Default` → `DATABASE_URL` → `POSTGRES_URL` → `PG*`), que normaliza URIs con `NpgsqlConnectionStringBuilder`. En migraciones, la URL directa (`DATABASE_URL_UNPOOLED`).
 - **Aprendido en:** 2026-11-01 (ADR-010, plan `2026-11-01-env-vars-reuse`).
 
 ## GOTCHA-015 — `BLOB_STORE_ID` llega como `store_<id>`; el token puede traerlo también
@@ -101,6 +93,23 @@ Formato: **Contexto → Error observado → Causa → Solución → Aprendido en
 - **Solución:** `VercelBlobConfiguration.ResolveStoreId(token, storeId)` normaliza quitando `store_`, corta el token por el **último** `_` y falla si ambas fuentes discrepan. La validación se ejecuta en el arranque (la factory de DI es perezosa).
 - **Aprendido en:** 2026-11-01 (ADR-010).
 
+## GOTCHA-017 — En Vercel, los `OPTIONS` los responde el edge (no el contenedor)
+
+- **Contexto:** configurar CORS de una API desplegada como **Container** en Vercel, con cabeceras también en ASP.NET (`AllowAnyHeader()`).
+- **Error observado:** `Request header field authorization is not allowed by Access-Control-Allow-Headers in preflight response`. Las rutas públicas funcionan; solo fallan las que llevan `Authorization`.
+- **Causa:** el preflight **no llega al contenedor**. Vercel lo intercepta en el edge y lo responde con las cabeceras de `vercel.json` (regla `headers`), así que el middleware CORS de la aplicación es código muerto en producción.
+- **Cómo confirmarlo:** pedir un path que no matchee la regla (`OPTIONS /health` → `200` del contenedor) y otro que sí (`OPTIONS /api/tutors` → cabeceras del JSON). Si el path inexistente `OPTIONS /nope` devuelve `204` **sin** `Access-Control-Allow-Origin`, el edge está cortando ahí.
+- **Solución:** declarar `Authorization` en `Access-Control-Allow-Headers` de `vercel.json` y usar `source: "/(.*)"` para cubrir todas las rutas (no solo `/api/`). Mantener `Access-Control-Allow-Origin` con el origen **exacto** si hay `Allow-Credentials: true` (con `*` el navegador rechaza). Cambiar el origen exige **redeploy**.
+- **Aprendido en:** 2026-12-01 (panel admin contra el API real; ERR-BE-010).
+
+## GOTCHA-018 — `?? default` no cubre una variable de entorno vacía
+
+- **Contexto:** leer configuración con fallback (`builder.Configuration["X"] ?? "default"`).
+- **Error observado:** el API desplegado emitía JWT sin `iss`/`aud` y rechazaba sus propios tokens (`The audience 'empty' is invalid`), con `appsettings.json` correcto.
+- **Causa:** `IConfiguration` devuelve `""` (no `null`) si la variable existe vacía, y **gana** sobre el JSON; `??` solo cubre `null`. `JwtSecurityToken` omite el claim cuando el valor es nulo o vacío.
+- **Solución:** `string.IsNullOrWhiteSpace` en todos los resolutores (patrón de `JwtSettings`, `DatabaseConnectionString`, `VercelBlobConfiguration`), una sola resolución compartida por emisor y validador, y log de arranque que delate el valor efectivo — en el panel del proveedor una variable vacía es invisible.
+- **Aprendido en:** 2026-12-01 (ERR-BE-011; plan `2026-12-01-jwt-audience-fix`).
+
 ## GOTCHA-016 — `dotnet run` aplica launchSettings y migra la BD local
 
 - **Contexto:** correr migraciones contra Neon desde la máquina de desarrollo.
@@ -109,10 +118,3 @@ Formato: **Contexto → Error observado → Causa → Solución → Aprendido en
 - **Solución:** migrar con `ASPNETCORE_ENVIRONMENT=Production` + `DATABASE_URL_UNPOOLED`, y comprobar que el log diga `desde DATABASE_URL_UNPOOLED (ep-xxx.neon.tech/neondb)`. Desde 0.13.1 el arranque registra host/base y avisa `N migraciones pendientes`. Ver ERR-BE-007.
 - **Aprendido en:** 2026-11-01 (primer deploy real; ERR-FE-005 en el catálogo de frontend).
 
-## GOTCHA-013 — `addgroup`/`adduser` no existen en las imágenes slim de .NET
-
-- **Contexto:** crear un usuario no-root en el stage runtime de `api/Dockerfile` (build en Vercel Container Runtime con buildah).
-- **Error observado:** `/bin/sh: 1: addgroup: not found` → `exit status 127` y `[BUILD_FAILED]`. El stage de build pasa; falla solo el `RUN addgroup ... && adduser ...` del stage final.
-- **Causa:** `adduser`/`addgroup` son del paquete Debian **`adduser`**, que no viene en las imágenes *slim* (y no existe en Ubuntu noble ni en Mariner). Las imágenes oficiales de .NET no los usan.
-- **Solución:** **no crear usuario**. Desde .NET 8 las imágenes `runtime-deps`/`runtime`/`aspnet` ya incluyen `app` (UID/GID **1654**, `APP_UID`), creado con `groupadd`/`useradd` en el template oficial. Basta `USER app` y `COPY --chown=app:app`. Si hiciera falta crear uno, usar `groupadd`/`useradd` (paquete `passwd`/`shadow-utils`), nunca `adduser`.
-- **Aprendido en:** 2026-10-31 (primer deploy a Vercel Container: `addgroup: not found`).

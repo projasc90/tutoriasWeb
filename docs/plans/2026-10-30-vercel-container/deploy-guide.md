@@ -68,8 +68,8 @@ los archivos no pueden vivir en disco.
 |---|---|
 | `PORT` | `8080` ← **crítico**; sin esto todas las rutas devuelven 502 |
 | `ASPNETCORE_ENVIRONMENT` | `Production` |
-| `Jwt__Key` | `openssl rand -base64 48` |
-| `Jwt__Issuer` | `AuraLearn.Api` |
+| `Jwt__Key` | `openssl rand -base64 48` (mínimo 32 caracteres) |
+| `Jwt__Issuer` | `AuraLearn.Api` ← si no la defines aplica este default; **nunca la dejes vacía** |
 | `Cors__Origins` | `https://<proyecto-web>.vercel.app` (separar con `;` si hay más) |
 | `BLOB_STORE_ID` | id del store del paso 1 (conectar el store lo inyecta solo) |
 | `BLOB_READ_WRITE_TOKEN` | token del paso 1 |
@@ -86,6 +86,14 @@ los archivos no pueden vivir en disco.
 > gana sobre `DATABASE_URL` y puede apuntar a una base obsoleta.
 
 5. Deploy y verificar: `curl https://<api>.vercel.app/health` → `Healthy`.
+
+> **JWT (paso 6 de la guía, 0.14.2):** el API emite y valida con la **misma**
+> configuración resuelta en `JwtSettings`. Dos comprobaciones tras el deploy:
+> (a) el log del contenedor debe decir `[auralearn] JWT issuer <valor>` — si dice
+> `AuraLearn.Api` porque `Jwt__Issuer` estaba vacía, aparecerá además un `AVISO`;
+> (b) el token de `POST /api/auth/login` debe llevar `iss` y `aud` al decodificar
+> el payload. Sin `aud`, el API rechaza sus propios tokens con
+> `invalid_token: The audience 'empty' is invalid`. Ver ERR-BE-011.
 
 > **Dos rutas de salud:**
 > - `/health` → *readiness*: proceso vivo **y** PostgreSQL accesible (`503` si la BD no responde).

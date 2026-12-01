@@ -7,9 +7,11 @@ maxLines: 60
 
 # Estado Actual — AuraLearn
 
-**Versión backend:** solución `AuraLearn.slnx` .NET 10 · **Versión frontend:** `0.14.0` (SEMVER en `web/package.json`)
+**Versión backend:** solución `AuraLearn.slnx` .NET 10 · **Versión frontend:** `0.14.2` (SEMVER en `web/package.json`)
 
 ## Completado recientemente
+
+- **JWT sin audiencia → 401 en todo lo autenticado** (`docs/plans/2026-12-01-jwt-audience-fix/`, 0.14.2): con el usuario `admin` logueado, `/api/admin/users` (y cualquier ruta con `[Authorize]`) devolvía `401 Bearer error="invalid_token", error_description="The audience 'empty' is invalid"`. Causa: `builder.Configuration["Jwt:Issuer"] ?? "AuraLearn.Api"` — `??` **solo** cubre `null`, y una variable de entorno definida y **vacía** (`Jwt__Issuer=""`) gana sobre `appsettings.json`; el emisor recibía `""` y `JwtSecurityToken` omitía `iss`/`aud`, así que el API rechazaba sus propios tokens (el login sí devolvía 200/201). Arreglo: `Infrastructure/Configuration/JwtSettings.cs` resuelve una sola vez con `IsNullOrWhiteSpace`, valida la longitud de `Jwt:Key` al arrancar y comparte la instancia entre emisión y validación; el arranque loguea `JWT issuer` y avisa si la variable está vacía. Tests **201/201** (12 nuevos). E2E local con `Jwt__Issuer=""`: `/api/auth/me` 200 y `/api/admin/users` 200 con rol Admin. ERR-BE-011 / GOTCHA-018. **Pendiente manual:** borrar `Jwt__Issuer` vacía en Vercel, redeploy y **re-login**.
 
 - **Cambio de rol desde el panel** (0.14.0): `PATCH /api/admin/users/{id}/role` (`{"role":"Tutor"}`) elimina la dependencia de `psql` para gestionar permisos. Invariante: no se puede quitar el rol Admin al **último** administrador (`USER_ROLE_LAST_ADMIN_REQUIRED`, 422), validada antes de escribir. `400` rol inválido / `404` usuario inexistente / `422 USER_ROLE_UNCHANGED`. El rol viaja en el JWT (8 h) → tras un cambio hay que **volver a iniciar sesión**. Tests **189/189**; smoke E2E con los 7 caminos. El **bootstrap del primer Admin** sigue siendo manual (registrar → `UPDATE users SET role = 3` → re-login), documentado en `deploy-guide.md`.
 
@@ -19,9 +21,7 @@ maxLines: 60
 
 - **API en Vercel Container + Vercel Blob** (`docs/plans/2026-10-30-vercel-container/`, 0.13.0, ADR-009): la API .NET se despliega como **contenedor en Vercel** (Root `api`, Framework Preset `Container`) y los archivos viven en **Vercel Blob** (store privado). Supersede ADR-007 (disco) y ADR-008 (Railway). Claves: `PORT=8080` obligatorio (Vercel enruta a 80 → sin esto 502); `VercelBlobFileStorage` habla la REST de Blob v13 con `HttpClient`; **subida directa** desde el navegador (`web/app/api/blob/upload` emite tokens) + `POST .../attach` valida metadatos reales y propiedad del pathname — evita el **límite de 4.5 MB** (nuestros documentos son 5 MB). Migraciones fuera del contenedor (job `migrate` en CI). Tests **158/158**; lint/tsc/build verdes (22 rutas).
 
-- **Fix de navegación del menú** (0.12.2, 8 archivos): `#catalogo` estaba en el grid de tutores de `Mentors` (solo existe en estado success con resultados) y `#como-funciona` en la `SearchCard` del hero en vez de `Steps`; `SiteHeader` se reutiliza en todo el sitio pero usaba hash de la portada. Ahora `NAV_ITEMS` separa `href`/`hash` y resuelve a `/#seccion` fuera de `/`, "Buscar Tutores" y CTA → `/tutores`, `<a>` interno → `Link`, y `scroll-mt-24` en las secciones ancla. Footer sin `href="#"`. Gates verdes + smoke Playwright.
-
-- **Contenedores + despliegue** (`2026-10-16-deploy-containers/`, 0.12.1, ADR-008 — **superado**): `api/Dockerfile` multi-stage, compose local, CI/CD a Railway + guide. La imagen y el `entrypoint.sh` siguen vigentes; la topología cambió a Vercel.
+- **Contenedores + despliegue** (0.12.1, ADR-008 — **superado**): `api/Dockerfile` multi-stage, compose local, CI/CD a Railway. Imagen y `entrypoint.sh` siguen vigentes; topología en Vercel (ADR-009). **Menú** (0.12.2): `NAV_ITEMS` separa `href`/`hash` (`/#seccion` fuera de `/`) y `scroll-mt-24` en anclas.
 
 - **Panel estudiante + login en reserva + admin de estudiantes** (`2026-10-16-student-panel/`, 0.12.0): panel en `/estudiante/{reservas,monedero}`, login con `?redirect=` anti open-redirect, reservas solo rol Estudiante, `/admin/estudiantes`, landing con API real. Tests 149/149.
 

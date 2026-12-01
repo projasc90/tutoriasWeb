@@ -103,33 +103,39 @@ builder.Services.AddSingleton(new SinpeConfig(
     ReceptorPhone: builder.Configuration["Sinpe:ReceptorPhone"] ?? "88888888"));
 
 // ── Auth (JWT bearer; endpoints en AuthController) ──
-var jwtKey = builder.Configuration["Jwt:Key"]
-    ?? throw new InvalidOperationException("Jwt:Key no configurado");
-var jwtIssuer = builder.Configuration["Jwt:Issuer"] ?? "AuraLearn.Api";
+// Una sola resolución alimenta emisión y validación. Con el patrón anterior
+// ("?? AuraLearn.Api") una variable de entorno vacía (Jwt__Issuer="") se colaba:
+// ?? solo cubre null y el emisor recibía "", de modo que los tokens salían sin
+// iss/aud y el API los rechazaba con `The audience 'empty' is invalid`.
+var jwtSettings = JwtSettings.Resolve(name => builder.Configuration[name]);
+Console.WriteLine($"[auralearn] JWT issuer {jwtSettings.Issuer}");
+
+// Jwt__Issuer definida pero vacía es una configuración rota silenciosa: gana
+// sobre appsettings.json y, sin este aviso, solo se detecta cuando el primer
+// login devuelve un token que el propio API rechaza (401 en todas las rutas
+// autenticadas). Se normaliza arriba; aquí solo se hace visible el origen.
+var rawJwtIssuer = builder.Configuration["Jwt:Issuer"];
+if (rawJwtIssuer is not null && string.IsNullOrWhiteSpace(rawJwtIssuer))
+{
+    Console.WriteLine(
+        "[auralearn] AVISO: Jwt__Issuer está definida pero vacía. " +
+        $"Se usa '{jwtSettings.Issuer}'. Bórrala o dale un valor real.");
+}
 
 // ── Servicios de autenticación ──────────────────────────────────
+builder.Services.AddSingleton(jwtSettings);
 builder.Services.AddScoped<IUserRepository, UserRepository>();
 builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
 builder.Services.AddScoped<RegisterRequestValidator>();
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<TutorApplicationService>();
-builder.Services.AddScoped<IJwtTokenService>(sp =>
-    new JwtTokenService(jwtKey, jwtIssuer));
+builder.Services.AddScoped<IJwtTokenService, JwtTokenService>();
 
 builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
-        options.TokenValidationParameters = new TokenValidationParameters
-        {
-            ValidateIssuer = true,
-            ValidIssuer = jwtIssuer,
-            ValidateAudience = true,
-            ValidAudience = jwtIssuer,
-            ValidateLifetime = true,
-            ValidateIssuerSigningKey = true,
-            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey)),
-        };
+        options.TokenValidationParameters = jwtSettings.CreateValidationParameters();
     });
 builder.Services.AddAuthorization();
 

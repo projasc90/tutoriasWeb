@@ -119,8 +119,16 @@ los archivos no pueden vivir en disco.
 > ambos proyectos apuntan a él. Sin el token, `/api/blob/upload` responde `501` y
 > el navegador cae al multipart clásico (solo válido en local).
 
-4. Deploy. Copiar el dominio final y **añadirlo a `Cors__Origins`** del proyecto
-   `api`, luego redeploy de la API.
+4. Deploy. Copiar el dominio final y **añadirlo en dos sitios** del proyecto
+   `api`, luego redeploy de la API:
+   - la variable `Cors__Origins` (CORS en runtime de ASP.NET);
+   - `api/vercel.json` → `Access-Control-Allow-Origin` **y** la lista
+     `Access-Control-Allow-Headers`. **Esto es obligatorio**: Vercel responde
+     todos los `OPTIONS` en el edge y no los reenvía al contenedor, así que el
+     `AllowAnyHeader()` de `Program.cs` no llega a aplicarse en producción. Si
+     falta `Authorization` en esa lista, el navegador bloquea cualquier llamada
+     autenticada con `Request header field authorization is not allowed`
+     (ver ERR-BE-010).
 
 ## Paso 4 — Migraciones
 

@@ -1,12 +1,17 @@
 {
+  "$schema": "https://openapi.vercel.sh/vercel.json",
   "headers": [
     {
-      "source": "/api/(.*)",
+      "source": "/(.*)",
       "headers": [
-        { "key": "Access-Control-Allow-Credentials", "value": "true" },
         { "key": "Access-Control-Allow-Origin", "value": "https://tutorias-web.vercel.app" },
-        { "key": "Access-Control-Allow-Methods", "value": "GET,OPTIONS,PATCH,DELETE,POST,PUT" },
-        { "key": "Access-Control-Allow-Headers", "value": "X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version" }
+        { "key": "Access-Control-Allow-Credentials", "value": "true" },
+        { "key": "Access-Control-Allow-Methods", "value": "GET,HEAD,OPTIONS,POST,PUT,PATCH,DELETE" },
+        {
+          "key": "Access-Control-Allow-Headers",
+          "value": "Authorization,Content-Type,Accept,Accept-Version,Content-Length,Content-MD5,Date,X-Requested-With,X-Api-Version,X-CSRF-Token"
+        },
+        { "key": "Access-Control-Max-Age", "value": "86400" }
       ]
     }
   ]

@@ -6,7 +6,7 @@ import { OnboardingWizard } from "@/components/onboarding/onboarding-wizard";
 export const metadata: Metadata = {
   title: "Postular como Docente — TutHoras",
   description:
-    "Regístrate como tutor verificado de TutHoras. Completa tu perfil en 4 pasos; nuestro equipo verifica tu título y atestados en ≤48 horas.",
+    "Regístrate como tutor verificado de TutHoras, seas docente de colegio o universidad. Completa tu perfil en 4 pasos; nuestro equipo verifica tu título y atestados en ≤48 horas.",
 };
 
 export default function PostularPage() {
@@ -27,7 +27,7 @@ export default function PostularPage() {
               <p className="mt-4 max-w-md text-body-lg leading-relaxed text-on-surface-variant">
                 Únete a la red académica más prestigiosa de Centroamérica. Solo admitimos
                 al 8% de los postulantes: tu título se verifica contra el registro
-                universitario.
+                de tu institución.
               </p>
 
               <ul className="mt-8 flex flex-col gap-4">

@@ -221,7 +221,7 @@ export default function TutorDetailPage() {
                         <MaterialIcon name="verified" className="text-[14px]" /> Verificado por TutHoras
                       </span>
                     </div>
-                    <p className="text-body-md text-on-surface-variant">{tutor.university}</p>
+                    <p className="text-body-md text-on-surface-variant">{tutor.institution}</p>
                   </div>
                 </div>
               </div>

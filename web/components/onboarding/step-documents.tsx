@@ -103,7 +103,7 @@ export function StepDocuments({
       <header>
         <h2 className="text-headline-sm font-bold text-on-surface">Documentos de verificación</h2>
         <p className="mt-1 text-body-md text-on-surface-variant">
-          Nuestro equipo revisa estos documentos contra el registro de tu universidad.
+          Nuestro equipo revisa estos documentos contra el registro de tu institución.
           Formatos PDF/JPEG/PNG, hasta 5 MB por archivo.
         </p>
       </header>

@@ -6,7 +6,7 @@ const STEPS = [
     number: "1",
     title: "Filtra y Selecciona",
     description:
-      "Busca según tu materia específica, carrera y universidad. Consulta opiniones reales de otros estudiantes, credenciales verificadas y tarifas por hora.",
+      "Busca según tu materia específica, nivel académico e institución. Consulta opiniones reales de otros estudiantes, credenciales verificadas y tarifas por hora.",
     icon: "tune",
     footnote: "Perfiles detallados y muestras de video",
   },

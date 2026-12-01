@@ -10,7 +10,7 @@ public record TutorDto(
     string Name,
     string Credentials,
     string? Specialization,
-    string University,
+    string Institution,
     decimal Rating,
     int Reviews,
     IReadOnlyList<string> Subjects,

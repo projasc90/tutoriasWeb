@@ -56,7 +56,7 @@ public class TutorService(
 
         var dtos = items
             .Select(t => new TutorDto(
-                t.Id, t.Name, t.Credentials, t.Specialization, t.University, t.Rating, t.Reviews,
+                t.Id, t.Name, t.Credentials, t.Specialization, t.Institution, t.Rating, t.Reviews,
                 t.Subjects, t.PriceCrc, t.PriceUsd, t.Bio, t.Featured,
                 slotsMap.TryGetValue(t.Id, out var ns) ? ns : null,
                 TutorPhotoService.PhotoUrlOrNull(t)))
@@ -78,7 +78,7 @@ public class TutorService(
         await slotAvailability.EnsureAheadAsync([id], now, now.AddDays(await BookingHorizonDaysAsync(ct)), ct);
         var nextSlot = await slotRepository.GetNextAvailableStartAsync(id, now, ct);
         return new TutorDto(
-            tutor.Id, tutor.Name, tutor.Credentials, tutor.Specialization, tutor.University,
+            tutor.Id, tutor.Name, tutor.Credentials, tutor.Specialization, tutor.Institution,
             tutor.Rating, tutor.Reviews, tutor.Subjects,
             tutor.PriceCrc, tutor.PriceUsd, tutor.Bio, tutor.Featured,
             nextSlot,

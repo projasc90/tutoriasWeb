@@ -17,7 +17,7 @@ public class TutorsController(TutorService tutorService) : ControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> Search(
         [FromQuery] string? query,
-        [FromQuery] string? university,
+        [FromQuery] string? institution,
         [FromQuery] decimal? minRating,
         [FromQuery] int? priceMin,
         [FromQuery] int? priceMax,
@@ -26,7 +26,7 @@ public class TutorsController(TutorService tutorService) : ControllerBase
         CancellationToken ct = default)
     {
         var criteria = new TutorSearchCriteria(
-            query, university, minRating, priceMin, priceMax, page, pageSize);
+            query, institution, minRating, priceMin, priceMax, page, pageSize);
 
         var result = await tutorService.SearchAsync(criteria, ct);
         return Ok(result);

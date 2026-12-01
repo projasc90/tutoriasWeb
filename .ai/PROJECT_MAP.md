@@ -89,7 +89,8 @@ tutoriasWeb/  (monorepo raíz)
     │   │   ├── tutor-profile.ts     # espejo de TutorProfileDto.cs (perfil editable)
     │   │   └── mentor.ts   #   tipos de los mentores destacados de la landing
     │   ├── data/           # Constantes de filtro de la UI (los datos vienen de la API)
-    │   │   ├── tutors.ts   #   UNIVERSITIES, LEVELS, AVAILABILITIES, RATINGS, DEFAULT_FILTERS
+    │   │   ├── institutions.ts # Fuente única de instituciones (colegios + universidades, agrupadas)
+    │   │   ├── tutors.ts   #   INSTITUTION_OPTIONS, LEVELS, AVAILABILITIES, RATINGS, DEFAULT_FILTERS
     │   │   └── mentors.ts  #   MENTORS de la landing (marketing estático)
     ├── hooks/
     │   ├── use-tutors.ts   # Hook de datos del directorio (estados, AbortController, debounce)

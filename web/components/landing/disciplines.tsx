@@ -69,9 +69,9 @@ const DISCIPLINES: Discipline[] = [
     icon: "school",
     count: "Alto Rendimiento",
     countLabel: "",
-    title: "Preparación PAA & Admisión UCR / TEC",
+    title: "Colegio, PAA & Admisión Universitaria",
     description:
-      "Estrategias probadas de razonamiento lógico-matemático y verbal para obtener puntajes de admisión +700.",
+      "Refuerzo de materias de secundaria y estrategias de razonamiento lógico-matemático y verbal para la PAA y el ingreso a UCR, TEC o UNA.",
     tags: [],
     variant: "featured",
     footer: { label: "Ver programa de preparación", icon: "arrow_forward" },

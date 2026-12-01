@@ -19,6 +19,7 @@ maxLines: 80
 | [ADR-008](#adr-008) | Despliegue: API en contenedor (Railway) + Neon + frontend en Vercel | Superado por ADR-009 | 2026-10-16 |
 | [ADR-009](#adr-009) | API .NET en Vercel Container Runtime + Vercel Blob para archivos | Vigente | 2026-10-30 |
 | [ADR-011](#adr-011) | Marca visible TutHoras con nombres técnicos `AuraLearn.*` intactos | Vigente | 2026-12-01 |
+| [ADR-012](#adr-012) | Colegio y universidad: contrato `institution` sobre columna `university` | Vigente | 2026-12-01 |
 
 ## ADRs supersedidas
 
@@ -200,3 +201,14 @@ Ninguna todavía.
 - **`favicon.ico` no se toca:** es el icono por defecto de `create-next-app` (no contiene la marca). Sustituirlo requiere un asset de diseño real, fuera del alcance del renombre.
 
 **Consecuencias:** el usuario ve TutHoras en toda la UI; el código, la infraestructura y las sesiones existentes siguen funcionando sin migración. La divergencia marca/código queda documentada aquí y en `.ai/CONTEXT_INDEX.md` para que futuras sesiones no la traten como deuda accidental. Una segunda fase, si se decide, renombraría solución, proyectos, namespaces y CI de forma atómica.
+
+## ADR-012
+
+**Título:** Colegio y universidad: contrato `institution` sobre columna `university`
+**Estado:** Vigente · **Fecha:** 2026-12-01
+
+**Contexto:** el producto nació como red de tutorías universitarias y el campo del tutor se llamaba `University` en entidad, 3 DTOs, criterio de búsqueda y query param. Ahora atiende también colegios, así que ese nombre miente sobre el dominio. La columna física es `university` con el índice `ix_tutors_university_rating`.
+
+**Decisión:** renombrar el contrato a `Institution` (`?institution=`) y **conservar la columna y el índice** con `.HasColumnName("university")`; el nombre de columna es detalle de persistencia y renombrarlo exigiría DDL en producción sin beneficio para el usuario. **Sin migración**: se generó y descartó una, porque EF la llenaba con 24 `UpdateData` sobre `subjects` (drift de seed preexistente) que habría reescrito filas de `tutors`. Instituciones en una **fuente única** (`web/lib/data/institutions.ts`) usada por wizard (`<optgroup>`), perfil y filtro.
+
+**Consecuencias:** contrato veraz, sin downtime ni migración; 201 tests en verde. Es **breaking**: `?university=` viejo devuelve resultados sin filtrar y el JSON ya no trae `university`. `web` y `api` salen del mismo push, así que la ventana es de segundos. Queda como deuda preexistente el drift de `subjects` en `HasData` vs snapshot.

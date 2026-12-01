@@ -6,7 +6,7 @@ import { MaterialIcon } from "@/components/material-icon";
 import { SiteHeader } from "@/components/landing/currency-toggle";
 import { useTutors } from "@/hooks/use-tutors";
 import { tutorPhotoUrl } from "@/lib/api";
-import { AVAILABILITIES, DEFAULT_FILTERS, LEVELS, RATINGS, UNIVERSITIES } from "@/lib/data/tutors";
+import { ALL_INSTITUTIONS, AVAILABILITIES, DEFAULT_FILTERS, INSTITUTION_OPTIONS, LEVELS, RATINGS } from "@/lib/data/tutors";
 import { applySort } from "@/lib/filters";
 import { formatSlotEsCr } from "@/lib/time";
 import type { FilterState, SortOption, Tutor } from "@/lib/types/tutor";
@@ -18,7 +18,7 @@ export default function TutoresPage() {
   // Datos reales del backend (GET /api/tutors) con debounce y abort automático.
   const { state, reload } = useTutors({
     query: filters.query || undefined,
-    university: filters.university,
+    institution: filters.institution,
     minRating: filters.minRating === "Cualquiera" ? undefined : parseFloat(filters.minRating),
     priceMin: filters.priceMin > 0 ? filters.priceMin : undefined,
     priceMax: filters.priceMax < 25000 ? filters.priceMax : undefined,
@@ -135,19 +135,21 @@ function FilterSidebar({
   return (
     <div className="flex flex-col gap-6 rounded-xl bg-surface-container-lowest p-5 shadow-sm">
       <div>
-        <h3 className="mb-3 text-title-md font-bold text-on-surface">Universidad</h3>
+        <h3 className="mb-3 text-title-md font-bold text-on-surface">Institución</h3>
         <div className="flex flex-col gap-2">
-          {UNIVERSITIES.map((uni) => (
-            <label key={uni} className="flex cursor-pointer items-center gap-2.5">
+          {INSTITUTION_OPTIONS.map((inst) => (
+            <label key={inst} className="flex cursor-pointer items-center gap-2.5">
               <input
                 type="radio"
-                name="university"
-                value={uni}
-                checked={filters.university === uni}
-                onChange={() => onChange({ ...filters, university: uni })}
+                name="institution"
+                value={inst}
+                checked={filters.institution === inst}
+                onChange={() => onChange({ ...filters, institution: inst })}
                 className="h-4 w-4 accent-primary"
               />
-              <span className="text-body-md text-on-surface">{uni}</span>
+              <span className="text-body-md text-on-surface">
+                {inst === ALL_INSTITUTIONS ? "Todas" : inst}
+              </span>
             </label>
           ))}
         </div>
@@ -301,7 +303,7 @@ function TutorCard({ tutor }: { tutor: Tutor }) {
               )}
             </div>
             <p className="text-primary text-label-md font-semibold">{tutor.credentials}</p>
-            <p className="text-label-sm text-on-surface-variant">{tutor.university}</p>
+            <p className="text-label-sm text-on-surface-variant">{tutor.institution}</p>
             <div className="mt-1 flex items-center gap-1">
               <MaterialIcon name="star" filled className="text-tertiary text-[14px]" />
               <span className="text-xs font-bold text-on-surface">{tutor.rating.toFixed(2)}</span>

@@ -51,7 +51,7 @@ export function OnboardingWizard() {
   const [phase, setPhase] = useState<Phase>("loading");
   const [step, setStep] = useState(0);
   const [account, setAccount] = useState<AccountData>({ fullName: "", email: "", password: "" });
-  const [profile, setProfile] = useState<ProfileData>({ credentials: "", specialization: "", university: "", bio: "" });
+  const [profile, setProfile] = useState<ProfileData>({ credentials: "", specialization: "", institution: "", bio: "" });
   const [subjects, setSubjects] = useState<SubjectsData>({ subjects: [], priceCrc: 0 });
   const [documents, setDocuments] = useState<DocumentsData>(EMPTY_DOCUMENTS);
   const [accountError, setAccountError] = useState<string | null>(null);
@@ -125,7 +125,7 @@ export function OnboardingWizard() {
         fullName: account.fullName,
         credentials: profile.credentials,
         specialization: profile.specialization.trim() || null,
-        university: profile.university,
+        institution: profile.institution,
         bio: profile.bio,
         subjects: subjects.subjects,
         priceCrc: subjects.priceCrc,

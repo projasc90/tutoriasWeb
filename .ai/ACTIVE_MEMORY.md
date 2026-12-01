@@ -9,33 +9,39 @@ maxLines: 120
 
 > Máximo 5 entradas. La más reciente arriba con detalle completo; las anteriores resumen en tabla compacta.
 
-## Sprint actual — Marca visible TutHoras (0.15.0)
+## Sprint actual — Colegio y universidad (0.16.0)
 
 **Periodo:** 2026-12-01
-**Versión:** frontend 0.15.0 · ADR-011
+**Versión:** backend .NET 10 · frontend 0.16.0 · ADR-012
 
 ### Hecho
-- Renombre **solo visual** de la marca AuraLearn → **TutHoras** en `web/`: `metadata`
-  (`layout.tsx`, `postular`), `SiteHeader`/`Logo` (monograma `A` → `T`), footer,
-  landing, login, registro, checkout (SINPE/IBAN), paneles admin/tutor/estudiante,
-  onboarding y comentarios de tokens.
-- Los **nombres legales** siguen la marca: `TutHoras Costa Rica`,
-  `TutHoras Centroamérica S.A.`, `© TutHoras, S.A.`
-- **Decisión clave (ADR-011):** no se renombró nada técnico — namespaces y proyectos
-  `AuraLearn.*`, `AuraLearn.slnx`, CI, Dockerfiles, `AUTH_STORAGE_KEY` ni
-  `metadataBase`. Renombrar la clave de `localStorage` forzaría un logout masivo y
-  renombrar la solución cambia rutas de build/CI sin beneficio visible.
+- **Reposicionamiento:** TutHoras ya no es solo universitario; atiende colegio y
+  universidad. Copy ajustado en metadata, hero, footer, trust strip (nuevo MEP),
+  rigor, FAQ, steps, disciplina destacada, CTA de tutores y `/postular`, más
+  **1 testimonio de colegio** (grid a 4 columnas).
+- **Contrato breaking (ADR-012):** `University` → `Institution` en `Tutor`, 3 DTOs,
+  `TutorSearchCriteria` y `GET /api/tutors?institution=`. **Sin migración**: el
+  `DbContext` conserva `.HasColumnName("university")` y el índice
+  `ix_tutors_university_rating`, así que la BD no cambia.
+- **Registro de docentes de colegio:** nueva fuente única
+  `web/lib/data/institutions.ts` (6 universidades + MEP, Colegio Científico,
+  Colegio del Mundo Unido, Escuela Americana, Otro) usada por el wizard
+  (`<optgroup>`), el perfil del tutor y el filtro del directorio. `LEVELS` suma
+  «Colegio (Secundaria)».
+- **Verificado:** 201/201 tests, `dotnet build` 0 warnings, lint 0 errores,
+  `tsc` limpio, build 22 rutas y smoke real `?institution=UCR` → 6 tutores.
 
 ### En curso
-- Nada abierto. Verificación: `grep -rn "AuraLearn" web/app web/components web/lib`
-  solo devuelve los 6 casos intencionales (4 DTOs del backend, `metadataBase`,
-  `auralearn.auth`).
+- Nada abierto.
 
 ### Siguientes pasos
-- Sustituir `favicon.ico` (hoy es el icono por defecto de `create-next-app`) cuando
-  exista el asset de diseño de TutHoras.
-- Cuando haya dominio definitivo, actualizar `metadataBase`.
-- Fase opcional: renombrar solución, proyectos, namespaces y CI de forma atómica.
+- **Deuda preexistente:** `has-pending-model-changes` sigue reportando drift por
+  `HasData` (`[...]`) vs snapshot (`new List<string>`), que EF lee como cambio de
+  seed en `subjects`. Alinearlo en una tarea aparte.
+- El filtro `level` sigue sin enviarse al API (limitación previa).
+- Migrar la columna `university` a `institution` si se quiere coherencia total
+  (requiere DDL y ventana de despliegue).
+
 
 ## Anterior — JWT sin audiencia: 401 en todo lo autenticado (0.14.2)
 
@@ -75,6 +81,7 @@ del primer deploy: 42P01 por `dotnet run` cargando `appsettings.Development.json
 
 | Fecha | Ámbito | Resumen |
 |-------|--------|---------|
+| 2026-12-01 | Frontend | Marca visible TutHoras (0.15.0, ADR-011): renombre solo visual en `web/`, sin tocar namespaces, `AUTH_STORAGE_KEY` ni `metadataBase` |
 | 2026-12-01 | Backend | JWT sin audiencia (0.14.2): `JwtSettings` resuelve con `IsNullOrWhiteSpace` y valida `Jwt:Key` al arrancar. Tests 201/201 |
 | 2026-12-01 | Infra | CORS del API en Vercel (0.14.1): el preflight lo responde el edge desde `vercel.json`, no `Program.cs` |
 | 2026-10-30 | Infra | API en Vercel Container + Vercel Blob (0.13.0, ADR-009): `PORT=8080` obligatorio, `VercelBlobFileStorage` REST v13, subida directa desde el navegador (evita el límite de 4.5 MB). Tests 158/158 |

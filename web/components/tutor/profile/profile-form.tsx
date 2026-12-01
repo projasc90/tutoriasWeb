@@ -10,13 +10,13 @@
 import { useMemo, useState, forwardRef } from "react";
 import { MaterialIcon } from "@/components/material-icon";
 import { Field, inputClass } from "@/components/onboarding/shared";
+import { INSTITUTION_GROUPS, institutionsByGroup } from "@/lib/data/institutions";
 import { normalizeSubject, suggestSubjectCorrection } from "@/lib/subjects";
 import type {
   TutorProfile,
   UpdateTutorProfilePayload,
 } from "@/lib/types/tutor-profile";
 
-const UNIVERSITIES = ["UCR", "TEC", "UNA", "LEAD", "ULACIT", "U Latina", "Otra"];
 const SUGGESTED = [
   "Cálculo I", "Cálculo II", "Álgebra Lineal", "Física I", "Química Orgánica",
   "Python", "Estadística", "Econometría", "Estructuras de Datos", "TOEFL",
@@ -28,7 +28,7 @@ const CRC_PER_USD = 520;
 type FormState = {
   credentials: string;
   specialization: string;
-  university: string;
+  institution: string;
   bio: string;
   subjects: string[];
   priceCrc: string;
@@ -37,7 +37,7 @@ type FormState = {
 const toForm = (p: TutorProfile): FormState => ({
   credentials: p.credentials,
   specialization: p.specialization ?? "",
-  university: p.university,
+  institution: p.institution,
   bio: p.bio,
   subjects: p.subjects,
   priceCrc: String(p.priceCrc),
@@ -95,7 +95,7 @@ export function ProfileForm({
     const next: typeof errors = {};
     if (form.credentials.trim().length < 3) next.credentials = "Ingresa tu título o credencial.";
     if (form.specialization.length > 100) next.specialization = "Máximo 100 caracteres.";
-    if (!form.university) next.university = "Selecciona tu universidad.";
+    if (!form.institution) next.institution = "Selecciona tu colegio o universidad.";
     if (form.subjects.length === 0) next.subjects = "Agrega al menos una materia.";
     if (!priceNumber || priceNumber < 1000) next.priceCrc = "Ingresa una tarifa válida (mínimo ₡1.000).";
     if (priceNumber > 50000) next.priceCrc = "La tarifa máxima es ₡50.000 por hora.";
@@ -110,7 +110,7 @@ export function ProfileForm({
     onSave({
       credentials: form.credentials.trim(),
       specialization: form.specialization.trim() || null,
-      university: form.university,
+      institution: form.institution,
       bio: form.bio.trim(),
       subjects: form.subjects,
       priceCrc: priceNumber,
@@ -177,22 +177,26 @@ export function ProfileForm({
         />
       </Field>
 
-      <Field label="Universidad de procedencia" htmlFor="profile-university" error={errors.university}>
+      <Field label="Institución de procedencia" htmlFor="profile-institution" error={errors.institution}>
         <div className="relative">
           <select
-            id="profile-university"
-            value={form.university}
-            onChange={(e) => setForm((f) => ({ ...f, university: e.target.value }))}
-            aria-invalid={!!errors.university}
-            className={`${inputClass} appearance-none pr-10 ${form.university ? "" : "text-outline"}`}
+            id="profile-institution"
+            value={form.institution}
+            onChange={(e) => setForm((f) => ({ ...f, institution: e.target.value }))}
+            aria-invalid={!!errors.institution}
+            className={`${inputClass} appearance-none pr-10 ${form.institution ? "" : "text-outline"}`}
           >
             <option value="" disabled>
-              Selecciona una universidad
+              Selecciona tu colegio o universidad
             </option>
-            {UNIVERSITIES.map((u) => (
-              <option key={u} value={u}>
-                {u}
-              </option>
+            {INSTITUTION_GROUPS.map((group) => (
+              <optgroup key={group} label={group}>
+                {institutionsByGroup(group).map((i) => (
+                  <option key={i.value} value={i.value}>
+                    {i.value}
+                  </option>
+                ))}
+              </optgroup>
             ))}
           </select>
           <MaterialIcon
@@ -317,7 +321,7 @@ export function ProfileForm({
           id="profile-bio"
           rows={5}
           maxLength={1000}
-          placeholder="Ej. 8 años de experiencia en tutoría universitaria…"
+          placeholder="Ej. 8 años de experiencia en tutoría de colegio y universidad…"
           value={form.bio}
           onChange={(e) => setForm((f) => ({ ...f, bio: e.target.value }))}
           aria-invalid={!!errors.bio}

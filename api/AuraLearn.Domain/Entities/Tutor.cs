@@ -22,8 +22,8 @@ public class Tutor
     /// <summary>Especialización o énfasis del título (opcional; ej. "Matemática Aplicada").</summary>
     public string? Specialization { get; set; }
 
-    /// <summary>Institución de procedencia (UCR, TEC, UNA, LEAD, ...).</summary>
-    public required string University { get; set; }
+    /// <summary>Institución de procedencia (colegio o universidad).</summary>
+    public required string Institution { get; set; }
 
     /// <summary>Valoración promedio (0-5).</summary>
     public decimal Rating { get; set; }

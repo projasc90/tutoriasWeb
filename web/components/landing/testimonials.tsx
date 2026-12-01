@@ -26,6 +26,14 @@ const TESTIMONIALS = [
     initials: "FE",
     avatarTone: "bg-secondary-fixed text-on-secondary-fixed",
   },
+  {
+    quote:
+      "Estaba en décimo año y las clases de Química del colegio no me alcanzaban. Con dos sesiones por semana subí de 65 a 91 en el trimestre. Mis papás pagaron con SINPE sin enredos.",
+    name: "Valeria Jiménez",
+    context: "Colegio Científico · Décimo año",
+    initials: "VJ",
+    avatarTone: "bg-tertiary-fixed text-on-tertiary-fixed",
+  },
 ];
 
 export function Testimonials() {
@@ -40,7 +48,7 @@ export function Testimonials() {
             decisivos.
           </SectionSubtitle>
         </header>
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
           {TESTIMONIALS.map((t) => (
             <article
               key={t.name}

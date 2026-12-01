@@ -6,16 +6,31 @@
  * las opciones de la UI de filtros.
  */
 
+import { INSTITUTIONS } from "@/lib/data/institutions";
 import type { FilterState } from "@/lib/types/tutor";
 
-export const UNIVERSITIES = ["Todas", "UCR", "TEC", "UNA", "LEAD", "ULACIT", "U Latina"];
-export const LEVELS = ["Todos", "Grado", "Bachillerato Internacional", "Examen de Admisión", "Posgrado"];
+/** Opción "sin filtro" del directorio; el resto sale de la fuente única. */
+export const ALL_INSTITUTIONS = "Todas";
+
+export const INSTITUTION_OPTIONS = [
+  ALL_INSTITUTIONS,
+  ...INSTITUTIONS.map((i) => i.value),
+];
+
+export const LEVELS = [
+  "Todos",
+  "Colegio (Secundaria)",
+  "Bachillerato Internacional",
+  "Examen de Admisión",
+  "Grado",
+  "Posgrado",
+];
 export const AVAILABILITIES = ["Cualquiera", "Hoy", "Esta semana", "Fines de semana"];
 export const RATINGS = ["Cualquiera", "4.5+", "4.0+", "3.5+"];
 
 export const DEFAULT_FILTERS: FilterState = {
   query: "",
-  university: "Todas",
+  institution: ALL_INSTITUTIONS,
   level: "Todos",
   availability: "Cualquiera",
   minRating: "Cualquiera",

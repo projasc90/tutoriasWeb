@@ -17,7 +17,7 @@ public class SubmitTutorApplicationValidator : AbstractValidator<SubmitTutorAppl
         RuleFor(r => r.FullName).NotEmpty().MaximumLength(200);
         RuleFor(r => r.Credentials).NotEmpty().MaximumLength(200);
         RuleFor(r => r.Specialization).MaximumLength(100);
-        RuleFor(r => r.University).NotEmpty().MaximumLength(100);
+        RuleFor(r => r.Institution).NotEmpty().MaximumLength(100);
         RuleFor(r => r.Bio).NotEmpty().MaximumLength(1000);
         RuleFor(r => r.Subjects).NotEmpty().Must(s => s.Count <= 8)
             .WithMessage("Se permiten entre 1 y 8 materias");
@@ -62,7 +62,7 @@ public class TutorApplicationService(
             existing.Name = request.FullName;
             existing.Credentials = request.Credentials;
             existing.Specialization = request.Specialization;
-            existing.University = request.University;
+            existing.Institution = request.Institution;
             existing.Bio = request.Bio;
             existing.Subjects = [.. request.Subjects.Select(SubjectNormalizer.Normalize)];
             existing.PriceCrc = request.PriceCrc;
@@ -82,7 +82,7 @@ public class TutorApplicationService(
             Name = request.FullName,
             Credentials = request.Credentials,
             Specialization = request.Specialization,
-            University = request.University,
+            Institution = request.Institution,
             Bio = request.Bio,
             Subjects = [.. request.Subjects.Select(SubjectNormalizer.Normalize)],
             PriceCrc = request.PriceCrc,
@@ -179,7 +179,7 @@ public class TutorApplicationService(
 
     private static AdminTutorApplicationDto ToAdminDto(Tutor t, IReadOnlyList<TutorDocument> docs) =>
         new(
-            t.Id, t.UserId ?? Guid.Empty, t.Name, t.Credentials, t.Specialization, t.University, t.Bio,
+            t.Id, t.UserId ?? Guid.Empty, t.Name, t.Credentials, t.Specialization, t.Institution, t.Bio,
             t.Subjects, t.PriceCrc, t.PriceUsd, t.VerificationStatus.ToString(), t.CreatedAt,
             [.. docs.Select(d => new TutorDocumentItemDto(d.Id, d.Kind, d.FileName, d.ContentType, d.SizeBytes, d.UploadedAt))]);
 

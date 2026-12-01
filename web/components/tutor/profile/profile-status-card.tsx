@@ -51,7 +51,7 @@ export function ProfileStatusCard({ profile }: { profile: TutorProfile }) {
     {
       icon: "verified_user",
       title: "Revisión de credenciales",
-      body: "Verificamos tu título contra el registro universitario (≤48 h).",
+      body: "Verificamos tu título contra el registro de tu institución (≤48 h).",
       state: verified ? ("done" as const) : ("current" as const),
     },
     {

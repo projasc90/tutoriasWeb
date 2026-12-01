@@ -48,8 +48,9 @@ export function SiteFooter() {
               </span>
             </div>
             <p className="max-w-xs text-body-md text-on-surface-variant">
-              La primera red de tutorías universitarias con verificación de
-              credenciales y pago instantáneo en colones costarricenses.
+              La primera red de tutorías para colegio y universidad con
+              verificación de credenciales y pago instantáneo en colones
+              costarricenses.
             </p>
             <div className="flex flex-col gap-2 pt-2">
               <span className="inline-flex items-center gap-2 text-label-md text-on-surface-variant">

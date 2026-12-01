@@ -28,7 +28,7 @@ public class TutorProfileServiceTests
         Name = "Dra. Ana Mora",
         Credentials = "PhD Matemáticas",
         Specialization = "Matemática Aplicada",
-        University = "UCR",
+        Institution = "UCR",
         Rating = 4.9m,
         Reviews = 12,
         Subjects = ["Cálculo I", "Álgebra Lineal"],
@@ -43,7 +43,7 @@ public class TutorProfileServiceTests
     private static UpdateTutorProfileRequest CreateValidRequest() => new(
         Credentials: "PhD Matemáticas",
         Specialization: "Estadística Aplicada",
-        University: "UCR",
+        Institution: "UCR",
         Bio: "10 años de experiencia en tutoría universitaria.",
         Subjects: ["Cálculo I", "Estadística"],
         PriceCrc: 15000,
@@ -67,7 +67,7 @@ public class TutorProfileServiceTests
         Assert.Equal("Dra. Ana Mora", profile.Name);
         Assert.Equal("PhD Matemáticas", profile.Credentials);
         Assert.Equal("Matemática Aplicada", profile.Specialization);
-        Assert.Equal("UCR", profile.University);
+        Assert.Equal("UCR", profile.Institution);
         Assert.Equal(2, profile.Subjects.Count);
         Assert.Equal(nameof(VerificationStatus.Verified), profile.VerificationStatus);
     }
@@ -100,7 +100,7 @@ public class TutorProfileServiceTests
         Assert.True(result.IsUpdated);
         Assert.Equal("Estadística Aplicada", tutor.Specialization);
         Assert.Equal("PhD Matemáticas", tutor.Credentials);
-        Assert.Equal("UCR", tutor.University);
+        Assert.Equal("UCR", tutor.Institution);
         Assert.Equal(15000, tutor.PriceCrc);
         Assert.Equal(29, tutor.PriceUsd);
         // Materias normalizadas: primera letra mayúscula, conectores en minúscula.

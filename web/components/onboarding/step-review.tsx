@@ -48,7 +48,7 @@ export function StepReview({
         {profile.specialization ? (
           <Row label="Especialización" value={profile.specialization} />
         ) : null}
-        <Row label="Universidad" value={profile.university} />
+        <Row label="Institución" value={profile.institution} />
         <div className="flex flex-col gap-1">
           <dt className="text-label-sm font-semibold uppercase tracking-wider text-on-surface-variant">
             Materias
@@ -98,7 +98,7 @@ export function StepReview({
         />
         <span className="text-body-md text-on-surface">
           Declaro que mi título y credenciales son auténticos y acepto que TutHoras los
-          verifique contra el registro de mi universidad y el colegio profesional.
+          verifique contra el registro de mi institución y el colegio profesional.
         </span>
       </label>
 

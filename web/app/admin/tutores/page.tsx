@@ -55,7 +55,7 @@ export default function AdminTutoresPage() {
             Verificación de tutores
           </h1>
           <p className="text-body-md text-on-surface-variant">
-            Revisa títulos y atestados contra el registro universitario. Promesa: decisión en ≤48 h.
+            Revisa títulos y atestados contra el registro institucional. Promesa: decisión en ≤48 h.
           </p>
         </header>
 

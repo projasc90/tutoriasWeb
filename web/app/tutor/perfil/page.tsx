@@ -2,7 +2,7 @@
 
 /**
  * Panel del Profesor — Mi Perfil (Stitch 05). Datos de alta del tutor:
- * título académico, especialización, universidad, materias, tarifas y bio,
+ * título académico, especialización, institución, materias, tarifas y bio,
  * con tarjeta de estado de verificación. Cualquier usuario autenticado con
  * postulación puede editarlo (el backend responde 404 si no tiene fila).
  */

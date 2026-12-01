@@ -93,7 +93,7 @@ export function ApplicationCard({
             {application.specialization ? ` — ${application.specialization}` : ""}
           </p>
           <p className="text-label-sm text-on-surface-variant">
-            {application.university} · postuló el {submitted}
+            {application.institution} · postuló el {submitted}
           </p>
         </div>
       </div>

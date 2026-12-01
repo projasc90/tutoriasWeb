@@ -46,7 +46,7 @@ export function Hero() {
             <div className="mb-6 inline-flex items-center gap-2.5 rounded-full bg-surface-container-low px-3.5 py-1.5 text-primary shadow-sm">
               <span className="h-2 w-2 rounded-full bg-primary animate-pulse" />
               <span className="text-label-md tracking-wide font-semibold">
-                La red #1 de tutorías universitarias verificadas UCR · TEC · UNA
+                La red #1 de tutorías verificadas para colegio y universidad
               </span>
             </div>
             <h1 className="mb-5 max-w-2xl text-display-lg font-extrabold tracking-tight text-on-surface text-4xl sm:text-5xl lg:text-6xl">
@@ -54,9 +54,9 @@ export function Hero() {
               <span className="text-primary">profesores de élite</span>.
             </h1>
             <p className="mb-8 max-w-xl text-body-lg leading-relaxed text-on-surface-variant">
-              Tutorías personalizadas 1-a-1 online con docentes universitarios
-              certificados, pizarra digital sincronizada y pago seguro en colones
-              (SINPE Móvil) o dólares.
+              Tutorías personalizadas 1-a-1 online para colegio y universidad, con
+              docentes certificados, pizarra digital sincronizada y pago seguro en
+              colones (SINPE Móvil) o dólares.
             </p>
             <SearchCard />
             <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-on-surface-variant text-sm font-semibold">

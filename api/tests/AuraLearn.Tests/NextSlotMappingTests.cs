@@ -16,7 +16,7 @@ public class NextSlotMappingTests
         Id = id,
         Name = "Test Tutor",
         Credentials = "M.Sc.",
-        University = "UCR",
+        Institution = "UCR",
         Rating = 4.9m,
         Reviews = 10,
         Subjects = ["Cálculo I"],

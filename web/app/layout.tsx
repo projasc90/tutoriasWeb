@@ -20,12 +20,12 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "TutHoras — Tutorías universitarias verificadas",
+  title: "TutHoras — Tutorías para colegio y universidad",
   description:
-    "Tutorías personalizadas 1-a-1 online con docentes universitarios certificados de la UCR, TEC, UNA y LEAD. Pizarra digital, SINPE Móvil y garantía de satisfacción.",
+    "Tutorías personalizadas 1-a-1 online para estudiantes de colegio y universidad, con docentes certificados de las principales instituciones de Costa Rica. Pizarra digital, SINPE Móvil y garantía de satisfacción.",
   metadataBase: new URL("https://auralearn.cr"),
   openGraph: {
-    title: "TutHoras — Plataforma de Tutorías Universitarias de Alto Rigor",
+    title: "TutHoras — Tutorías de Alto Rigor para Colegio y Universidad",
     description:
       "Domina tus materias más difíciles con profesores de élite. Reserva en menos de 2 minutos y paga en colones o dólares.",
     locale: "es_CR",

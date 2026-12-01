@@ -12,7 +12,7 @@ export type Tutor = {
   credentials: string;
   /** Especialización o énfasis del título (opcional). */
   specialization: string | null;
-  university: string;
+  institution: string;
   rating: number;
   reviews: number;
   subjects: string[];
@@ -28,7 +28,7 @@ export type Tutor = {
 
 export type FilterState = {
   query: string;
-  university: string;
+  institution: string;
   level: string;
   availability: string;
   minRating: string;

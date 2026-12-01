@@ -12,10 +12,10 @@ maxLines: 100
 | Término | Definición |
 |---------|------------|
 | **Tutoría** | Sesión 1-a-1 online entre un estudiante y un tutor verificado, con pizarra digital. |
-| **Tutor** | Docente universitario o profesional verificado que imparte tutorías. Rol `TUTOR`. |
+| **Tutor** | Docente de colegio, universitario o profesional verificado que imparte tutorías. Rol `TUTOR`. |
 | **Estudiante** | Usuario que reserva y paga sesiones. Rol `ESTUDIANTE`. |
 | **Admin** | Usuario con permisos de gestión de plataforma. Rol `ADMIN`. |
-| **Verificación de credenciales** | Proceso de revisión de atestados y títulos del tutor contra el registro universitario (UCR, TEC, UNA, LEAD). |
+| **Verificación de credenciales** | Proceso de revisión de atestados y títulos del tutor contra el registro de su institución (colegio o universidad). |
 | **Atestado** | Certificado de antecedentes/acreditación profesional presentado por el tutor. |
 | **SINPE Móvil** | Sistema de pagos instantáneos de Costa Rica; método principal de pago en colones. |
 | **Comprobante SINPE** | Notificación/receipt de la transferencia; el backend valida su firma digital. |
@@ -26,8 +26,8 @@ maxLines: 100
 | **Garantía 15'** | Si en los primeros 15 minutos el enfoque no encaja, se reasigna o reembolsa. |
 | **Reprogramación** | Cambio de horario implementado como cancelar + crear nueva reserva (decisión 2026-10-01): sin PATCH reschedule para no desincronizar el comprobante pagado. Con ≥12 h de anticipación la cancelación acredita el monedero. |
 | **Monedero** | Saldo acreditado en la cuenta del estudiante tras cancelaciones. |
-| **Institución** | Universidad de procedencia: UCR, TEC, UNA, LEAD (y extendedas: ULACIT, U Latina). |
-| **Nivel académico** | Grado, Bachillerato Internacional (IB), Examen de Admisión (PAA), Posgrado. |
+| **Institución** | Colegio o universidad de procedencia del tutor. Campo `institution` del contrato (la columna física sigue llamándose `university`, ver ADR-012). |
+| **Nivel académico** | Colegio (Secundaria), Bachillerato Internacional (IB), Examen de Admisión (PAA), Grado, Posgrado. |
 | **PAA** | Prueba de Aptitud Académica (admisión UCR/TEC). |
 
 ## Técnicos

@@ -5,7 +5,7 @@ namespace AuraLearn.Application.Interfaces;
 /// <summary>Criterios de búsqueda del catálogo de tutores.</summary>
 public record TutorSearchCriteria(
     string? Query,
-    string? University,
+    string? Institution,
     decimal? MinRating,
     int? PriceMinCrc,
     int? PriceMaxCrc,

@@ -25,7 +25,7 @@ export type Tutor = {
   credentials: string;
   /** Especialización o énfasis del título (opcional). */
   specialization: string | null;
-  university: string;
+  institution: string;
   rating: number;
   reviews: number;
   subjects: string[];
@@ -115,7 +115,7 @@ export type PagedResult<T> = {
 
 export type TutorSearchParams = {
   query?: string;
-  university?: string;
+  institution?: string;
   minRating?: number;
   priceMin?: number;
   priceMax?: number;
@@ -136,7 +136,7 @@ export const AUTH_STORAGE_KEY = "auralearn.auth";
 function buildQuery(params: TutorSearchParams): string {
   const search = new URLSearchParams();
   if (params.query) search.set("query", params.query);
-  if (params.university && params.university !== "Todas") search.set("university", params.university);
+  if (params.institution && params.institution !== "Todas") search.set("institution", params.institution);
   if (params.minRating !== undefined) search.set("minRating", String(params.minRating));
   if (params.priceMin !== undefined) search.set("priceMin", String(params.priceMin));
   if (params.priceMax !== undefined) search.set("priceMax", String(params.priceMax));
@@ -343,7 +343,7 @@ export type AdminTutorApplication = {
   name: string;
   credentials: string;
   specialization: string | null;
-  university: string;
+  institution: string;
   bio: string;
   subjects: string[];
   priceCrc: number;

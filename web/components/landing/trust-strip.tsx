@@ -29,6 +29,12 @@ const INSTITUTIONS = [
     tone: "text-secondary",
     weight: "font-bold",
   },
+  {
+    acronym: "MEP",
+    full: "Colegios\nPúblicos",
+    tone: "text-tertiary",
+    weight: "font-bold",
+  },
 ];
 
 export function TrustStrip() {
@@ -43,7 +49,7 @@ export function TrustStrip() {
             Aprobación Comprobada
           </p>
           <p className="text-title-md font-semibold text-on-surface">
-            Estudiantes de las principales instituciones académicas aprenden con
+            Estudiantes de colegios y universidades de todo el país aprenden con
             nosotros:
           </p>
         </div>

@@ -24,7 +24,7 @@ public class ReservationCompletionTests
         Id = Guid.NewGuid(),
         Name = "M.Sc. Tutor Test",
         Credentials = "M.Sc.",
-        University = "UCR",
+        Institution = "UCR",
         Bio = "Mock",
         Subjects = ["Cálculo I"],
         PriceCrc = 14500,

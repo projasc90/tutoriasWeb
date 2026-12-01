@@ -42,7 +42,7 @@ export function Confirmation({
         <TimelineItem
           icon="verified_user"
           title="Revisión de credenciales"
-          body="Verificamos tu título contra el registro universitario (≤48 h)."
+          body="Verificamos tu título contra el registro de tu institución (≤48 h)."
           state="current"
         />
         <TimelineItem

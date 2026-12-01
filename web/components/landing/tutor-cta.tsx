@@ -23,7 +23,7 @@ export function TutorCta() {
                 Conviértete en Mentor TutHoras
               </span>
               <h2 className="mb-4 max-w-2xl text-headline-lg font-bold tracking-tight text-inverse-on-surface">
-                ¿Eres docente universitario o profesional destacado? Comparte tu
+                ¿Eres docente de colegio, universitario o profesional destacado? Comparte tu
                 conocimiento y monetiza tus horas libres.
               </h2>
               <p className="mb-8 max-w-xl text-body-lg leading-relaxed text-inverse-on-surface/80">

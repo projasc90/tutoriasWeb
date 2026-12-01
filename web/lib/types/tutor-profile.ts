@@ -17,7 +17,7 @@ export type TutorProfile = {
   name: string;
   credentials: string;
   specialization: string | null;
-  university: string;
+  institution: string;
   bio: string;
   subjects: string[];
   priceCrc: number;
@@ -32,7 +32,7 @@ export type TutorProfile = {
 export type UpdateTutorProfilePayload = {
   credentials: string;
   specialization: string | null;
-  university: string;
+  institution: string;
   bio: string;
   subjects: string[];
   priceCrc: number;

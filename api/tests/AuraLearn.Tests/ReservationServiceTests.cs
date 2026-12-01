@@ -27,7 +27,7 @@ public class ReservationServiceTests
         Id = Guid.Parse("3f2504e0-4f89-11d3-9a0c-0305e82c3301"),
         Name = "Dr. Carlos Solano",
         Credentials = "PhD",
-        University = "UCR",
+        Institution = "UCR",
         Bio = "Mock tutor",
         PriceCrc = 14500,
         VerificationStatus = VerificationStatus.Verified,

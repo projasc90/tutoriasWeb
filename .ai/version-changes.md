@@ -10,6 +10,16 @@ maxLines: 70
 Changelog por versión. Clasificación permitida: `feat`, `fix`, `refactor`, `db`, `test`, `docs`.
 > Solo las **4 versiones más recientes**; el histórico (≤ v0.13.1) vive en `.ai/archive/version-changes-historico.md`.
 
+## v0.16.0 — 2026-12-01
+
+- **feat:** la plataforma pasa de «solo universidades» a **colegio y universidad** (ADR-012).
+  - **Contrato (breaking):** `University` → `Institution` en `Tutor`, `TutorDto`, `TutorApplicationDto`, `TutorProfileDto`, `ITutorRepository.TutorSearchCriteria`, servicios y `TutorsController` (`GET /api/tutors?institution=…`). Los 3 DTOs y el JSON del catálogo ahora exponen `institution`.
+  - **Sin migración EF:** `AuraLearnDbContext` conserva `.HasColumnName("university")` y el índice `ix_tutors_university_rating`, así que la columna física y el snapshot quedan intactos. Se generó y descartó una migración no-op: EF la llenaba con 24 `UpdateData` sobre `subjects` (drift de seed **preexistente**, ver nota).
+  - **Frontend:** nueva fuente única `web/lib/data/institutions.ts` (6 universidades + 5 colegios: MEP, Colegio Científico, Colegio del Mundo Unido, Escuela Americana, Otro) consumida por wizard (`<optgroup>`), perfil del tutor y filtro del directorio. `LEVELS` suma «Colegio (Secundaria)».
+  - **Copy:** metadata, hero, footer, trust strip (nuevo MEP), rigor, FAQ, steps, disciplina destacada (PAA + colegio), CTA de tutores, `/postular`, paneles admin y **+1 testimonio de colegio** (grid a 4 columnas).
+  - **Tests:** backend **201/201**; `dotnet build` 0 warnings. Frontend: `lint` 0 errores, `tsc --noEmit` limpio, `build` 22 rutas. Smoke real contra Postgres: `?institution=UCR` → 6 tutores y campo `institution` en el JSON.
+  - **Nota (deuda preexistente, NO introducida aquí):** `has-pending-model-changes` reporta drift porque `AuraLearnDbContext.HasData` usa collection expressions (`[...]`) y el snapshot guarda `new List<string> { … }`; EF lo interpreta como cambio de seed en `subjects`. Sin impacto en runtime.
+
 ## v0.15.0 — 2026-12-01
 
 - **feat(web):** cambio de marca visible de **AuraLearn → TutHoras** (ADR-011).
@@ -37,15 +47,3 @@ Changelog por versión. Clasificación permitida: `feat`, `fix`, `refactor`, `db
   - **Arreglo:** `source` `/api/(.*)` → `/(.*)` (incluye fotos y documentos) y `Authorization` en `Access-Control-Allow-Headers`; `Access-Control-Max-Age: 86400`. `ACAO` sigue con origen exacto (con `Allow-Credentials: true`, `*` es inválido).
   - **Verificado en el deploy:** preflight `204` con `Authorization` permitido, un solo `Access-Control-Allow-Origin` y origen ajeno sin `ACAO`. ERR-BE-010.
   - **Docs:** `deploy-guide.md` paso 3.4 exige actualizar dominio en **dos** sitios (`Cors__Origins` y `vercel.json`).
-
-## v0.14.0 — 2026-11-01
-
-- **feat(admin):** cambio de rol de usuario sin acceso a la base — `PATCH /api/admin/users/{id}/role` con `{"role":"Tutor"}` (Estudiante | Tutor | Admin), `[Authorize(Roles = "Admin")]`.
-  - **Backend:** `ChangeUserRoleRequest` + `AdminUserErrors` (DTO), `ChangeUserRoleResult` y `AdminUserService.ChangeRoleAsync` (Application), `IUserRepository.CountByRoleAsync` + implementación EF.
-  - **Invariante de negocio:** no se puede quitar el rol Admin al **último** administrador (`USER_ROLE_LAST_ADMIN_REQUIRED`, 422) — la plataforma quedaría sin nadie que apruebe pagos, verifique tutores o edite reglas. Se valida **antes** de escribir, sin depender de un rollback.
-  - **Errores:** `400` rol inválido (con `Enum.IsDefined`, porque `Enum.TryParse("99")` devuelve `true`), `404` usuario inexistente, `422 USER_ROLE_UNCHANGED` si ya tiene ese rol.
-  - **Efecto del JWT:** el rol viaja en el token con 8 h; tras un cambio el afectado debe **volver a iniciar sesión**. Documentado en el endpoint y en la guía.
-  - **Sin migración:** `users.role` ya existía como int.
-  - **Tests:** 7 nuevos (`AdminUserRoleTests`): promoción, no encontrado, mismo rol, degradar al último Admin, degradar con otro Admin presente, no contar admins al degradar no-Admin, y mutación de la entidad antes de persistir. **189/189**.
-  - **Smoke E2E contra el API real:** `200` al promover, `422 USER_ROLE_UNCHANGED`, `400` con `"Rey"` y con `"99"`, `404` usuario inexistente, `422 USER_ROLE_LAST_ADMIN_REQUIRED` con un único Admin, `401` sin token. BD local restaurada y usuarios de smoke eliminados.
-  - **Docs:** `deploy-guide.md` gana la sección *Bootstrap del primer Admin* (registrar → `UPDATE users SET role = 3` → **re-login**), que sigue siendo el único paso manual.

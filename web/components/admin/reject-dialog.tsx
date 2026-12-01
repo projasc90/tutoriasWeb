@@ -62,7 +62,7 @@ export function RejectDialog({
           <textarea
             id="reject-reason"
             rows={4}
-            placeholder="Ej. El título no aparece en el registro universitario…"
+            placeholder="Ej. El título no aparece en el registro institucional…"
             value={reason}
             onChange={(e) => {
               setReason(e.target.value);

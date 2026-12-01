@@ -7,7 +7,7 @@ const PILLARS = [
     title: "Docencia Rigurosa",
     badge: "Top 8%",
     description:
-      "Solo admitimos al 8% de los postulantes. Verificamos títulos de grado, posgrados y trayectoria pedagógica en universidades reconocidas.",
+      "Solo admitimos al 8% de los postulantes. Verificamos títulos de grado, posgrados y trayectoria pedagógica en instituciones reconocidas.",
     footer: { label: "Filtro de acreditación", icon: "check_circle" },
   },
   {

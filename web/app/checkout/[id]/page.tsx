@@ -216,7 +216,7 @@ function CheckoutForm(props: CheckoutFormProps) {
             <aside className="lg:col-span-5 xl:col-span-4">
               <OrderSummary
                 tutorName={reservation.tutorName}
-                tutorCredentials={tutor ? `${tutor.credentials} · ${tutor.university}` : "Tutor verificado"}
+                tutorCredentials={tutor ? `${tutor.credentials} · ${tutor.institution}` : "Tutor verificado"}
                 tutorRating={tutor?.rating ?? 0}
                 tutorReviews={tutor?.reviews ?? 0}
                 priceCrc={expectedAmount}

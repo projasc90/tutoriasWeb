@@ -26,7 +26,7 @@ public class TutorPhotoServiceTests
         UserId = Guid.NewGuid(),
         Name = "Dra. Ana Mora",
         Credentials = "PhD Matemáticas",
-        University = "UCR",
+        Institution = "UCR",
         Bio = "bio",
         VerificationStatus = Domain.Enums.VerificationStatus.Verified,
         PhotoPath = photoPath,

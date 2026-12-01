@@ -16,7 +16,7 @@ const QUESTIONS = [
   },
   {
     q: "¿Cómo aseguran la calidad y preparación del tutor?",
-    a: "Nuestro equipo revisa formalmente atestados ante el colegio profesional respectivo y valida el título en el registro universitario de la UCR, TEC o UNA. Además, contamos con la garantía de satisfacción durante los primeros 15 minutos de tutoría.",
+    a: "Nuestro equipo revisa formalmente atestados ante el colegio profesional respectivo y valida el título en el registro de su institución, sea colegio o universidad. Además, contamos con la garantía de satisfacción durante los primeros 15 minutos de tutoría.",
   },
 ];
 

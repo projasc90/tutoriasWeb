@@ -32,7 +32,7 @@ public class TutorDocumentServiceTests
         UserId = userId ?? Guid.NewGuid(),
         Name = "Dra. Ana Mora",
         Credentials = "PhD Matemáticas",
-        University = "UCR",
+        Institution = "UCR",
         Bio = "bio",
         VerificationStatus = status,
         CreatedAt = DateTime.UtcNow,

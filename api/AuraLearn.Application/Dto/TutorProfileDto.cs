@@ -10,7 +10,7 @@ public record TutorProfileResponse(
     string Name,
     string Credentials,
     string? Specialization,
-    string University,
+    string Institution,
     string Bio,
     IReadOnlyList<string> Subjects,
     int PriceCrc,
@@ -26,7 +26,7 @@ public record TutorProfileResponse(
 public record UpdateTutorProfileRequest(
     string Credentials,
     string? Specialization,
-    string University,
+    string Institution,
     string Bio,
     IReadOnlyList<string> Subjects,
     int PriceCrc,

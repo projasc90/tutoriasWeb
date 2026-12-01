@@ -7,9 +7,11 @@ maxLines: 60
 
 # Estado Actual — TutHoras
 
-**Versión backend:** solución `AuraLearn.slnx` .NET 10 · **Versión frontend:** `0.15.0` (SEMVER en `web/package.json`)
+**Versión backend:** solución `AuraLearn.slnx` .NET 10 · **Versión frontend:** `0.16.0` (SEMVER en `web/package.json`)
 
 ## Completado recientemente
+
+- **Colegio y universidad** (`docs/plans/2026-12-01-colegio-universidad/`, 0.16.0, ADR-012): el producto ya no es solo universitario. Contrato `University` → **`Institution`** en entidad, 3 DTOs, `TutorSearchCriteria` y `GET /api/tutors?institution=`; **sin migración** (`.HasColumnName("university")` e índice intactos). Nueva fuente única `web/lib/data/institutions.ts` (6 universidades + 5 colegios) usada por wizard (`<optgroup>`), perfil y filtro; `LEVELS` suma «Colegio (Secundaria)». Copy reposicionado en metadata, hero, footer, trust strip (MEP), rigor, FAQ, steps, disciplinas, CTA y `/postular`, **+1 testimonio de colegio**. Tests **201/201**, lint 0 errores, `tsc` limpio, build 22 rutas y smoke real `?institution=UCR` → 6 tutores.
 
 - **Marca visible AuraLearn → TutHoras** (`docs/plans/2026-12-01-rebrand-tuthoras/`, 0.15.0, ADR-011): renombre **solo visual** en `web/` — `metadata` de `layout.tsx`/`postular`, header y footer (monograma `A` → `T`), landing, login, registro, checkout SINPE/IBAN, paneles admin/tutor/estudiante y onboarding. Los nombres legales también cambiaron (`TutHoras Costa Rica`, `TutHoras Centroamérica S.A.`, `© TutHoras, S.A.`). **Intactos por decisión:** namespaces/proyectos `AuraLearn.*`, `AuraLearn.slnx`, CI/Docker, `AUTH_STORAGE_KEY = "auralearn.auth"` (evita logout masivo), `metadataBase` (`https://auralearn.cr`) y `favicon.ico` (icono por defecto de Next). Lint 0 errores / `tsc --noEmit` limpio.
 
@@ -25,11 +27,9 @@ maxLines: 60
 
 - **Contenedores + despliegue** (0.12.1, ADR-008 — **superado**): `api/Dockerfile` multi-stage, compose local, CI/CD a Railway. Imagen y `entrypoint.sh` siguen vigentes; topología en Vercel (ADR-009). **Menú** (0.12.2): `NAV_ITEMS` separa `href`/`hash` (`/#seccion` fuera de `/`) y `scroll-mt-24` en anclas.
 
-- **Panel estudiante + login en reserva + admin de estudiantes** (`2026-10-16-student-panel/`, 0.12.0): panel en `/estudiante/{reservas,monedero}`, login con `?redirect=` anti open-redirect, reservas solo rol Estudiante, `/admin/estudiantes`, landing con API real. Tests 149/149.
-
 - **Foto de perfil + X en franjas** (`2026-10-11-tutor-photo-ui/`, 0.10.0): `tutors.photo_path`, `TutorPhotoService`, `POST me/photo` + `GET {id}/photo` público, `ProfilePhotoCard`, X en franjas. Tests 121/121.
 - **Portal del tutor fase 2** (`2026-10-11-tutor-portal-phase2/`, 0.9.0): títulos acumulables (máx 5), post-aprobación agrega títulos/certs (ID bloqueada 409), materias normalizadas, `/tutor/documentos`.
-- **Reglas de reserva del Admin** (0.11.0) · **Sección del tutor completa** (0.7.0) · **Cierre de reservas** (0.6.0) · **Motor de slots + SINPE** (0.5.0) · **Panel admin** (0.4.2) · **Onboarding tutor** (0.4.0) · **Auth TDD** (0.3.0) · **Backend .NET 10** (ADR-003) · conexión frontend · mocks extraídos · gobernanza (ADR-001/002).
+- **Panel estudiante + admin de estudiantes** (0.12.0, tests 149/149) · **Reglas de reserva del Admin** (0.11.0) · **Sección del tutor completa** (0.7.0) · **Cierre de reservas** (0.6.0) · **Motor de slots + SINPE** (0.5.0) · **Panel admin** (0.4.2) · **Onboarding tutor** (0.4.0) · **Auth TDD** (0.3.0) · **Backend .NET 10** (ADR-003) · conexión frontend · mocks extraídos · gobernanza (ADR-001/002).
 
 ## Pendientes inmediatos
 

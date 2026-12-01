@@ -41,13 +41,13 @@ export function TutorProfileHeader({ tutor, initials }: { tutor: Tutor; initials
             </span>
             <span className="inline-flex items-center gap-1 rounded-full bg-surface-container-high px-2.5 py-0.5 text-label-sm text-secondary">
               <MaterialIcon name="school" className="text-[14px]" />
-              {tutor.university} Docente
+              {tutor.institution} Docente
             </span>
           </div>
           <h1 className="mb-1 text-headline-lg tracking-tight text-on-surface">{tutor.name}</h1>
           <p className="mb-4 text-title-md text-on-surface-variant">
             {tutor.credentials}
-            {tutor.specialization ? ` — ${tutor.specialization}` : ""} • Catedrático en {tutor.university}
+            {tutor.specialization ? ` — ${tutor.specialization}` : ""} • Docente en {tutor.institution}
           </p>
 
           {/* KPI strip */}

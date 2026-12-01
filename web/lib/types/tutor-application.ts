@@ -10,7 +10,7 @@ export type TutorApplicationPayload = {
   credentials: string;
   /** Especialización o énfasis del título (opcional). */
   specialization: string | null;
-  university: string;
+  institution: string;
   bio: string;
   subjects: string[];
   priceCrc: number;

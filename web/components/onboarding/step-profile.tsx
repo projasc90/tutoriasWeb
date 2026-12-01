@@ -3,15 +3,14 @@
 import { useState } from "react";
 import { Field, inputClass } from "./shared";
 import { MaterialIcon } from "@/components/material-icon";
+import { INSTITUTION_GROUPS, institutionsByGroup } from "@/lib/data/institutions";
 
 export type ProfileData = {
   credentials: string;
   specialization: string;
-  university: string;
+  institution: string;
   bio: string;
 };
-
-const UNIVERSITIES = ["UCR", "TEC", "UNA", "LEAD", "ULACIT", "U Latina", "Otra"];
 
 export function StepProfile({
   defaultValues,
@@ -29,7 +28,7 @@ export function StepProfile({
     const next: typeof errors = {};
     if (data.credentials.trim().length < 3) next.credentials = "Ingresa tu título o credencial.";
     if (data.specialization.length > 100) next.specialization = "Máximo 100 caracteres.";
-    if (!data.university) next.university = "Selecciona tu universidad.";
+    if (!data.institution) next.institution = "Selecciona tu colegio o universidad.";
     if (data.bio.trim().length < 40) next.bio = "Cuéntanos un poco más (mínimo 40 caracteres).";
     setErrors(next);
     return Object.keys(next).length === 0;
@@ -47,7 +46,7 @@ export function StepProfile({
       <header>
         <h2 className="text-headline-sm font-bold text-on-surface">Tu perfil académico</h2>
         <p className="mt-1 text-body-md text-on-surface-variant">
-          Verificamos tu título contra el registro de tu universidad.
+          Verificamos tu título contra el registro de tu institución.
         </p>
       </header>
 
@@ -86,22 +85,26 @@ export function StepProfile({
         />
       </Field>
 
-      <Field label="Universidad de procedencia" htmlFor="university" error={errors.university}>
+      <Field label="Institución de procedencia" htmlFor="institution" error={errors.institution}>
         <div className="relative">
           <select
-            id="university"
-            value={data.university}
-            onChange={(e) => setData((d) => ({ ...d, university: e.target.value }))}
-            aria-invalid={!!errors.university}
-            className={`${inputClass} appearance-none pr-10 ${data.university ? "" : "text-outline"}`}
+            id="institution"
+            value={data.institution}
+            onChange={(e) => setData((d) => ({ ...d, institution: e.target.value }))}
+            aria-invalid={!!errors.institution}
+            className={`${inputClass} appearance-none pr-10 ${data.institution ? "" : "text-outline"}`}
           >
             <option value="" disabled>
-              Selecciona una universidad
+              Selecciona tu colegio o universidad
             </option>
-            {UNIVERSITIES.map((u) => (
-              <option key={u} value={u}>
-                {u}
-              </option>
+            {INSTITUTION_GROUPS.map((group) => (
+              <optgroup key={group} label={group}>
+                {institutionsByGroup(group).map((i) => (
+                  <option key={i.value} value={i.value}>
+                    {i.value}
+                  </option>
+                ))}
+              </optgroup>
             ))}
           </select>
           <MaterialIcon
@@ -121,7 +124,7 @@ export function StepProfile({
           id="bio"
           rows={5}
           maxLength={1000}
-          placeholder="Ej. 8 años de experiencia en tutoría universitaria. Metodología orientada a resultados, con más de 500 estudiantes acompañados…"
+          placeholder="Ej. 8 años de experiencia en tutoría de colegio y universidad. Metodología orientada a resultados, con más de 500 estudiantes acompañados…"
           value={data.bio}
           onChange={(e) => setData((d) => ({ ...d, bio: e.target.value }))}
           aria-invalid={!!errors.bio}

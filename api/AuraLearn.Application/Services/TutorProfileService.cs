@@ -16,7 +16,7 @@ public class UpdateTutorProfileValidator : AbstractValidator<UpdateTutorProfileR
     {
         RuleFor(r => r.Credentials).NotEmpty().MaximumLength(200);
         RuleFor(r => r.Specialization).MaximumLength(100);
-        RuleFor(r => r.University).NotEmpty().MaximumLength(100);
+        RuleFor(r => r.Institution).NotEmpty().MaximumLength(100);
         RuleFor(r => r.Bio).NotEmpty().MaximumLength(1000);
         RuleFor(r => r.Subjects).NotEmpty().Must(s => s.Count <= 8)
             .WithMessage("Se permiten entre 1 y 8 materias");
@@ -62,7 +62,7 @@ public class TutorProfileService(
 
         tutor.Credentials = request.Credentials;
         tutor.Specialization = request.Specialization;
-        tutor.University = request.University;
+        tutor.Institution = request.Institution;
         tutor.Bio = request.Bio;
         tutor.Subjects = [.. request.Subjects.Select(SubjectNormalizer.Normalize)];
         tutor.PriceCrc = request.PriceCrc;
@@ -73,7 +73,7 @@ public class TutorProfileService(
     }
 
     private static TutorProfileResponse ToResponse(Tutor t) =>
-        new(t.Id, t.Name, t.Credentials, t.Specialization, t.University, t.Bio,
+        new(t.Id, t.Name, t.Credentials, t.Specialization, t.Institution, t.Bio,
             t.Subjects, t.PriceCrc, t.PriceUsd, t.VerificationStatus.ToString(), t.RejectionReason,
             TutorPhotoService.PhotoUrlOrNull(t));
 }

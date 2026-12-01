@@ -78,7 +78,7 @@ export function SaveActionBar(props: {
           className="flex items-center gap-2 rounded-xl bg-primary px-6 py-2.5 text-label-md text-on-primary shadow-md transition-all hover:bg-primary-container disabled:opacity-50"
         >
           <MaterialIcon name={saving ? "progress_activity" : "check_circle"} className={`text-[18px] ${saving ? "animate-spin" : ""}`} />
-          <span>{saving ? "Guardando en AuraLearn..." : copy.saveLabel}</span>
+          <span>{saving ? "Guardando en TutHoras..." : copy.saveLabel}</span>
         </button>
       </div>
     </div>

@@ -5,11 +5,13 @@ loadWhen: always
 maxLines: 60
 ---
 
-# Estado Actual — AuraLearn
+# Estado Actual — TutHoras
 
-**Versión backend:** solución `AuraLearn.slnx` .NET 10 · **Versión frontend:** `0.14.2` (SEMVER en `web/package.json`)
+**Versión backend:** solución `AuraLearn.slnx` .NET 10 · **Versión frontend:** `0.15.0` (SEMVER en `web/package.json`)
 
 ## Completado recientemente
+
+- **Marca visible AuraLearn → TutHoras** (`docs/plans/2026-12-01-rebrand-tuthoras/`, 0.15.0, ADR-011): renombre **solo visual** en `web/` — `metadata` de `layout.tsx`/`postular`, header y footer (monograma `A` → `T`), landing, login, registro, checkout SINPE/IBAN, paneles admin/tutor/estudiante y onboarding. Los nombres legales también cambiaron (`TutHoras Costa Rica`, `TutHoras Centroamérica S.A.`, `© TutHoras, S.A.`). **Intactos por decisión:** namespaces/proyectos `AuraLearn.*`, `AuraLearn.slnx`, CI/Docker, `AUTH_STORAGE_KEY = "auralearn.auth"` (evita logout masivo), `metadataBase` (`https://auralearn.cr`) y `favicon.ico` (icono por defecto de Next). Lint 0 errores / `tsc --noEmit` limpio.
 
 - **JWT sin audiencia → 401 en todo lo autenticado** (`docs/plans/2026-12-01-jwt-audience-fix/`, 0.14.2): con el usuario `admin` logueado, `/api/admin/users` (y cualquier ruta con `[Authorize]`) devolvía `401 Bearer error="invalid_token", error_description="The audience 'empty' is invalid"`. Causa: `builder.Configuration["Jwt:Issuer"] ?? "AuraLearn.Api"` — `??` **solo** cubre `null`, y una variable de entorno definida y **vacía** (`Jwt__Issuer=""`) gana sobre `appsettings.json`; el emisor recibía `""` y `JwtSecurityToken` omitía `iss`/`aud`, así que el API rechazaba sus propios tokens (el login sí devolvía 200/201). Arreglo: `Infrastructure/Configuration/JwtSettings.cs` resuelve una sola vez con `IsNullOrWhiteSpace`, valida la longitud de `Jwt:Key` al arrancar y comparte la instancia entre emisión y validación; el arranque loguea `JWT issuer` y avisa si la variable está vacía. Tests **201/201** (12 nuevos). E2E local con `Jwt__Issuer=""`: `/api/auth/me` 200 y `/api/admin/users` 200 con rol Admin. ERR-BE-011 / GOTCHA-018. **Pendiente manual:** borrar `Jwt__Issuer` vacía en Vercel, redeploy y **re-login**.
 
@@ -25,11 +27,9 @@ maxLines: 60
 
 - **Panel estudiante + login en reserva + admin de estudiantes** (`2026-10-16-student-panel/`, 0.12.0): panel en `/estudiante/{reservas,monedero}`, login con `?redirect=` anti open-redirect, reservas solo rol Estudiante, `/admin/estudiantes`, landing con API real. Tests 149/149.
 
-
-- **Reglas de reserva del Admin** (`docs/plans/2026-10-12-booking-rules/`, 0.11.0): tabla `booking_rules` (fila única, 4 reglas **opcionales** + auditoría; seed 12/60/60/14), `GET /api/booking-rules` público + `PUT /api/admin/booking-rules` `[Admin]` (422 `BOOKING_RULES_INVALID_*`), **nueva página `/admin/configuracion`** (input vacío = sin definir). Las reglas **gobiernan la lógica**: cancelación (fallback 12 h), ventana de pago SINPE (fallback 60 min), horizonte ensure-ahead (fallback 14 días); `slotDurationMinutes` persistida pero sin efecto (deuda). `/tutor/disponibilidad` muestra las tarjetas desde BD (regla sin definir → no se muestra, nota "solo lectura"); checkout lee la regla de BD. Smoke curl + navegador verdes.
 - **Foto de perfil + X en franjas** (`2026-10-11-tutor-photo-ui/`, 0.10.0): `tutors.photo_path`, `TutorPhotoService`, `POST me/photo` + `GET {id}/photo` público, `ProfilePhotoCard`, X en franjas. Tests 121/121.
 - **Portal del tutor fase 2** (`2026-10-11-tutor-portal-phase2/`, 0.9.0): títulos acumulables (máx 5), post-aprobación agrega títulos/certs (ID bloqueada 409), materias normalizadas, `/tutor/documentos`.
-- **Sección del tutor completa** (0.7.0) · **Cierre de reservas** (0.6.0) · **Motor de slots + SINPE** (0.5.0) · **Panel admin** (0.4.2) · **Onboarding tutor** (0.4.0) · **Auth TDD** (0.3.0) · **Backend .NET 10** (ADR-003) · conexión frontend · mocks extraídos · gobernanza (ADR-001/002).
+- **Reglas de reserva del Admin** (0.11.0) · **Sección del tutor completa** (0.7.0) · **Cierre de reservas** (0.6.0) · **Motor de slots + SINPE** (0.5.0) · **Panel admin** (0.4.2) · **Onboarding tutor** (0.4.0) · **Auth TDD** (0.3.0) · **Backend .NET 10** (ADR-003) · conexión frontend · mocks extraídos · gobernanza (ADR-001/002).
 
 ## Pendientes inmediatos
 

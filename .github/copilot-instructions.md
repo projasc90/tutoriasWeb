@@ -1,4 +1,4 @@
-# Copilot Instructions — AuraLearn
+# Copilot Instructions — TutHoras
 
 > **Punto de entrada real del agente en este repositorio.** Leer este archivo primero en cada nueva sesión o chat, antes de cualquier otra acción.
 

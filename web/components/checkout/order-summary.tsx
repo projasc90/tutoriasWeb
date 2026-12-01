@@ -129,7 +129,7 @@ export function OrderSummary(props: {
             <MaterialIcon name="shield" className="text-[14px]" /> Protección al comprador
           </span>
           <span>•</span>
-          <span>AuraLearn Costa Rica</span>
+          <span>TutHoras Costa Rica</span>
         </div>
       </div>
 
@@ -139,7 +139,7 @@ export function OrderSummary(props: {
         </div>
         <div>
           <p className="text-title-md leading-tight text-on-surface">¿Dudas con SINPE o la reserva?</p>
-          <p className="text-label-sm text-on-surface-variant">Soporte por WhatsApp de AuraLearn activo 24/7 en Costa Rica.</p>
+          <p className="text-label-sm text-on-surface-variant">Soporte por WhatsApp de TutHoras activo 24/7 en Costa Rica.</p>
         </div>
       </div>
     </div>

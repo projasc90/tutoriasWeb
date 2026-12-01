@@ -1,9 +1,9 @@
 ---
 applyTo: "web/**/*.ts, web/**/*.tsx, web/**/*.css"
-description: Reglas para el frontend Next.js 16 de AuraLearn
+description: Reglas para el frontend Next.js 16 de TutHoras
 ---
 
-# Frontend — AuraLearn (web/)
+# Frontend — TutHoras (web/)
 
 ## Stack real y restricciones
 

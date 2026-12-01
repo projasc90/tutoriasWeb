@@ -67,7 +67,7 @@ export default function RegistroPage() {
             aria-hidden
             className="grid h-12 w-12 place-items-center rounded-xl bg-gradient-to-br from-primary to-primary-container text-on-primary text-xl font-extrabold"
           >
-            A
+            T
           </span>
           <h1 className="text-headline-sm font-bold tracking-tight text-on-surface">
             Crea tu cuenta de estudiante

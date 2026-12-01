@@ -218,7 +218,7 @@ export default function TutorDetailPage() {
                     <div className="flex items-center justify-between">
                       <h4 className="text-title-md font-bold text-on-surface">{tutor.credentials}</h4>
                       <span className="flex items-center gap-1 text-label-sm font-bold text-primary">
-                        <MaterialIcon name="verified" className="text-[14px]" /> Verificado por AuraLearn
+                        <MaterialIcon name="verified" className="text-[14px]" /> Verificado por TutHoras
                       </span>
                     </div>
                     <p className="text-body-md text-on-surface-variant">{tutor.university}</p>

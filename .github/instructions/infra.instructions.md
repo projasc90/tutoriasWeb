@@ -1,6 +1,6 @@
 ---
 applyTo: ".github/workflows/**, **/Dockerfile, **/*.bicep, **/*.yaml, **/*.yml, **/docker-compose*"
-description: Infraestructura, CI/CD y despliegue de AuraLearn (VPS/Azure/AWS)
+description: Infraestructura, CI/CD y despliegue de TutHoras (VPS/Azure/AWS)
 ---
 
 # Infra / CI-CD — AuraLearn

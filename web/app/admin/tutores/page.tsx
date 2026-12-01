@@ -160,7 +160,7 @@ export default function AdminTutoresPage() {
       <footer className="border-t border-outline-variant/40 bg-surface-container-lowest py-8">
         <div className="mx-auto flex max-w-[1400px] flex-col items-center justify-between gap-4 px-6 sm:flex-row lg:px-12">
           <p className="text-label-md text-on-surface-variant">
-            © {new Date().getFullYear()} AuraLearn · Todos los derechos reservados
+            © {new Date().getFullYear()} TutHoras · Todos los derechos reservados
           </p>
           <p className="text-label-md text-on-surface-variant">Panel interno · uso administrativo</p>
         </div>

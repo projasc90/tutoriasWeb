@@ -1,5 +1,5 @@
 /**
- * Cliente HTTP tipado para la API de AuraLearn (.NET).
+ * Cliente HTTP tipado para la API de TutHoras (.NET).
  *
  * Contrato espejo de `AuraLearn.Application/Dto/TutorDto.cs` (backend).
  * Base URL configurable vía NEXT_PUBLIC_API_URL (ver web/.env.example).

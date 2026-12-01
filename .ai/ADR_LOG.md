@@ -5,7 +5,7 @@ loadWhen: decisiones-arquitectura
 maxLines: 80
 ---
 
-# ADR Log — AuraLearn
+# ADR Log — TutHoras
 
 ## Índice rápido
 
@@ -18,6 +18,7 @@ maxLines: 80
 | [ADR-007](#adr-007) | Storage de documentos de verificación en disco local tras IFileStorage | Superado por ADR-009 | 2026-10-11 |
 | [ADR-008](#adr-008) | Despliegue: API en contenedor (Railway) + Neon + frontend en Vercel | Superado por ADR-009 | 2026-10-16 |
 | [ADR-009](#adr-009) | API .NET en Vercel Container Runtime + Vercel Blob para archivos | Vigente | 2026-10-30 |
+| [ADR-011](#adr-011) | Marca visible TutHoras con nombres técnicos `AuraLearn.*` intactos | Vigente | 2026-12-01 |
 
 ## ADRs supersedidas
 
@@ -181,3 +182,21 @@ Ninguna todavía.
 
 **Consecuencias:** en producción no hay que crear ni mantener variables de conexión: basta conectar la integración de Neon y el store de Blob. Dev local, `docker-compose` y CI siguen funcionando sin cambios (el override gana). Corrige un bug latente: la guía pedía pasar una URI a Npgsql. `VERCEL_OIDC_TOKEN` queda **fuera**: `handleUpload` y el cliente REST .NET necesitan credencial de escritura; migrar exigiría `handleUploadPresigned` + URLs firmadas emitidas desde .NET.
 
+
+## ADR-011
+
+**Título:** Marca visible TutHoras con nombres técnicos `AuraLearn.*` intactos
+**Estado:** Vigente
+**Fecha:** 2026-12-01
+
+**Contexto:** el producto se comercializa como **TutHoras**, pero la base de código arrastra el nombre AuraLearn en la solución .NET (`AuraLearn.slnx`), los cuatro proyectos (`AuraLearn.Api`, `.Application`, `.Domain`, `.Infrastructure`), los workflows de CI, los Dockerfiles y los namespaces de C#. El pedido fue explícito: cambiar el nombre **a nivel visual**.
+
+**Decisión:**
+- **Renombrar solo la capa visible de `web/`:** `metadata` (título/OpenGraph), header y footer, landing, login, registro, checkout, paneles, onboarding y comentarios de tokens. El monograma del logo pasa de `A` a `T`.
+- **Los nombres legales sí siguen la marca:** `TutHoras Costa Rica`, `TutHoras Centroamérica S.A.` y `© TutHoras, S.A.` (aparecen en checkout y footers).
+- **Se conservan deliberadamente:** namespaces y proyectos .NET, `AuraLearn.slnx`, carpetas del repo, workflows y Dockerfiles. Renombrarlos cambia rutas de build, cache de CI y configuración de despliegue sin beneficio visible para el usuario.
+- **Se conserva `AUTH_STORAGE_KEY = "auralearn.auth"`.** Renombrar la clave de `localStorage` invalidaría la sesión persistida de todos los usuarios activos (logout masivo) a cambio de cero cambio visual.
+- **Se conserva `metadataBase = https://auralearn.cr`** hasta que exista el dominio definitivo; cambiarlo rompería OpenGraph/canonical sin un destino verificado.
+- **`favicon.ico` no se toca:** es el icono por defecto de `create-next-app` (no contiene la marca). Sustituirlo requiere un asset de diseño real, fuera del alcance del renombre.
+
+**Consecuencias:** el usuario ve TutHoras en toda la UI; el código, la infraestructura y las sesiones existentes siguen funcionando sin migración. La divergencia marca/código queda documentada aquí y en `.ai/CONTEXT_INDEX.md` para que futuras sesiones no la traten como deuda accidental. Una segunda fase, si se decide, renombraría solución, proyectos, namespaces y CI de forma atómica.

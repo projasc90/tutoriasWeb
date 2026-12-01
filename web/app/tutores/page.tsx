@@ -112,7 +112,7 @@ export default function TutoresPage() {
       <footer className="bg-surface-container-lowest border-t border-outline-variant/40 py-8">
         <div className="mx-auto flex max-w-[1400px] flex-col items-center justify-between gap-4 px-6 lg:px-12 sm:flex-row">
           <p className="text-label-md text-on-surface-variant">
-            © {new Date().getFullYear()} AuraLearn · Todos los derechos reservados
+            © {new Date().getFullYear()} TutHoras · Todos los derechos reservados
           </p>
           <div className="flex items-center gap-6">
             <a href="#" className="text-label-md text-on-surface-variant hover:text-on-surface transition-colors">Términos</a>

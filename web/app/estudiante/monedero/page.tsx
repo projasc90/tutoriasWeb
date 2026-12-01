@@ -102,7 +102,7 @@ export default function StudentMonederoPage() {
             </li>
             <li className="flex items-start gap-2">
               <MaterialIcon name="check_circle" className="mt-0.5 shrink-0 text-[16px] text-primary" />
-              El saldo no se puede retirar; solo se usa para reservar en AuraLearn.
+              El saldo no se puede retirar; solo se usa para reservar en TutHoras.
             </li>
           </ul>
         </div>

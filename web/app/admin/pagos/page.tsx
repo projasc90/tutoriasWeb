@@ -52,7 +52,7 @@ export default function AdminPaymentsPage() {
           <div className="mx-auto max-w-5xl px-6 py-12 text-center">
             <h1 className="text-headline-md font-bold text-on-surface">Acceso restringido</h1>
             <p className="mt-2 text-body-md text-on-surface-variant">
-              Esta sección es solo para administradores de AuraLearn.
+              Esta sección es solo para administradores de TutHoras.
             </p>
             <Link href="/login" className="mt-4 inline-block text-primary hover:underline">
               Cambiar de cuenta

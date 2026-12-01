@@ -1,6 +1,6 @@
 ---
 applyTo: "**"
-description: Fuente canónica del protocolo de contexto, mantenimiento automático y creación dinámica de skills para AuraLearn
+description: Fuente canónica del protocolo de contexto, mantenimiento automático y creación dinámica de skills para TutHoras
 ---
 
 # AI Context — Protocolo canónico

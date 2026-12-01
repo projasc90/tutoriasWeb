@@ -5,7 +5,7 @@ loadWhen: crear-utilidades-o-buscar-ubicacion
 maxLines: 90
 ---
 
-# Project Map — AuraLearn
+# Project Map — TutHoras
 
 Mapa semántico del monorepo: dónde vive cada cosa y quién es responsable de qué.
 

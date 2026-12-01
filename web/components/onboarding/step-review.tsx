@@ -97,7 +97,7 @@ export function StepReview({
           className="mt-0.5 h-4 w-4 shrink-0 accent-primary"
         />
         <span className="text-body-md text-on-surface">
-          Declaro que mi título y credenciales son auténticos y acepto que AuraLearn los
+          Declaro que mi título y credenciales son auténticos y acepto que TutHoras los
           verifique contra el registro de mi universidad y el colegio profesional.
         </span>
       </label>

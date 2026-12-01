@@ -5,7 +5,7 @@ loadWhen: duda-de-dominio
 maxLines: 100
 ---
 
-# Glosario — AuraLearn
+# Glosario — TutHoras
 
 ## Dominio de negocio
 

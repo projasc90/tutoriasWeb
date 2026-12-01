@@ -76,7 +76,7 @@ export function PaymentMethodCard(props: {
               <span className="text-label-sm font-bold uppercase tracking-wider text-primary">
                 Transferencia Rápida Nacional
               </span>
-              <p className="mt-0.5 text-title-md text-on-surface">AuraLearn Centroamérica S.A.</p>
+              <p className="mt-0.5 text-title-md text-on-surface">TutHoras Centroamérica S.A.</p>
               <div className="mt-1 flex items-center gap-2 text-on-surface">
                 <span className="rounded bg-surface-container-highest px-2 py-0.5 font-mono font-bold tracking-wider text-primary">
                   {receptorPhone}
@@ -187,7 +187,7 @@ export function PaymentMethodCard(props: {
         <div className="rounded-xl bg-surface-container-low p-4 text-body-md text-on-surface-variant">
           <p className="text-title-md text-on-surface">Transferencia bancaria (IBAN)</p>
           <p className="mt-1">
-            Las cuentas IBAN de AuraLearn Centroamérica S.A. estarán disponibles próximamente.
+            Las cuentas IBAN de TutHoras Centroamérica S.A. estarán disponibles próximamente.
             Usa SINPE Móvil, nuestro método activo de pago en colones.
           </p>
         </div>

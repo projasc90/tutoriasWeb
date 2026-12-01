@@ -5,14 +5,14 @@ loadWhen: always-first
 maxLines: 120
 ---
 
-# Índice de Contexto — AuraLearn
+# Índice de Contexto — TutHoras
 
 > **LEER SIEMPRÉ PRIMERO.** Este archivo es el punto de entrada de la memoria externa.
 > No duplica reglas profundas; solo orienta la carga contextual.
 
 ## Proyecto
 
-- **Nombre:** AuraLearn
+- **Nombre:** TutHoras (marca comercial; los nombres técnicos `AuraLearn.*` del backend y la solución se conservan)
 - **Descripción:** Red de tutorías universitarias verificadas en Centroamérica (UCR, TEC, UNA, LEAD). Sesiones 1-a-1 online con pizarra digital, pago en colones (SINPE Móvil) o dólares.
 - **Monorepo:** `api/` (backend .NET, reservado), `web/` (Next.js 16, activo), `portal/` (reservado), `design/` (assets Stitch)
 

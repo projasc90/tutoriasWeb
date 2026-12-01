@@ -4,7 +4,7 @@
 @custom-variant dark (&:is(.dark *));
 
 /* ────────────────────────────────────────────────────────────
- * AuraLearn design tokens — Material 3 light scheme.
+ * TutHoras design tokens — Material 3 light scheme.
  * Hex values are 1:1 with the Stitch export.
  * ──────────────────────────────────────────────────────────── */
 @theme inline {

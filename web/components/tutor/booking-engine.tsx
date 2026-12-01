@@ -292,7 +292,7 @@ export function BookingEngine(props: {
         <div className="mt-4 flex items-start gap-2.5 rounded-xl bg-surface-container p-3">
           <MaterialIcon name="verified_user" className="shrink-0 text-[22px] text-primary" />
           <div className="space-y-0.5">
-            <p className="text-label-md font-bold text-on-surface">Garantía 100% AuraLearn</p>
+            <p className="text-label-md font-bold text-on-surface">Garantía 100% TutHoras</p>
             <p className="text-label-sm text-on-surface-variant">
               Si la clase no cumple tus expectativas o el tutor no se presenta, te reintegramos el 100%.
             </p>

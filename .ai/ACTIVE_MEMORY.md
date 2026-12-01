@@ -5,54 +5,54 @@ loadWhen: solicitudes-ambiguas-o-continuidad
 maxLines: 120
 ---
 
-# Active Memory — AuraLearn
+# Active Memory — TutHoras
 
 > Máximo 5 entradas. La más reciente arriba con detalle completo; las anteriores resumen en tabla compacta.
 
-## Sprint actual — JWT sin audiencia: 401 en todo lo autenticado (0.14.2)
+## Sprint actual — Marca visible TutHoras (0.15.0)
 
 **Periodo:** 2026-12-01
-**Versión:** backend .NET 10 (ADR-003) · frontend 0.14.2
+**Versión:** frontend 0.15.0 · ADR-011
 
 ### Hecho
-- **Síntoma:** con el usuario `admin` logueado, `/api/admin/users` (y toda ruta
-  con `[Authorize]`) devolvía `401 Bearer error="invalid_token",
-  error_description="The audience 'empty' is invalid"`. El login respondía 200,
-  así que parecía sesión expirada.
-- **Causa raíz:** `builder.Configuration["Jwt:Issuer"] ?? "AuraLearn.Api"`. `??`
-  **solo** cubre `null`; una variable de entorno **definida y vacía**
-  (`Jwt__Issuer=""`) gana sobre `appsettings.json` y devuelve `""`. El emisor
-  recibía `""` y `JwtSecurityToken` **omite** `iss`/`aud` cuando el valor es nulo
-  o vacío → el API rechazaba sus propios tokens. Verificado con curl contra el
-  deploy (payload sin `iss`/`aud` y el mismo token rechazado en `/api/auth/me`)
-  y en aislado (`issuer='' -> has iss=False aud=False`).
-- **Arreglo:** `Infrastructure/Configuration/JwtSettings.cs` resuelve una sola
-  vez con `IsNullOrWhiteSpace` (issuer vacío → default), valida `Jwt:Key` (≥16 B,
-  recomendado 32) al arrancar y expone `CreateValidationParameters()`. El emisor
-  (`JwtTokenService`) y el validador (`AddJwtBearer`) usan **la misma** instancia.
-  El arranque loguea `[auralearn] JWT issuer <valor>` y avisa si la var está vacía.
-- **Verificado:** tests `JwtSettingsTests` (12) → **201/201**; E2E local con
-  `Jwt__Issuer=""`: `/api/auth/me` 200 y `/api/admin/users` **200** con rol Admin.
+- Renombre **solo visual** de la marca AuraLearn → **TutHoras** en `web/`: `metadata`
+  (`layout.tsx`, `postular`), `SiteHeader`/`Logo` (monograma `A` → `T`), footer,
+  landing, login, registro, checkout (SINPE/IBAN), paneles admin/tutor/estudiante,
+  onboarding y comentarios de tokens.
+- Los **nombres legales** siguen la marca: `TutHoras Costa Rica`,
+  `TutHoras Centroamérica S.A.`, `© TutHoras, S.A.`
+- **Decisión clave (ADR-011):** no se renombró nada técnico — namespaces y proyectos
+  `AuraLearn.*`, `AuraLearn.slnx`, CI, Dockerfiles, `AUTH_STORAGE_KEY` ni
+  `metadataBase`. Renombrar la clave de `localStorage` forzaría un logout masivo y
+  renombrar la solución cambia rutas de build/CI sin beneficio visible.
 
 ### En curso
-- Nada abierto en código. **Pendiente manual del usuario en Vercel:** borrar (o
-  dar valor a) `Jwt__Issuer`, verificar `Jwt__Key` ≥32 chars, **redeploy** y
-  **volver a iniciar sesión** (los tokens previos siguen sin `aud`).
+- Nada abierto. Verificación: `grep -rn "AuraLearn" web/app web/components web/lib`
+  solo devuelve los 6 casos intencionales (4 DTOs del backend, `metadataBase`,
+  `auralearn.auth`).
 
 ### Siguientes pasos
-1. Al cambiar variables de entorno del contenedor, recordar que se leen **al
-   arrancar**: sin redeploy el fix no aplica.
-2. Usar `string.IsNullOrWhiteSpace` en cualquier resolutor de configuración
-   nuevo (patrón `JwtSettings`/`DatabaseConnectionString`/`VercelBlobConfiguration`).
+- Sustituir `favicon.ico` (hoy es el icono por defecto de `create-next-app`) cuando
+  exista el asset de diseño de TutHoras.
+- Cuando haya dominio definitivo, actualizar `metadataBase`.
+- Fase opcional: renombrar solución, proyectos, namespaces y CI de forma atómica.
 
-## Anterior inmediato — CORS del API en Vercel (0.14.1)
+## Anterior — JWT sin audiencia: 401 en todo lo autenticado (0.14.2)
 
-**Resumen:** el preflight lo responde el **edge** de Vercel con las cabeceras de
-`api/vercel.json`, así que el `AllowAnyHeader()` de `Program.cs` no aplica en
-producción. Arreglo: `source` `/api/(.*)` → `/(.*)` y `Authorization` en
-`Access-Control-Allow-Headers`, con `Max-Age: 86400`; `ACAO` con origen exacto.
-Si se añade un dominio (preview/propio) hay que actualizar **a la vez**
-`Cors__Origins` y `vercel.json`, y redeployar. ERR-BE-010 / GOTCHA-017.
+**Resumen:** `builder.Configuration["Jwt:Issuer"] ?? "AuraLearn.Api"` fallaba
+porque una variable de entorno **definida y vacía** (`Jwt__Issuer=""`) gana sobre
+`appsettings.json`, y `JwtSecurityToken` omite `iss`/`aud` cuando el valor está vacío
+→ el API rechazaba sus propios tokens. Arreglo: `Infrastructure/Configuration/JwtSettings.cs`
+resuelve con `IsNullOrWhiteSpace`, valida `Jwt:Key` al arrancar y comparte la instancia
+entre emisión y validación. Tests **201/201**. ERR-BE-011 / GOTCHA-018.
+**Pendiente manual:** borrar `Jwt__Issuer` vacía en Vercel, redeploy y re-login.
+
+## Anterior — CORS del API en Vercel (0.14.1)
+
+**Resumen:** el preflight lo responde el **edge** de Vercel con `api/vercel.json`, así
+que `AllowAnyHeader()` de `Program.cs` no aplica en producción. Arreglo: `source`
+`/api/(.*)` → `/(.*)` y `Authorization` en `Access-Control-Allow-Headers`. Si se añade
+un dominio, actualizar **a la vez** `Cors__Origins` y `vercel.json`. ERR-BE-010 / GOTCHA-017.
 
 ## Anterior — Cambio de rol desde el panel Admin (0.14.0)
 
@@ -75,6 +75,8 @@ del primer deploy: 42P01 por `dotnet run` cargando `appsettings.Development.json
 
 | Fecha | Ámbito | Resumen |
 |-------|--------|---------|
+| 2026-12-01 | Backend | JWT sin audiencia (0.14.2): `JwtSettings` resuelve con `IsNullOrWhiteSpace` y valida `Jwt:Key` al arrancar. Tests 201/201 |
+| 2026-12-01 | Infra | CORS del API en Vercel (0.14.1): el preflight lo responde el edge desde `vercel.json`, no `Program.cs` |
 | 2026-10-30 | Infra | API en Vercel Container + Vercel Blob (0.13.0, ADR-009): `PORT=8080` obligatorio, `VercelBlobFileStorage` REST v13, subida directa desde el navegador (evita el límite de 4.5 MB). Tests 158/158 |
 | 2026-10-16 | Full-stack | Panel estudiante + login en reserva + admin de estudiantes (0.12.0): reservas solo rol Estudiante, `?redirect=` con anti open-redirect, `/estudiante/{reservas,monedero}`, `/admin/estudiantes`. Tests 149/149 |
 | 2026-10-12 | Backend + UI | Reglas de reserva del Admin (0.11.0): tabla `booking_rules` (fila única, 4 reglas nullable + auditoría), `GET` público + `PUT` `[Admin]`, `/admin/configuracion`; lógica gobernada desde BD con fallback `BookingRulesDefaults` |

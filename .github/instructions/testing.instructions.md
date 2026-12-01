@@ -1,6 +1,6 @@
 ---
 applyTo: "**/*.test.ts, **/*.test.tsx, **/*.spec.ts, test/**, web/__tests__/**, api/tests/**"
-description: Testing gate, planes de prueba y ejecución ligera para AuraLearn
+description: Testing gate, planes de prueba y ejecución ligera para TutHoras
 ---
 
 # Testing — AuraLearn

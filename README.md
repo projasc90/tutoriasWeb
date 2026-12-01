@@ -1,4 +1,4 @@
-# AuraLearn — Plataforma de Tutorías Universitarias
+# TutHoras — Plataforma de Tutorías Universitarias
 
 > Red #1 de tutorías universitarias verificadas en Centroamérica (UCR · TEC · UNA · LEAD).  
 > Conecta estudiantes con docentes certificados para sesiones 1-a-1 online con pizarra digital y pago en colones (SINPE Móvil) o dólares.
@@ -119,4 +119,4 @@ Configura los secretos en archivos `.env.local` (frontend) y `appsettings.Develo
 
 ## 📜 Licencia
 
-© AuraLearn, S.A. · Todos los derechos reservados.
+© TutHoras, S.A. · Todos los derechos reservados.

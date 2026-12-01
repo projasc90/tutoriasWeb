@@ -101,10 +101,10 @@ function Logo() {
         aria-hidden
         className="grid h-8 w-8 place-items-center rounded-md bg-gradient-to-br from-primary to-primary-container text-on-primary text-lg font-extrabold leading-none"
       >
-        A
+        T
       </span>
       <span className="text-headline-sm font-bold tracking-tight text-primary">
-        AuraLearn
+        TutHoras
       </span>
     </Link>
   );

@@ -52,7 +52,7 @@ export default function AdminConfiguracionPage() {
             Reglas de reserva
           </h1>
           <p className="text-body-md text-on-surface-variant">
-            Define la política de reserva de AuraLearn: anticipación de cancelación, ventana de
+            Define la política de reserva de TutHoras: anticipación de cancelación, ventana de
             pago SINPE, duración de slots y horizonte de reserva. Una regla &laquo;sin definir&raquo;
             usa su valor por defecto y no se muestra en el portal del tutor.
           </p>

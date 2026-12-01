@@ -65,10 +65,10 @@ export default function LoginPage() {
             aria-hidden
             className="grid h-12 w-12 place-items-center rounded-xl bg-gradient-to-br from-primary to-primary-container text-on-primary text-xl font-extrabold"
           >
-            A
+            T
           </span>
           <h1 className="text-headline-sm font-bold tracking-tight text-on-surface">
-            Inicia sesión en AuraLearn
+            Inicia sesión en TutHoras
           </h1>
           <p className="text-body-md text-on-surface-variant">
             Accede a tus tutorías, reservas y progresos.

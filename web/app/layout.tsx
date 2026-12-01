@@ -20,12 +20,12 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "AuraLearn — Tutorías universitarias verificadas",
+  title: "TutHoras — Tutorías universitarias verificadas",
   description:
     "Tutorías personalizadas 1-a-1 online con docentes universitarios certificados de la UCR, TEC, UNA y LEAD. Pizarra digital, SINPE Móvil y garantía de satisfacción.",
   metadataBase: new URL("https://auralearn.cr"),
   openGraph: {
-    title: "AuraLearn — Plataforma de Tutorías Universitarias de Alto Rigor",
+    title: "TutHoras — Plataforma de Tutorías Universitarias de Alto Rigor",
     description:
       "Domina tus materias más difíciles con profesores de élite. Reserva en menos de 2 minutos y paga en colones o dólares.",
     locale: "es_CR",

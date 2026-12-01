@@ -4,9 +4,9 @@ import { MaterialIcon } from "@/components/material-icon";
 import { OnboardingWizard } from "@/components/onboarding/onboarding-wizard";
 
 export const metadata: Metadata = {
-  title: "Postular como Docente — AuraLearn",
+  title: "Postular como Docente — TutHoras",
   description:
-    "Regístrate como tutor verificado de AuraLearn. Completa tu perfil en 4 pasos; nuestro equipo verifica tu título y atestados en ≤48 horas.",
+    "Regístrate como tutor verificado de TutHoras. Completa tu perfil en 4 pasos; nuestro equipo verifica tu título y atestados en ≤48 horas.",
 };
 
 export default function PostularPage() {
@@ -19,7 +19,7 @@ export default function PostularPage() {
             {/* Columna de contexto (propuesta de valor) */}
             <aside className="lg:col-span-5">
               <span className="mb-4 inline-block rounded-full bg-primary-container/15 px-3 py-1 text-label-md font-semibold text-primary">
-                Conviértete en Mentor AuraLearn
+                Conviértete en Mentor TutHoras
               </span>
               <h1 className="text-headline-lg font-bold tracking-tight text-on-surface">
                 Comparte tu conocimiento y monetiza tus horas libres

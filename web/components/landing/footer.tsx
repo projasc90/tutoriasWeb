@@ -41,10 +41,10 @@ export function SiteFooter() {
                 aria-hidden
                 className="grid h-8 w-8 place-items-center rounded-md bg-gradient-to-br from-primary to-primary-container text-lg font-extrabold text-on-primary leading-none"
               >
-                A
+                T
               </span>
               <span className="text-headline-sm font-bold tracking-tight text-primary">
-                AuraLearn
+                TutHoras
               </span>
             </div>
             <p className="max-w-xs text-body-md text-on-surface-variant">
@@ -71,7 +71,7 @@ export function SiteFooter() {
         </div>
         <div className="flex flex-col items-start justify-between gap-3 border-t border-outline-variant/60 pt-6 sm:flex-row sm:items-center">
           <p className="text-label-md text-on-surface-variant">
-            © {new Date().getFullYear()} AuraLearn, S.A. · Todos los derechos
+            © {new Date().getFullYear()} TutHoras, S.A. · Todos los derechos
             reservados.
           </p>
           <p className="text-label-md text-on-surface-variant">

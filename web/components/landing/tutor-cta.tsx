@@ -20,7 +20,7 @@ export function TutorCta() {
           <div className="relative z-10 grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
             <div className="lg:col-span-8">
               <span className="mb-4 inline-block rounded-full bg-surface-container-lowest/10 px-3 py-1 text-primary-fixed text-label-md font-semibold">
-                Conviértete en Mentor AuraLearn
+                Conviértete en Mentor TutHoras
               </span>
               <h2 className="mb-4 max-w-2xl text-headline-lg font-bold tracking-tight text-inverse-on-surface">
                 ¿Eres docente universitario o profesional destacado? Comparte tu

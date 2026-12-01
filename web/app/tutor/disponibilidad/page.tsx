@@ -458,7 +458,7 @@ export default function AvailabilityPage() {
               )}
               <p className="mt-4 flex items-center gap-1.5 text-label-sm text-outline">
                 <MaterialIcon name="lock" style={{ fontSize: 14 }} />
-                Definidas por la administración de AuraLearn (solo lectura).
+                Definidas por la administración de TutHoras (solo lectura).
               </p>
             </div>
             <div className="rounded-xl bg-surface-container-lowest p-6 shadow-sm">

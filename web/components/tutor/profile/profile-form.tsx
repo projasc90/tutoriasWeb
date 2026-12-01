@@ -132,7 +132,7 @@ export function ProfileForm({
         </p>
       </header>
 
-      <Field label="Nombre" htmlFor="profile-name" hint="Viene de tu cuenta de AuraLearn.">
+      <Field label="Nombre" htmlFor="profile-name" hint="Viene de tu cuenta de TutHoras.">
         <input
           id="profile-name"
           type="text"

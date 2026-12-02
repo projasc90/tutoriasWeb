@@ -7,15 +7,19 @@
  * Patrón espejo de /admin/tutores: guard de sesión + lista de cards.
  */
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { MaterialIcon } from "@/components/material-icon";
+import { ReviewDialog } from "@/components/reviews/review-dialog";
+import { StarRow } from "@/components/tutor/tutor-rating";
 import { useAuth } from "@/hooks/use-auth";
 import { useMyReservations } from "@/hooks/use-my-reservations";
+import { useMyReviews } from "@/hooks/use-my-reviews";
 import { useReservation } from "@/hooks/use-reservation";
 import { useBookingRules } from "@/hooks/use-booking-rules";
-import { BOOKING_RULES_DEFAULTS } from "@/lib/api";
+import { BOOKING_RULES_DEFAULTS, createReview, updateReview } from "@/lib/api";
+import { canEditReview, canReview } from "@/lib/reviews";
 import { formatCrc, formatSlotEsCr } from "@/lib/time";
 import type { Reservation, ReservationStatus } from "@/lib/api";
 
@@ -49,6 +53,7 @@ export default function StudentReservasPage() {
   const { state, reload } = useMyReservations(token);
   const reservationApi = useReservation();
   const { state: reglasState } = useBookingRules();
+  const { byReservation, reload: reloadReviews } = useMyReviews(token);
 
   // Anticipación mínima de cancelación definida por el Admin (default 12 h)
   const noticeHoras =
@@ -58,6 +63,16 @@ export default function StudentReservasPage() {
 
   const [confirmCancel, setConfirmCancel] = useState<Reservation | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+
+  // Calificación de sesiones finalizadas
+  const [reviewTarget, setReviewTarget] = useState<Reservation | null>(null);
+  const [reviewError, setReviewError] = useState<string | null>(null);
+  const [submittingReview, setSubmittingReview] = useState(false);
+
+  const existingReview = useMemo(
+    () => (reviewTarget ? byReservation.get(reviewTarget.id) ?? null : null),
+    [reviewTarget, byReservation],
+  );
 
   useEffect(() => {
     if (authState.status === "anonymous") router.replace("/login");
@@ -86,6 +101,27 @@ export default function StudentReservasPage() {
     } else {
       setActionError(result.error);
     }
+  };
+
+  const onSubmitReview = async (stars: number, comment: string | null) => {
+    if (!reviewTarget || !token) return;
+
+    setSubmittingReview(true);
+    setReviewError(null);
+
+    const result = existingReview
+      ? await updateReview(token, existingReview.id, { stars, comment })
+      : await createReview(token, { reservationId: reviewTarget.id, stars, comment });
+
+    setSubmittingReview(false);
+
+    if (!result.ok) {
+      setReviewError(result.error);
+      return;
+    }
+
+    setReviewTarget(null);
+    reloadReviews();
   };
 
   return (
@@ -121,6 +157,9 @@ export default function StudentReservasPage() {
             {state.data.map((r) => {
               const hrs = hoursUntil(r.startAt);
               const canCancel = (r.status === "PendingPayment" || r.status === "Confirmed") && hrs > 0;
+              const review = byReservation.get(r.id) ?? null;
+              const reviewable = !review && canReview(r.status, r.endAt);
+              const editable = review !== null && canEditReview(review.createdAt);
               const cancelPolicy =
                 r.status === "PendingPayment"
                   ? hrs > 0
@@ -163,7 +202,35 @@ export default function StudentReservasPage() {
                         Cancelar reserva
                       </button>
                     )}
+                    {reviewable && (
+                      <button
+                        type="button"
+                        onClick={() => { setReviewTarget(r); setReviewError(null); }}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-tertiary px-4 py-2 text-label-md font-bold text-on-tertiary hover:bg-tertiary/90"
+                      >
+                        <MaterialIcon name="star" className="text-[16px]" />
+                        Calificar sesión
+                      </button>
+                    )}
+                    {editable && (
+                      <button
+                        type="button"
+                        onClick={() => { setReviewTarget(r); setReviewError(null); }}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-primary px-4 py-2 text-label-md font-bold text-primary hover:bg-primary hover:text-on-primary"
+                      >
+                        <MaterialIcon name="edit" className="text-[16px]" />
+                        Editar reseña
+                      </button>
+                    )}
                   </div>
+                  {review && (
+                    <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg bg-surface-container-low px-3 py-2">
+                      <StarRow stars={review.stars} />
+                      <span className="text-label-sm text-on-surface-variant">
+                        Tu reseña{review.comment ? `: «${review.comment}»` : ""}
+                      </span>
+                    </div>
+                  )}
                   {canCancel && (
                     <p className="mt-2 text-label-sm text-on-surface-variant">{cancelPolicy}</p>
                   )}
@@ -217,6 +284,20 @@ export default function StudentReservasPage() {
             </div>
           </div>
         </div>
+      )}
+      {/* Modal de calificación */}
+      {reviewTarget && (
+        <ReviewDialog
+          tutorName={reviewTarget.tutorName}
+          sessionLabel={formatSlotEsCr(reviewTarget.startAt)}
+          initialStars={existingReview?.stars ?? 0}
+          initialComment={existingReview?.comment ?? ""}
+          isEditing={existingReview !== null}
+          submitting={submittingReview}
+          serverError={reviewError}
+          onSubmit={onSubmitReview}
+          onCancel={() => { setReviewTarget(null); setReviewError(null); }}
+        />
       )}
     </main>
   );

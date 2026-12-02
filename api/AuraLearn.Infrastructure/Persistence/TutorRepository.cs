@@ -39,8 +39,11 @@ public class TutorRepository(AuraLearnDbContext db) : ITutorRepository
 
         var totalCount = await query.CountAsync(ct);
 
+        // Tutores con reseñas reales primero: el catálogo no debe abrirse con
+        // tarjetas "Nuevo" (rating 0) por encima de tutores ya calificados.
         var items = await query
-            .OrderByDescending(t => t.Rating)
+            .OrderByDescending(t => t.Reviews > 0)
+            .ThenByDescending(t => t.Rating)
             .ThenByDescending(t => t.Reviews)
             .Skip((criteria.Page - 1) * criteria.PageSize)
             .Take(criteria.PageSize)

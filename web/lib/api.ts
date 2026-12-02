@@ -16,6 +16,12 @@ import type {
   TutorProfile,
   UpdateTutorProfilePayload,
 } from "@/lib/types/tutor-profile";
+import type {
+  CreateReviewPayload,
+  MyReview,
+  Review,
+  UpdateReviewPayload,
+} from "@/lib/types/review";
 
 // ── Contratos (espejo de los DTOs del backend) ─────────────────────
 
@@ -1455,3 +1461,135 @@ export async function completeSession(
     return { ok: false, error: "No se pudo conectar con el servidor" };
   }
 }
+
+// ── Reseñas (espejo de ReviewsController) ─────────────────────────
+
+/** GET /api/reviews/tutor/{tutorId} — reseñas públicas paginadas del tutor. */
+export async function fetchTutorReviews(
+  tutorId: string,
+  page = 1,
+  pageSize = 10,
+): Promise<ApiResult<PagedResult<Review>>> {
+  try {
+    const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
+    const res = await fetch(`${BASE_URL}/api/reviews/tutor/${tutorId}?${params}`);
+    if (!res.ok) {
+      return { ok: false, error: "No se pudieron cargar las reseñas." };
+    }
+    const data = (await res.json()) as PagedResult<Review>;
+    return { ok: true, data };
+  } catch {
+    return { ok: false, error: "No se pudo conectar con el servidor" };
+  }
+}
+
+/** GET /api/reviews/mine — reseñas escritas por el estudiante autenticado. */
+export async function fetchMyReviews(token: string): Promise<ApiResult<MyReview[]>> {
+  try {
+    const res = await fetch(`${BASE_URL}/api/reviews/mine`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (res.status === 401) {
+      return { ok: false, error: "Tu sesión expiró. Vuelve a iniciar sesión." };
+    }
+    if (!res.ok) {
+      return { ok: false, error: "No se pudieron cargar tus reseñas." };
+    }
+    const data = (await res.json()) as MyReview[];
+    return { ok: true, data };
+  } catch {
+    return { ok: false, error: "No se pudo conectar con el servidor" };
+  }
+}
+
+/** POST /api/reviews — califica una sesión finalizada. */
+export async function createReview(
+  token: string,
+  payload: CreateReviewPayload,
+): Promise<ApiResult<MyReview>> {
+  try {
+    const res = await fetch(`${BASE_URL}/api/reviews`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(payload),
+    });
+    if (res.status === 401) {
+      return { ok: false, error: "Tu sesión expiró. Vuelve a iniciar sesión." };
+    }
+    if (res.status === 403) {
+      return { ok: false, error: "Solo el estudiante de esta sesión puede calificarla." };
+    }
+    if (res.status === 404) {
+      return { ok: false, error: "La sesión ya no existe." };
+    }
+    if (res.status === 409) {
+      return { ok: false, error: "Esta sesión ya tiene una reseña." };
+    }
+    if (res.status === 422) {
+      return {
+        ok: false,
+        error: "Todavía no puedes calificar esta sesión: debe haber terminado.",
+      };
+    }
+    if (res.status === 400) {
+      return {
+        ok: false,
+        error: "Revisa la calificación: de 1 a 5 estrellas y el comentario de 10 a 1000 caracteres.",
+      };
+    }
+    if (!res.ok) {
+      return { ok: false, error: "No se pudo publicar la reseña. Inténtalo de nuevo." };
+    }
+    const data = (await res.json()) as MyReview;
+    return { ok: true, data };
+  } catch {
+    return { ok: false, error: "No se pudo conectar con el servidor" };
+  }
+}
+
+/** PUT /api/reviews/{id} — edita una reseña propia (24 h desde su creación). */
+export async function updateReview(
+  token: string,
+  reviewId: string,
+  payload: UpdateReviewPayload,
+): Promise<ApiResult<MyReview>> {
+  try {
+    const res = await fetch(`${BASE_URL}/api/reviews/${reviewId}`, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(payload),
+    });
+    if (res.status === 401) {
+      return { ok: false, error: "Tu sesión expiró. Vuelve a iniciar sesión." };
+    }
+    if (res.status === 403) {
+      return { ok: false, error: "Solo el autor puede editar esta reseña." };
+    }
+    if (res.status === 404) {
+      return { ok: false, error: "La reseña ya no existe." };
+    }
+    if (res.status === 409) {
+      return { ok: false, error: "El plazo de 24 horas para editar ya venció." };
+    }
+    if (res.status === 400) {
+      return {
+        ok: false,
+        error: "Revisa la calificación: de 1 a 5 estrellas y el comentario de 10 a 1000 caracteres.",
+      };
+    }
+    if (!res.ok) {
+      return { ok: false, error: "No se pudo actualizar la reseña. Inténtalo de nuevo." };
+    }
+    const data = (await res.json()) as MyReview;
+    return { ok: true, data };
+  } catch {
+    return { ok: false, error: "No se pudo conectar con el servidor" };
+  }
+}
+

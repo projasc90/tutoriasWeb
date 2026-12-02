@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { MaterialIcon } from "@/components/material-icon";
 import { SiteHeader } from "@/components/landing/site-header";
+import { TutorRating } from "@/components/tutor/tutor-rating";
 import { useTutors } from "@/hooks/use-tutors";
 import { tutorPhotoUrl } from "@/lib/api";
 import { ALL_INSTITUTIONS, AVAILABILITIES, DEFAULT_FILTERS, INSTITUTION_OPTIONS, LEVELS, RATINGS } from "@/lib/data/tutors";
@@ -304,10 +305,8 @@ function TutorCard({ tutor }: { tutor: Tutor }) {
             </div>
             <p className="text-primary text-label-md font-semibold">{tutor.credentials}</p>
             <p className="text-label-sm text-on-surface-variant">{tutor.institution}</p>
-            <div className="mt-1 flex items-center gap-1">
-              <MaterialIcon name="star" filled className="text-tertiary text-[14px]" />
-              <span className="text-xs font-bold text-on-surface">{tutor.rating.toFixed(2)}</span>
-              <span className="text-label-sm text-on-surface-variant">({tutor.reviews} clases)</span>
+            <div className="mt-1">
+              <TutorRating rating={tutor.rating} reviews={tutor.reviews} />
             </div>
           </div>
         </div>

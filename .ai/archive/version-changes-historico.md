@@ -4,6 +4,14 @@
 > 70 líneas. No es carga automática: consultar solo al investigar una versión
 > concreta.
 
+## v0.15.0 — 2026-12-01
+
+- **feat(web):** cambio de marca visible de **AuraLearn → TutHoras** (ADR-011).
+  - **Alcance:** solo capa de presentación de `web/` — `metadata` de `app/layout.tsx` y `app/postular`, header (`SiteHeader`/`Logo`), footer, hero-CTA, login, registro, checkout (SINPE/IBAN), paneles admin/tutor/estudiante, onboarding y comentarios de tokens (`globals.css`, `lib/api.ts`). Monograma del logo `A` → `T`.
+  - **Nombres legales incluidos:** `TutHoras Costa Rica`, `TutHoras Centroamérica S.A.`, `© TutHoras, S.A.`
+  - **Sin cambios:** namespaces `AuraLearn.*`, `AuraLearn.slnx`, carpetas, CI/Docker, `AUTH_STORAGE_KEY = "auralearn.auth"` (renombrarla forzaría logout masivo), `metadataBase` (`https://auralearn.cr`) y `favicon.ico`.
+  - **Tests:** `npm run lint` (0 errores, 10 warnings preexistentes) + `npx tsc --noEmit` limpio.
+
 ## v0.14.2 — 2026-12-01
 
 - **fix(api):** el API rechazaba sus propios tokens (401 en todas las rutas autenticadas).

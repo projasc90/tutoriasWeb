@@ -10,6 +10,16 @@ maxLines: 70
 Changelog por versión. Clasificación permitida: `feat`, `fix`, `refactor`, `db`, `test`, `docs`.
 > Solo las **4 versiones más recientes**; el histórico (≤ v0.13.1) vive en `.ai/archive/version-changes-historico.md`.
 
+## v0.19.0 — 2026-12-01
+
+- **feat(reviews):** el estudiante califica (1-5 estrellas + comentario) las sesiones finalizadas y esas reseñas alimentan el rating del tutor (ADR-015).
+  - **Backend:** nueva entidad `Review` + migración `AddReviews` (tabla `reviews`, `ux_reviews_reservation_id` único, `ck_reviews_stars_range`, 3 FKs `Restrict`, rollback manual). `IReviewRepository`/`ReviewRepository` y `ReviewService` con la regla `Completed || Slot.EndAt + 1h`, edición 24 h, `DisplayName` («Mariana C.») calculado en servidor y recomputo idempotente de `tutors.rating`/`tutors.reviews`.
+  - **API:** `ReviewsController` → `POST /api/reviews` (201/400/403/404/409/422), `PUT /api/reviews/{id}`, `GET /api/reviews/mine`, `GET /api/reviews/tutor/{id}` paginado y público.
+  - **Seed:** los 12 tutores pasan de ratings ficticios (4.76-5.00 con 39-201 reseñas) a `0/0`; el catálogo los ordena después de los tutores con reseñas.
+  - **Frontend:** `TutorRating`/`StarRow`, `StarRatingInput`, `ReviewDialog`, hooks `use-tutor-reviews`/`use-my-reviews`; modal «Calificar/Editar reseña» en `/estudiante/reservas` y listado real con «Ver más» en `/tutores/[id]` (elimina la reseña hardcodeada).
+  - **db/docs:** ADR-015, `docs/plans/2026-12-01-tutor-reviews/`, `.ai/CURRENT_STATE.md`, `.ai/ACTIVE_MEMORY.md`.
+  - Testing gate: `dotnet build` 0 warnings, `dotnet test` **253/253**, `npm run lint` 0 errores, `tsc --noEmit` limpio, `npm run build` OK.
+
 ## v0.18.0 — 2026-12-01
 
 - **feat(payments):** la plataforma pasa a **mono-moneda (₡ CRC) con SINPE Móvil como único método de pago** (ADR-014).
@@ -44,20 +54,3 @@ Changelog por versión. Clasificación permitida: `feat`, `fix`, `refactor`, `db
   - **Copy:** metadata, hero, footer, trust strip (nuevo MEP), rigor, FAQ, steps, disciplina destacada (PAA + colegio), CTA de tutores, `/postular`, paneles admin y **+1 testimonio de colegio** (grid a 4 columnas).
   - **Tests:** backend **201/201**; `dotnet build` 0 warnings. Frontend: `lint` 0 errores, `tsc --noEmit` limpio, `build` 22 rutas. Smoke real contra Postgres: `?institution=UCR` → 6 tutores y campo `institution` en el JSON.
   - **Nota (deuda preexistente, NO introducida aquí):** `has-pending-model-changes` reporta drift porque `AuraLearnDbContext.HasData` usa collection expressions (`[...]`) y el snapshot guarda `new List<string> { … }`; EF lo interpreta como cambio de seed en `subjects`. Sin impacto en runtime.
-
-## v0.15.0 — 2026-12-01
-
-- **feat(web):** cambio de marca visible de **AuraLearn → TutHoras** (ADR-011).
-  - **Alcance:** solo capa de presentación de `web/` — `metadata` de `app/layout.tsx` y `app/postular`, header (`SiteHeader`/`Logo`), footer, hero-CTA, login, registro, checkout (SINPE/IBAN), paneles admin/tutor/estudiante, onboarding y comentarios de tokens (`globals.css`, `lib/api.ts`). Monograma del logo `A` → `T`.
-  - **Nombres legales incluidos:** `TutHoras Costa Rica`, `TutHoras Centroamérica S.A.`, `© TutHoras, S.A.`
-  - **Sin cambios:** namespaces `AuraLearn.*`, `AuraLearn.slnx`, carpetas, CI/Docker, `AUTH_STORAGE_KEY = "auralearn.auth"` (renombrarla forzaría logout masivo), `metadataBase` (`https://auralearn.cr`) y `favicon.ico`.
-  - **Tests:** `npm run lint` (0 errores, 10 warnings preexistentes) + `npx tsc --noEmit` limpio.
-
-## v0.14.1 — 2026-12-01
-
-- **fix(api):** CORS del API desplegado en Vercel bloqueaba las llamadas autenticadas del panel admin.
-  - **Síntoma:** `Request header field authorization is not allowed by Access-Control-Allow-Headers in preflight response` desde `https://tutorias-web.vercel.app`.
-  - **Causa:** Vercel responde los `OPTIONS` en el **edge** y no los reenvía al contenedor, así que el `AllowAnyHeader()` de `Program.cs` no aplica en producción; `api/vercel.json` es la única fuente de verdad.
-  - **Arreglo:** `source` `/api/(.*)` → `/(.*)` (incluye fotos y documentos) y `Authorization` en `Access-Control-Allow-Headers`; `Access-Control-Max-Age: 86400`. `ACAO` sigue con origen exacto (con `Allow-Credentials: true`, `*` es inválido).
-  - **Verificado en el deploy:** preflight `204` con `Authorization` permitido, un solo `Access-Control-Allow-Origin` y origen ajeno sin `ACAO`. ERR-BE-010.
-  - **Docs:** `deploy-guide.md` paso 3.4 exige actualizar dominio en **dos** sitios (`Cors__Origins` y `vercel.json`).

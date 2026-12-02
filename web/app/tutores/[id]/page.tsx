@@ -21,6 +21,8 @@ import type { Slot } from "@/lib/api";
 import { TutorProfileHeader } from "@/components/tutor/tutor-profile-header";
 import { SubjectCards } from "@/components/tutor/subject-cards";
 import { BookingEngine } from "@/components/tutor/booking-engine";
+import { StarRow, TutorRating } from "@/components/tutor/tutor-rating";
+import { useTutorReviews } from "@/hooks/use-tutor-reviews";
 
 export default function TutorDetailPage() {
   const params = useParams<{ id: string }>();
@@ -32,6 +34,7 @@ export default function TutorDetailPage() {
 
   const { tutor, isLoading, isError, error } = useTutor(tutorId || null);
   const { state: slotsState } = useTutorSlots(tutorId || null, token ?? undefined);
+  const { state: reviewsState, loadMore } = useTutorReviews(tutorId || null);
   const reservation = useReservation();
 
   const [selectedSubject, setSelectedSubject] = useState<string | null>(null);
@@ -226,7 +229,7 @@ export default function TutorDetailPage() {
               </div>
 
               {/* Reseñas */}
-              <div className="space-y-6 rounded-xl bg-surface-container-lowest p-6 shadow-sm">
+              <div className="space-y-5 rounded-xl bg-surface-container-lowest p-6 shadow-sm">
                 <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
                   <div>
                     <h2 className="flex items-center gap-2 text-headline-md text-on-surface">
@@ -238,33 +241,102 @@ export default function TutorDetailPage() {
                     </p>
                   </div>
                   <div className="flex items-center gap-2 rounded-lg bg-surface-container-low px-3 py-1.5">
-                    <div className="flex text-tertiary">
-                      {[...Array(5)].map((_, i) => (
-                        <MaterialIcon key={i} name="star" filled className="text-[18px]" />
-                      ))}
-                    </div>
-                    <span className="font-bold text-on-surface">{tutor.rating.toFixed(2)} / 5.0</span>
+                    {tutor.reviews > 0 ? (
+                      <>
+                        <StarRow stars={tutor.rating} />
+                        <span className="font-bold text-on-surface">
+                          {tutor.rating.toFixed(2)} / 5.0
+                        </span>
+                        <span className="text-label-sm text-on-surface-variant">
+                          ({tutor.reviews})
+                        </span>
+                      </>
+                    ) : (
+                      <TutorRating rating={tutor.rating} reviews={tutor.reviews} size="md" />
+                    )}
                   </div>
                 </div>
-                <div className="rounded-xl bg-surface-container-low p-4 space-y-2">
-                  <div className="flex items-center gap-3">
-                    <div className="grid h-10 w-10 place-items-center rounded-full bg-primary-container text-label-md font-bold text-on-primary-container">
-                      MS
-                    </div>
-                    <div>
-                      <h4 className="leading-tight text-title-md text-on-surface">Mariana Chacón M.</h4>
-                      <span className="text-label-sm text-secondary">Ingeniería Civil • ITCR</span>
-                    </div>
+
+                {reviewsState.status === "loading" && (
+                  <p className="text-body-md text-on-surface-variant">Cargando reseñas…</p>
+                )}
+
+                {reviewsState.status === "error" && (
+                  <p className="text-body-md text-error">{reviewsState.error}</p>
+                )}
+
+                {reviewsState.status === "success" && reviewsState.data.length === 0 && (
+                  <div className="rounded-xl bg-surface-container-low p-6 text-center">
+                    <MaterialIcon
+                      name="rate_review"
+                      className="text-[32px] text-on-surface-variant"
+                    />
+                    <p className="mt-2 text-body-md font-semibold text-on-surface">
+                      Este tutor aún no tiene reseñas
+                    </p>
+                    <p className="text-label-md text-on-surface-variant">
+                      Sé el primero en calificar una sesión completada.
+                    </p>
                   </div>
-                  <p className="text-body-md italic text-on-surface-variant">
-                    “Me salvó por completo el examen parcial. En hora y media me explicó con gráficas vectoriales
-                    que él mismo dibuja en la pizarra. Saqué 94 en el parcial. Súper recomendado.”
+                )}
+
+                {reviewsState.status === "success" && reviewsState.data.length > 0 && (
+                  <ul className="space-y-3">
+                    {reviewsState.data.map((review) => (
+                      <li key={review.id} className="rounded-xl bg-surface-container-low p-4 space-y-2">
+                        <div className="flex flex-wrap items-center gap-3">
+                          <div className="grid h-10 w-10 place-items-center rounded-full bg-primary-container text-label-md font-bold text-on-primary-container">
+                            {review.studentDisplayName.slice(0, 2).toUpperCase()}
+                          </div>
+                          <div>
+                            <h4 className="leading-tight text-title-md text-on-surface">
+                              {review.studentDisplayName}
+                            </h4>
+                            <span className="text-label-sm text-secondary">
+                              {new Date(review.createdAt).toLocaleDateString("es-CR", {
+                                year: "numeric",
+                                month: "long",
+                                day: "numeric",
+                              })}
+                            </span>
+                          </div>
+                          <StarRow stars={review.stars} className="ml-auto" />
+                        </div>
+                        {review.comment && (
+                          <p className="text-body-md text-on-surface-variant">“{review.comment}”</p>
+                        )}
+                        <div className="flex items-center gap-1 text-label-sm font-semibold text-primary">
+                          <MaterialIcon name="check_circle" className="text-[14px]" />
+                          Sesión verificada
+                          {review.updatedAt && (
+                            <span className="font-normal text-on-surface-variant">
+                              · editada
+                            </span>
+                          )}
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
+                {reviewsState.status === "success" && reviewsState.loadError && (
+                  <p role="alert" className="text-label-md text-error">
+                    {reviewsState.loadError}
                   </p>
-                  <div className="flex items-center gap-1 text-label-sm font-semibold text-primary">
-                    <MaterialIcon name="check_circle" className="text-[14px]" />
-                    Tutoría: 2 sesiones de Cálculo Superior
-                  </div>
-                </div>
+                )}
+
+                {reviewsState.status === "success" && reviewsState.hasMore && (
+                  <button
+                    type="button"
+                    onClick={() => void loadMore()}
+                    disabled={reviewsState.isLoadingMore}
+                    className="w-full rounded-lg border border-outline px-4 py-2.5 text-label-md font-semibold text-on-surface-variant transition-colors hover:border-primary hover:text-primary disabled:opacity-50"
+                  >
+                    {reviewsState.isLoadingMore
+                      ? "Cargando…"
+                      : `Ver más reseñas (${reviewsState.totalCount - reviewsState.data.length})`}
+                  </button>
+                )}
               </div>
             </div>
 

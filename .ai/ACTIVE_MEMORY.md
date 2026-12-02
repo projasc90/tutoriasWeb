@@ -9,35 +9,50 @@ maxLines: 120
 
 > Máximo 5 entradas. La más reciente arriba con detalle completo; las anteriores resumen en tabla compacta.
 
-## Sprint actual — Mono-moneda (₡ CRC) con SINPE Móvil como único método (0.18.0)
+## Sprint actual — Reseñas de tutores post-sesión (0.19.0)
 
 **Periodo:** 2026-12-01
-**Versión:** backend .NET 10 (intacto) · frontend 0.18.0 · ADR-014
+**Versión:** backend .NET 10 + migración `AddReviews` · frontend 0.19.0 · ADR-015
 
 ### Hecho
-- **Una sola fuente de verdad:** `web/lib/payments.ts` con `PLATFORM_CURRENCY = "CRC"`,
-  `ENABLED_PAYMENT_METHODS = ["sinpe"]`, `PAYMENT_METHOD_LABELS` y
-  `crcToUsdReference()`. Sustituye las **4 copias** de `Math.round(priceCrc / 520)`.
-- **Header sin toggle:** eliminado `CurrencyToggle` (era decorativo: `aria-pressed` fijo,
-  sin estado ni conversión). `currency-toggle.tsx` → `site-header.tsx`; 13 imports
-  migrados; fuera exports muertos (`IconBadge`, `MiniTrustBadge`, `StarGlyph`).
-- **Checkout:** `PaymentMethodCard` sin tabs —desaparecen Tarjeta e IBAN, que solo
-  decían «próximamente»— y una sola tarjeta SINPE con la marca «Único método».
-- **UI sin dólares:** fuera props `priceUsd` y textos `~$X USD` en `tutores`, `mentors`,
-  `application-card`, `subject-cards`, `booking-engine`, `order-summary` y las páginas
-  que los pasaban. `booking-engine` ya no lista «Visa/Mastercard» ni «IBAN».
-- **Copy:** `rigor`, `steps`, `footer`, `tutor-cta`, `/postular`, `save-action-bar` y
-  `availability-chrome` solo prometen colones y SINPE Móvil.
-- **Verificado:** `npm run lint` 0 errores (9 warnings preexistentes), `tsc --noEmit`
-  limpio, `npm run build` OK (22 rutas).
+- **Entidad `Review`** (`api/AuraLearn.Domain/Entities/Review.cs`) con `ReservationId`,
+  `TutorId` desnormalizado, `StudentId`, `Stars`, `Comment?`, `CreatedAt`, `UpdatedAt?`.
+  Invariantes en BD: `ux_reviews_reservation_id` (1 reseña por sesión) y
+  `ck_reviews_stars_range` (1..5). FKs `Restrict` a reserva, tutor y estudiante.
+- **Regla temporal** en `ReviewService.CanReview` (pura y estática):
+  `Completed` **o** `Confirmed && Slot.EndAt + 1 h <= now`. Estados sin sesión impartida
+  (`PendingPayment`/`Rejected`/`Expired`/`Cancelled`) nunca califican.
+- **Recomputo del rating:** `reviews.GetStatsAsync` (promedio en SQL, redondeo a 2
+  decimales) → `tutor.Rating`/`tutor.Reviews` tras cada alta y edición. El seed de los 12
+  tutores quedó en `0/0`.
+- **Privacidad:** `ReviewService.DisplayName` abrevia a «Mariana C.» en el servidor; el
+  `FullName` nunca se serializa.
+- **Contrato:** `POST /api/reviews`, `PUT /api/reviews/{id}`, `GET /api/reviews/mine`,
+  `GET /api/reviews/tutor/{id}` (público paginado). Errores `REVIEW_NOT_ELIGIBLE`,
+  `REVIEW_ALREADY_EXISTS`, `REVIEW_EDIT_WINDOW_EXPIRED`, `REVIEW_NOT_FOUND`,
+  `VALIDATION_FAILED`.
+- **Frontend:** `TutorRating`/`StarRow` (insignia «Nuevo» con 0 reseñas), `StarRatingInput`
+  (radios nativos), `ReviewDialog`, hooks con paginación incremental; modal en
+  `/estudiante/reservas` y listado real en `/tutores/[id]`.
+- **Verificado:** `dotnet test` **253/253**, lint 0 errores, `tsc` limpio, build OK,
+  smoke E2E real (rating 5.0 → 4.0 tras editar una reseña).
 
 ### En curso
 - Nada abierto.
 
 ### Siguientes pasos
-- **Deuda explícita:** el API sigue exigiendo `PriceUsd` (`1..100`) y conserva la columna
-  `tutors.price_usd`. Para retirarlo hay que tocar DTOs, servicios, entidad, tests y
-  migración (fuera del alcance frontend-only de esta tarea).
+- **Deuda declarada:** (a) alta de reseña + recomputo en 2 `SaveChanges` sin transacción;
+  (b) `web/lib/reviews.ts` duplica la regla de 1 h (solo UX); (c) `reservations` no tiene
+  `CompletedAt`, la ventana usa `Slot.EndAt`; (d) sin moderación ni borrado; (e) testimonios
+  del landing y pill del hero siguen hardcodeados.
+
+## Anterior — Mono-moneda (₡ CRC) con SINPE Móvil único (0.18.0)
+
+`web/lib/payments.ts` como fuente única (`PLATFORM_CURRENCY`, `ENABLED_PAYMENT_METHODS = ["sinpe"]`,
+`crcToUsdReference()`); fuera el toggle `CRC/USD` y los textos en dólares de 9 componentes;
+checkout con una sola tarjeta SINPE. API conserva `PriceUsd` (deuda explícita). Ver
+`docs/plans/2026-12-01-mono-moneda-sinpe/`.
+
 - Habilitar tarjeta/IBAN en el futuro = añadir el valor a `ENABLED_PAYMENT_METHODS` y
   reintroducir el selector en `PaymentMethodCard`.
 

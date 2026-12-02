@@ -43,7 +43,7 @@ tutoriasWeb/  (monorepo raíz)
     │   ├── globals.css     # Tokens Material 3 light (@theme inline) + escala tipográfica MD3
     │   ├── page.tsx        # Landing: compone secciones de components/landing/
     │   ├── tutores/page.tsx# Directorio (client) — consume useTutors → GET /api/tutors (datos reales)
-    │   ├── tutores/[id]/page.tsx  # Perfil + motor de reserva (slots reales, toggle pagar con monedero)
+    │   ├── tutores/[id]/page.tsx  # Perfil + motor de reserva + listado real de reseñas (paginado)
     │   ├── checkout/[id]/page.tsx # Checkout SINPE (polling 3 s, formulario comprobante)
     │   ├── mis-tutorias/page.tsx  # Panel estudiante: reservas, monedero, cancelar/reprogramar
     │   ├── tutor/sesiones/page.tsx       # Panel tutor: completar sesiones (liquidación)
@@ -68,6 +68,9 @@ tutoriasWeb/  (monorepo raíz)
     │                       # accordion, avatar, badge, button, card, input,
     │                       # navigation-menu, separator, sheet
     │   ├── tutor/profile/profile-photo-card.tsx # Foto de perfil (preview + reemplazar)
+    │   ├── tutor/tutor-rating.tsx  # TutorRating (insignia «Nuevo» con 0 reseñas) + StarRow
+    │   ├── reviews/        # Flujo de calificación: star-rating-input (radios 1-5),
+    │   │                   # review-dialog (modal estrellas + comentario opcional)
     │   ├── tutor/documents/ # DocumentsManager (/tutor/documentos): agregar títulos/certs,
     │   │                   # ID con candado si Verified, contadores n/5
     │   └── tutor/profile/   # Panel perfil tutor: tutor-subnav (tabs /tutor/*),
@@ -85,10 +88,13 @@ tutoriasWeb/  (monorepo raíz)
     │   ├── firebase.ts     # Firebase Auth — solo Google; init perezoso desde NEXT_PUBLIC_FIREBASE_*
     │   ├── redirect.ts     # redirect interno seguro post-login (anti open-redirect)
     │   ├── filters.ts      # applySort — orden client-side (el filtrado es server-side)
+    │   ├── reviews.ts      # canReview/canEditReview: espejo UX de la ventana de 1 h y 24 h
+    │   ├── payments.ts     # PLATFORM_CURRENCY, ENABLED_PAYMENT_METHODS, crcToUsdReference
     │   ├── types/          # Tipos de dominio (Tutor, FilterState, SortOption, Mentor)
     │   │   ├── tutor.ts    #   espejo del DTO del backend .NET
     │   │   ├── tutor-application.ts # espejo de TutorApplicationDto.cs (postulación + documentos)
     │   │   ├── tutor-profile.ts     # espejo de TutorProfileDto.cs (perfil editable)
+    │   │   ├── review.ts   #   espejo de ReviewDto.cs (Review, MyReview, payloads)
     │   │   └── mentor.ts   #   tipos de los mentores destacados de la landing
     │   ├── data/           # Constantes de filtro de la UI (los datos vienen de la API)
     │   │   ├── institutions.ts # Fuente única de instituciones (colegios + universidades, agrupadas)
@@ -98,7 +104,8 @@ tutoriasWeb/  (monorepo raíz)
     │   ├── use-tutors.ts   # Hook de datos del directorio (estados, AbortController, debounce)
     │   ├── use-tutor-documents.ts # Subida de documentos de verificación (uploads secuenciales + fallos)
     │   ├── use-tutor-profile.ts # Perfil del tutor autenticado (GET/PUT me/profile + save)
-    │   ├── use-tutor-profile.ts # Perfil del tutor autenticado (GET/PUT me/profile + save)
+    │   ├── use-tutor-reviews.ts # Reseñas públicas del tutor (paginación incremental)
+    │   ├── use-my-reviews.ts   # Reseñas del estudiante (mapa reservationId → reseña)
     │   └── use-tutor-application.ts # Hook de mutación de la postulación (idle/submitting/error/success)
     └── public/             # Assets estáticos
 ```
@@ -112,9 +119,9 @@ tutoriasWeb/  (monorepo raíz)
 | `web/components/ui/` | Primitivas de UI reutilizables | Conocimiento del dominio |
 | `web/components/auth/` | `GoogleSignInButton` (único botón de auth) | Validar identidad (lo hace el backend) |
 | `web/components/material-icon.tsx` | Iconografía Material Symbols + carga de fuentes | — |
-| `api/AuraLearn.Api` | HTTP surface: TutorsController (catálogo + GET por id), AuthController, TutorApplicationsController (postulación), TutorProfileController (GET/PUT me/profile del tutor autenticado), AdminTutorApplicationsController (decisión, rol Admin), SlotsController (ensure-ahead con horizonte de booking_rules), ReservationsController (crear/comprobante/cancelar/complete/tutor-sessions), AdminPaymentsController (cola, rol Admin), AvailabilityController (reglas del tutor, rol Tutor), BookingRulesController (GET público + PUT admin/booking-rules, rol Admin), TutorDocumentsController (POST/GET me/documents multipart; Verified agrega títulos/certs, ID 409 IDENTIFICATION_LOCKED), AdminTutorDocumentsController (descarga, rol Admin), TutorPhotosController (POST me/photo + GET {id}/photo público), WalletController, AuthController (register/login/**google**), JWT bearer, CORS, healthcheck | Reglas de negocio, acceso a datos |
-| `api/AuraLearn.Application` | Casos de uso (TutorService, AuthService — login clásico + LoginWithGoogleAsync, TutorApplicationService — promueve rol a Tutor al aprobar, TutorProfileService, ReservationService — cancelación/ventana de pago desde booking_rules, SlotAvailabilityService, AvailabilityService, BookingRulesService + UpdateBookingRulesValidator, SlotQueryService, SlotGenerationService, SinpeComprobanteValidator, TutorDocumentService — gate de documentos en DecideAsync, SubjectNormalizer, TutorPhotoService), DTOs, validación (FluentValidation), puertos (repos + IFileStorage + IBookingRulesRepository + IExternalIdentityVerifier) | Detalles de persistencia |
-| `api/AuraLearn.Domain` | Entidades (Tutor, User, Slot, Reservation, WalletEntry, TutorAvailability, TutorAvailabilityException, TutorDocument, BookingRules — fila única de reglas de reserva), enums, ReservationStateMachine | Dependencias externas (EF, HTTP) |
+| `api/AuraLearn.Api` | HTTP surface: TutorsController (catálogo + GET por id), AuthController, TutorApplicationsController (postulación), TutorProfileController (GET/PUT me/profile del tutor autenticado), AdminTutorApplicationsController (decisión, rol Admin), SlotsController (ensure-ahead con horizonte de booking_rules), ReservationsController (crear/comprobante/cancelar/complete/tutor-sessions), ReviewsController (POST/PUT me reseña, GET mine y tutor/{id} público), AdminPaymentsController (cola, rol Admin), AvailabilityController (reglas del tutor, rol Tutor), BookingRulesController (GET público + PUT admin/booking-rules, rol Admin), TutorDocumentsController (POST/GET me/documents multipart; Verified agrega títulos/certs, ID 409 IDENTIFICATION_LOCKED), AdminTutorDocumentsController (descarga, rol Admin), TutorPhotosController (POST me/photo + GET {id}/photo público), WalletController, AuthController (register/login/**google**), JWT bearer, CORS, healthcheck | Reglas de negocio, acceso a datos |
+| `api/AuraLearn.Application` | Casos de uso (TutorService, AuthService — login clásico + LoginWithGoogleAsync, TutorApplicationService — promueve rol a Tutor al aprobar, TutorProfileService, ReservationService — cancelación/ventana de pago desde booking_rules, **ReviewService** — elegibilidad (Completed o EndAt+1h), edición 24 h, DisplayName y recomputo del rating del tutor, SlotAvailabilityService, AvailabilityService, BookingRulesService + UpdateBookingRulesValidator, SlotQueryService, SlotGenerationService, SinpeComprobanteValidator, TutorDocumentService — gate de documentos en DecideAsync, SubjectNormalizer, TutorPhotoService), DTOs, validación (FluentValidation), puertos (repos + IFileStorage + IBookingRulesRepository + IExternalIdentityVerifier) | Detalles de persistencia |
+| `api/AuraLearn.Domain` | Entidades (Tutor, User, Slot, Reservation, WalletEntry, TutorAvailability, TutorAvailabilityException, TutorDocument, BookingRules — fila única de reglas de reserva, **Review** — 1 por reserva), enums, ReservationStateMachine | Dependencias externas (EF, HTTP) |
 | `api/AuraLearn.Infrastructure` | EF Core (DbContext, repositorios), migraciones, `Configuration/` (conexión, Blob, **JwtSettings, FirebaseSettings**), `Security/` (**FirebaseTokenVerifier** OIDC+JWKS, **FirebaseIdTokenValidator**) | Lógica de caso de uso |
 | `api/tests/AuraLearn.Tests` | Unit tests de Application/Domain | — |
 | `design/stitch/` | Referencia visual exportada | Código productivo (no copiar tal cual) |

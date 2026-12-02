@@ -67,6 +67,7 @@ builder.Services.AddScoped<ITutorAvailabilityRepository, TutorAvailabilityReposi
 builder.Services.AddScoped<ITutorAvailabilityExceptionRepository, TutorAvailabilityExceptionRepository>();
 builder.Services.AddScoped<ITutorDocumentRepository, TutorDocumentRepository>();
 builder.Services.AddScoped<IBookingRulesRepository, BookingRulesRepository>();
+builder.Services.AddScoped<IReviewRepository, ReviewRepository>();
 
 // ── Storage de archivos (documentos + fotos) — ADR-009 ─────────────
 // En Vercel Functions el filesystem es efímero, así que producción usa
@@ -91,6 +92,7 @@ builder.Services.AddScoped<AvailabilityService>();
 builder.Services.AddScoped<BookingRulesService>();
 
 builder.Services.AddScoped<TutorService>();
+builder.Services.AddScoped<ReviewService>();
 builder.Services.AddScoped<TutorProfileService>();
 builder.Services.AddScoped<TutorDocumentService>();
 builder.Services.AddScoped<TutorPhotoService>();

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { MaterialIcon } from "@/components/material-icon";
+import { TutorRating } from "@/components/tutor/tutor-rating";
 import { fetchTutors, tutorPhotoUrl, type Tutor } from "@/lib/api";
 import { formatCrc, formatSlotEsCr } from "@/lib/time";
 import { SectionEyebrow, SectionTitle } from "./section-eyebrow";
@@ -164,18 +165,8 @@ function MentorCard({ tutor, index }: { tutor: Tutor; index: number }) {
             <p className="text-primary text-label-md font-semibold">
               {tutor.credentials}
             </p>
-            <div className="mt-1 flex items-center gap-1">
-              <MaterialIcon
-                name="star"
-                filled
-                className="text-tertiary text-[15px]"
-              />
-              <span className="text-xs font-bold text-on-surface">
-                {tutor.rating.toFixed(2)}
-              </span>
-              <span className="text-label-sm text-on-surface-variant">
-                ({tutor.reviews} clases)
-              </span>
+            <div className="mt-1">
+              <TutorRating rating={tutor.rating} reviews={tutor.reviews} />
             </div>
           </div>
         </div>

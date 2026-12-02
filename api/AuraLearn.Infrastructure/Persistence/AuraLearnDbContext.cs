@@ -23,6 +23,7 @@ public class AuraLearnDbContext(DbContextOptions<AuraLearnDbContext> options) : 
     public DbSet<TutorAvailabilityException> TutorAvailabilityExceptions => Set<TutorAvailabilityException>();
     public DbSet<TutorDocument> TutorDocuments => Set<TutorDocument>();
     public DbSet<BookingRules> BookingRules => Set<BookingRules>();
+    public DbSet<Review> Reviews => Set<Review>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -89,18 +90,18 @@ public class AuraLearnDbContext(DbContextOptions<AuraLearnDbContext> options) : 
 
             // Seed de datos del directorio (los 12 tutores del mock transitorio de web/)
             entity.HasData(
-                new Tutor { Id = Guid.Parse("3f2504e0-4f89-11d3-9a0c-0305e82c3301"), Name = "Dr. Carlos Solano", Credentials = "PhD Matemáticas", Institution = "UCR", Rating = 4.98m, Reviews = 184, Subjects = ["Cálculo I", "Cálculo II", "Álgebra Lineal", "EDOs"], PriceCrc = 14500, PriceUsd = 28, Bio = "8 años de experiencia en tutoría universitaria. Metodología orientada a resultados.", Featured = true, VerificationStatus = VerificationStatus.Verified, CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc) },
-                new Tutor { Id = Guid.Parse("3f2504e0-4f89-11d3-9a0c-0305e82c3302"), Name = "Ing. Sofía Hernández", Credentials = "M.Sc. Computación", Institution = "TEC", Rating = 5.00m, Reviews = 92, Subjects = ["Python", "Algoritmos", "Estructuras de Datos", "IA"], PriceCrc = 16000, PriceUsd = 31, Bio = "Especialista en preparación técnica para entrevistas en big tech.", Featured = true, VerificationStatus = VerificationStatus.Verified, CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc) },
-                new Tutor { Id = Guid.Parse("3f2504e0-4f89-11d3-9a0c-0305e82c3303"), Name = "Prof. David Morales", Credentials = "M.Sc. Física", Institution = "UCR", Rating = 4.90m, Reviews = 115, Subjects = ["Física I", "Física II", "Termodinámica", "Mecánica"], PriceCrc = 12000, PriceUsd = 23, Bio = "Profesor agregado UCR. Enfoque práctico con más de 500 estudiantes ayudados.", Featured = false, VerificationStatus = VerificationStatus.Verified, CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc) },
-                new Tutor { Id = Guid.Parse("3f2504e0-4f89-11d3-9a0c-0305e82c3304"), Name = "Dra. Marcela Vargas", Credentials = "PhD Química", Institution = "UNA", Rating = 4.95m, Reviews = 140, Subjects = ["Química Orgánica", "Bioquímica", "Farmacología"], PriceCrc = 15000, PriceUsd = 29, Bio = "Investigadora postdoctoral. Especialista en química orgánica para carreras de salud.", Featured = false, VerificationStatus = VerificationStatus.Verified, CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc) },
-                new Tutor { Id = Guid.Parse("3f2504e0-4f89-11d3-9a0c-0305e82c3305"), Name = "M.Sc. Javier Rodríguez", Credentials = "M.Sc. Economía", Institution = "TEC", Rating = 4.85m, Reviews = 78, Subjects = ["Econometría", "Microeconomía", "Macroeconomía", "Finanzas"], PriceCrc = 13500, PriceUsd = 26, Bio = "Economista senior con experiencia en organismos internacionales.", Featured = false, VerificationStatus = VerificationStatus.Verified, CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc) },
-                new Tutor { Id = Guid.Parse("3f2504e0-4f89-11d3-9a0c-0305e82c3306"), Name = "Dra. Laura Prop", Credentials = "PhD Biología", Institution = "UCR", Rating = 4.92m, Reviews = 103, Subjects = ["Biología Celular", "Genética", "Microbiología"], PriceCrc = 14000, PriceUsd = 27, Bio = "Docente-investigadora con énfasis en biología molecular y genética.", Featured = false, VerificationStatus = VerificationStatus.Verified, CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc) },
-                new Tutor { Id = Guid.Parse("3f2504e0-4f89-11d3-9a0c-0305e82c3307"), Name = "Ing. Andrés González", Credentials = "M.Sc. Ing. Eléctrica", Institution = "TEC", Rating = 4.78m, Reviews = 56, Subjects = ["Circuitos", "Electrónica", "Señales", "Control"], PriceCrc = 13000, PriceUsd = 25, Bio = "Ingeniero electricista con Maestría en TEC. 6 años de experiencia.", Featured = false, VerificationStatus = VerificationStatus.Verified, CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc) },
-                new Tutor { Id = Guid.Parse("3f2504e0-4f89-11d3-9a0c-0305e82c3308"), Name = "Dra. Carolina Morales", Credentials = "PhD Estadística", Institution = "UCR", Rating = 4.88m, Reviews = 67, Subjects = ["Estadística", "Probabilidad", "R", "Análisis de Datos"], PriceCrc = 15500, PriceUsd = 30, Bio = "Profesora jubilada UCR. 20 años en estadística aplicada.", Featured = false, VerificationStatus = VerificationStatus.Verified, CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc) },
-                new Tutor { Id = Guid.Parse("3f2504e0-4f89-11d3-9a0c-0305e82c3309"), Name = "M.Sc. Ricardo Fernández", Credentials = "M.Sc. Matemáticas", Institution = "UNA", Rating = 4.97m, Reviews = 201, Subjects = ["Cálculo III", "Variable Compleja", "Topología"], PriceCrc = 12500, PriceUsd = 24, Bio = "Matemático puro. Doctorado en vías. Dominio completo del cálculo avanzado.", Featured = true, VerificationStatus = VerificationStatus.Verified, CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc) },
-                new Tutor { Id = Guid.Parse("3f2504e0-4f89-11d3-9a0c-0305e82c3310"), Name = "M.Sc. María Pérez", Credentials = "M.Sc. Lingüística", Institution = "UCR", Rating = 4.93m, Reviews = 88, Subjects = ["Inglés Académico", "TOEFL", "Redacción", "Español"], PriceCrc = 11000, PriceUsd = 21, Bio = "Preparadora certificada TOEFL. Metodología inmersiva con materiales auténticos.", Featured = false, VerificationStatus = VerificationStatus.Verified, CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc) },
-                new Tutor { Id = Guid.Parse("3f2504e0-4f89-11d3-9a0c-0305e82c3311"), Name = "Dr. Jorge Torres", Credentials = "PhD Física Médica", Institution = "TEC", Rating = 4.81m, Reviews = 44, Subjects = ["Física Médica", "Radiología", "Protección Radiológica"], PriceCrc = 17000, PriceUsd = 33, Bio = "Físico médico hospitalario. Prepara para exámenes de boards profesionales.", Featured = false, VerificationStatus = VerificationStatus.Verified, CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc) },
-                new Tutor { Id = Guid.Parse("3f2504e0-4f89-11d3-9a0c-0305e82c3312"), Name = "Ing. Ana Salas", Credentials = "Ing. Civil", Institution = "TEC", Rating = 4.76m, Reviews = 39, Subjects = ["Estática", "Resistencia", "Hormigón", "Diseño Estructural"], PriceCrc = 14000, PriceUsd = 27, Bio = "Ingeniera civil con maestría en estructuras. Experiencia en proyecto y supervisión.", Featured = false, VerificationStatus = VerificationStatus.Verified, CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc) }
+                new Tutor { Id = Guid.Parse("3f2504e0-4f89-11d3-9a0c-0305e82c3301"), Name = "Dr. Carlos Solano", Credentials = "PhD Matemáticas", Institution = "UCR", Rating = 0m, Reviews = 0, Subjects = ["Cálculo I", "Cálculo II", "Álgebra Lineal", "EDOs"], PriceCrc = 14500, PriceUsd = 28, Bio = "8 años de experiencia en tutoría universitaria. Metodología orientada a resultados.", Featured = true, VerificationStatus = VerificationStatus.Verified, CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc) },
+                new Tutor { Id = Guid.Parse("3f2504e0-4f89-11d3-9a0c-0305e82c3302"), Name = "Ing. Sofía Hernández", Credentials = "M.Sc. Computación", Institution = "TEC", Rating = 0m, Reviews = 0, Subjects = ["Python", "Algoritmos", "Estructuras de Datos", "IA"], PriceCrc = 16000, PriceUsd = 31, Bio = "Especialista en preparación técnica para entrevistas en big tech.", Featured = true, VerificationStatus = VerificationStatus.Verified, CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc) },
+                new Tutor { Id = Guid.Parse("3f2504e0-4f89-11d3-9a0c-0305e82c3303"), Name = "Prof. David Morales", Credentials = "M.Sc. Física", Institution = "UCR", Rating = 0m, Reviews = 0, Subjects = ["Física I", "Física II", "Termodinámica", "Mecánica"], PriceCrc = 12000, PriceUsd = 23, Bio = "Profesor agregado UCR. Enfoque práctico con más de 500 estudiantes ayudados.", Featured = false, VerificationStatus = VerificationStatus.Verified, CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc) },
+                new Tutor { Id = Guid.Parse("3f2504e0-4f89-11d3-9a0c-0305e82c3304"), Name = "Dra. Marcela Vargas", Credentials = "PhD Química", Institution = "UNA", Rating = 0m, Reviews = 0, Subjects = ["Química Orgánica", "Bioquímica", "Farmacología"], PriceCrc = 15000, PriceUsd = 29, Bio = "Investigadora postdoctoral. Especialista en química orgánica para carreras de salud.", Featured = false, VerificationStatus = VerificationStatus.Verified, CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc) },
+                new Tutor { Id = Guid.Parse("3f2504e0-4f89-11d3-9a0c-0305e82c3305"), Name = "M.Sc. Javier Rodríguez", Credentials = "M.Sc. Economía", Institution = "TEC", Rating = 0m, Reviews = 0, Subjects = ["Econometría", "Microeconomía", "Macroeconomía", "Finanzas"], PriceCrc = 13500, PriceUsd = 26, Bio = "Economista senior con experiencia en organismos internacionales.", Featured = false, VerificationStatus = VerificationStatus.Verified, CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc) },
+                new Tutor { Id = Guid.Parse("3f2504e0-4f89-11d3-9a0c-0305e82c3306"), Name = "Dra. Laura Prop", Credentials = "PhD Biología", Institution = "UCR", Rating = 0m, Reviews = 0, Subjects = ["Biología Celular", "Genética", "Microbiología"], PriceCrc = 14000, PriceUsd = 27, Bio = "Docente-investigadora con énfasis en biología molecular y genética.", Featured = false, VerificationStatus = VerificationStatus.Verified, CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc) },
+                new Tutor { Id = Guid.Parse("3f2504e0-4f89-11d3-9a0c-0305e82c3307"), Name = "Ing. Andrés González", Credentials = "M.Sc. Ing. Eléctrica", Institution = "TEC", Rating = 0m, Reviews = 0, Subjects = ["Circuitos", "Electrónica", "Señales", "Control"], PriceCrc = 13000, PriceUsd = 25, Bio = "Ingeniero electricista con Maestría en TEC. 6 años de experiencia.", Featured = false, VerificationStatus = VerificationStatus.Verified, CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc) },
+                new Tutor { Id = Guid.Parse("3f2504e0-4f89-11d3-9a0c-0305e82c3308"), Name = "Dra. Carolina Morales", Credentials = "PhD Estadística", Institution = "UCR", Rating = 0m, Reviews = 0, Subjects = ["Estadística", "Probabilidad", "R", "Análisis de Datos"], PriceCrc = 15500, PriceUsd = 30, Bio = "Profesora jubilada UCR. 20 años en estadística aplicada.", Featured = false, VerificationStatus = VerificationStatus.Verified, CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc) },
+                new Tutor { Id = Guid.Parse("3f2504e0-4f89-11d3-9a0c-0305e82c3309"), Name = "M.Sc. Ricardo Fernández", Credentials = "M.Sc. Matemáticas", Institution = "UNA", Rating = 0m, Reviews = 0, Subjects = ["Cálculo III", "Variable Compleja", "Topología"], PriceCrc = 12500, PriceUsd = 24, Bio = "Matemático puro. Doctorado en vías. Dominio completo del cálculo avanzado.", Featured = true, VerificationStatus = VerificationStatus.Verified, CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc) },
+                new Tutor { Id = Guid.Parse("3f2504e0-4f89-11d3-9a0c-0305e82c3310"), Name = "M.Sc. María Pérez", Credentials = "M.Sc. Lingüística", Institution = "UCR", Rating = 0m, Reviews = 0, Subjects = ["Inglés Académico", "TOEFL", "Redacción", "Español"], PriceCrc = 11000, PriceUsd = 21, Bio = "Preparadora certificada TOEFL. Metodología inmersiva con materiales auténticos.", Featured = false, VerificationStatus = VerificationStatus.Verified, CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc) },
+                new Tutor { Id = Guid.Parse("3f2504e0-4f89-11d3-9a0c-0305e82c3311"), Name = "Dr. Jorge Torres", Credentials = "PhD Física Médica", Institution = "TEC", Rating = 0m, Reviews = 0, Subjects = ["Física Médica", "Radiología", "Protección Radiológica"], PriceCrc = 17000, PriceUsd = 33, Bio = "Físico médico hospitalario. Prepara para exámenes de boards profesionales.", Featured = false, VerificationStatus = VerificationStatus.Verified, CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc) },
+                new Tutor { Id = Guid.Parse("3f2504e0-4f89-11d3-9a0c-0305e82c3312"), Name = "Ing. Ana Salas", Credentials = "Ing. Civil", Institution = "TEC", Rating = 0m, Reviews = 0, Subjects = ["Estática", "Resistencia", "Hormigón", "Diseño Estructural"], PriceCrc = 14000, PriceUsd = 27, Bio = "Ingeniera civil con maestría en estructuras. Experiencia en proyecto y supervisión.", Featured = false, VerificationStatus = VerificationStatus.Verified, CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc) }
             );
         });
 
@@ -282,6 +283,49 @@ public class AuraLearnDbContext(DbContextOptions<AuraLearnDbContext> options) : 
                 .IsUnique()
                 .HasDatabaseName("ux_tutor_documents_tutor_kind")
                 .HasFilter("kind = 3");
+        });
+
+        modelBuilder.Entity<Review>(entity =>
+        {
+            // Invariante de dominio replicada en BD: estrellas entre 1 y 5
+            entity.ToTable("reviews", t => t.HasCheckConstraint("ck_reviews_stars_range", "stars BETWEEN 1 AND 5"));
+            entity.HasKey(r => r.Id);
+
+            entity.Property(r => r.Id).HasColumnName("id");
+            entity.Property(r => r.ReservationId).HasColumnName("reservation_id");
+            entity.Property(r => r.TutorId).HasColumnName("tutor_id");
+            entity.Property(r => r.StudentId).HasColumnName("student_id");
+            entity.Property(r => r.Stars).HasColumnName("stars");
+            entity.Property(r => r.Comment).HasColumnName("comment").HasMaxLength(1000);
+            entity.Property(r => r.CreatedAt).HasColumnName("created_at");
+            entity.Property(r => r.UpdatedAt).HasColumnName("updated_at");
+
+            // Invariante: una sola reseña por sesión (reserva)
+            entity.HasIndex(r => r.ReservationId).IsUnique().HasDatabaseName("ux_reviews_reservation_id");
+
+            // Listado paginado del perfil público por fecha descendente
+            entity.HasIndex(r => new { r.TutorId, r.CreatedAt }).HasDatabaseName("ix_reviews_tutor_created");
+
+            // Reseñas del estudiante (panel /estudiante/reservas)
+            entity.HasIndex(r => new { r.StudentId, r.CreatedAt }).HasDatabaseName("ix_reviews_student_created");
+
+            entity.HasOne(r => r.Reservation)
+                .WithMany()
+                .HasForeignKey(r => r.ReservationId)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("fk_reviews_reservations_reservation_id");
+
+            entity.HasOne(r => r.Tutor)
+                .WithMany()
+                .HasForeignKey(r => r.TutorId)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("fk_reviews_tutors_tutor_id");
+
+            entity.HasOne(r => r.Student)
+                .WithMany()
+                .HasForeignKey(r => r.StudentId)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("fk_reviews_users_student_id");
         });
 
         modelBuilder.Entity<BookingRules>(entity =>

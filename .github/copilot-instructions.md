@@ -39,6 +39,7 @@ Los archivos `.instructions.md` en `.github/instructions/` aplican por carpeta:
 | Migraciones EF, esquema, rollback | `.github/skills/database-migrations/SKILL.md` |
 | Pagos SINPE, comprobantes | `.github/skills/sinpe-payments/SKILL.md` |
 | Slots y motor de reservas | `.github/skills/slots-reservations/SKILL.md` |
+| Reseñas de tutores, rating derivado | `.github/skills/tutor-reviews/SKILL.md` |
 | Verificación de tutores | `.github/skills/tutor-verification/SKILL.md` |
 | Realtime / pizarra digital | `.github/skills/realtime-whiteboard/SKILL.md` |
 | Seguridad general | `.github/skills/security/SKILL.md` |

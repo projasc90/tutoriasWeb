@@ -159,6 +159,60 @@ namespace AuraLearn.Infrastructure.Migrations
                     b.ToTable("reservations", (string)null);
                 });
 
+            modelBuilder.Entity("AuraLearn.Domain.Entities.Review", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Comment")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("comment");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("ReservationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reservation_id");
+
+                    b.Property<int>("Stars")
+                        .HasColumnType("integer")
+                        .HasColumnName("stars");
+
+                    b.Property<Guid>("StudentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("student_id");
+
+                    b.Property<Guid>("TutorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tutor_id");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReservationId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_reviews_reservation_id");
+
+                    b.HasIndex("StudentId", "CreatedAt")
+                        .HasDatabaseName("ix_reviews_student_created");
+
+                    b.HasIndex("TutorId", "CreatedAt")
+                        .HasDatabaseName("ix_reviews_tutor_created");
+
+                    b.ToTable("reviews", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_reviews_stars_range", "stars BETWEEN 1 AND 5");
+                        });
+                });
+
             modelBuilder.Entity("AuraLearn.Domain.Entities.Slot", b =>
                 {
                     b.Property<Guid>("Id")
@@ -303,8 +357,8 @@ namespace AuraLearn.Infrastructure.Migrations
                             Name = "Dr. Carlos Solano",
                             PriceCrc = 14500,
                             PriceUsd = 28,
-                            Rating = 4.98m,
-                            Reviews = 184,
+                            Rating = 0m,
+                            Reviews = 0,
                             Subjects = new List<string> { "Cálculo I", "Cálculo II", "Álgebra Lineal", "EDOs" },
                             TimeZoneId = "America/Costa_Rica",
                             VerificationStatus = 3
@@ -320,8 +374,8 @@ namespace AuraLearn.Infrastructure.Migrations
                             Name = "Ing. Sofía Hernández",
                             PriceCrc = 16000,
                             PriceUsd = 31,
-                            Rating = 5.00m,
-                            Reviews = 92,
+                            Rating = 0m,
+                            Reviews = 0,
                             Subjects = new List<string> { "Python", "Algoritmos", "Estructuras de Datos", "IA" },
                             TimeZoneId = "America/Costa_Rica",
                             VerificationStatus = 3
@@ -337,8 +391,8 @@ namespace AuraLearn.Infrastructure.Migrations
                             Name = "Prof. David Morales",
                             PriceCrc = 12000,
                             PriceUsd = 23,
-                            Rating = 4.90m,
-                            Reviews = 115,
+                            Rating = 0m,
+                            Reviews = 0,
                             Subjects = new List<string> { "Física I", "Física II", "Termodinámica", "Mecánica" },
                             TimeZoneId = "America/Costa_Rica",
                             VerificationStatus = 3
@@ -354,8 +408,8 @@ namespace AuraLearn.Infrastructure.Migrations
                             Name = "Dra. Marcela Vargas",
                             PriceCrc = 15000,
                             PriceUsd = 29,
-                            Rating = 4.95m,
-                            Reviews = 140,
+                            Rating = 0m,
+                            Reviews = 0,
                             Subjects = new List<string> { "Química Orgánica", "Bioquímica", "Farmacología" },
                             TimeZoneId = "America/Costa_Rica",
                             VerificationStatus = 3
@@ -371,8 +425,8 @@ namespace AuraLearn.Infrastructure.Migrations
                             Name = "M.Sc. Javier Rodríguez",
                             PriceCrc = 13500,
                             PriceUsd = 26,
-                            Rating = 4.85m,
-                            Reviews = 78,
+                            Rating = 0m,
+                            Reviews = 0,
                             Subjects = new List<string> { "Econometría", "Microeconomía", "Macroeconomía", "Finanzas" },
                             TimeZoneId = "America/Costa_Rica",
                             VerificationStatus = 3
@@ -388,8 +442,8 @@ namespace AuraLearn.Infrastructure.Migrations
                             Name = "Dra. Laura Prop",
                             PriceCrc = 14000,
                             PriceUsd = 27,
-                            Rating = 4.92m,
-                            Reviews = 103,
+                            Rating = 0m,
+                            Reviews = 0,
                             Subjects = new List<string> { "Biología Celular", "Genética", "Microbiología" },
                             TimeZoneId = "America/Costa_Rica",
                             VerificationStatus = 3
@@ -405,8 +459,8 @@ namespace AuraLearn.Infrastructure.Migrations
                             Name = "Ing. Andrés González",
                             PriceCrc = 13000,
                             PriceUsd = 25,
-                            Rating = 4.78m,
-                            Reviews = 56,
+                            Rating = 0m,
+                            Reviews = 0,
                             Subjects = new List<string> { "Circuitos", "Electrónica", "Señales", "Control" },
                             TimeZoneId = "America/Costa_Rica",
                             VerificationStatus = 3
@@ -422,8 +476,8 @@ namespace AuraLearn.Infrastructure.Migrations
                             Name = "Dra. Carolina Morales",
                             PriceCrc = 15500,
                             PriceUsd = 30,
-                            Rating = 4.88m,
-                            Reviews = 67,
+                            Rating = 0m,
+                            Reviews = 0,
                             Subjects = new List<string> { "Estadística", "Probabilidad", "R", "Análisis de Datos" },
                             TimeZoneId = "America/Costa_Rica",
                             VerificationStatus = 3
@@ -439,8 +493,8 @@ namespace AuraLearn.Infrastructure.Migrations
                             Name = "M.Sc. Ricardo Fernández",
                             PriceCrc = 12500,
                             PriceUsd = 24,
-                            Rating = 4.97m,
-                            Reviews = 201,
+                            Rating = 0m,
+                            Reviews = 0,
                             Subjects = new List<string> { "Cálculo III", "Variable Compleja", "Topología" },
                             TimeZoneId = "America/Costa_Rica",
                             VerificationStatus = 3
@@ -456,8 +510,8 @@ namespace AuraLearn.Infrastructure.Migrations
                             Name = "M.Sc. María Pérez",
                             PriceCrc = 11000,
                             PriceUsd = 21,
-                            Rating = 4.93m,
-                            Reviews = 88,
+                            Rating = 0m,
+                            Reviews = 0,
                             Subjects = new List<string> { "Inglés Académico", "TOEFL", "Redacción", "Español" },
                             TimeZoneId = "America/Costa_Rica",
                             VerificationStatus = 3
@@ -473,8 +527,8 @@ namespace AuraLearn.Infrastructure.Migrations
                             Name = "Dr. Jorge Torres",
                             PriceCrc = 17000,
                             PriceUsd = 33,
-                            Rating = 4.81m,
-                            Reviews = 44,
+                            Rating = 0m,
+                            Reviews = 0,
                             Subjects = new List<string> { "Física Médica", "Radiología", "Protección Radiológica" },
                             TimeZoneId = "America/Costa_Rica",
                             VerificationStatus = 3
@@ -490,8 +544,8 @@ namespace AuraLearn.Infrastructure.Migrations
                             Name = "Ing. Ana Salas",
                             PriceCrc = 14000,
                             PriceUsd = 27,
-                            Rating = 4.76m,
-                            Reviews = 39,
+                            Rating = 0m,
+                            Reviews = 0,
                             Subjects = new List<string> { "Estática", "Resistencia", "Hormigón", "Diseño Estructural" },
                             TimeZoneId = "America/Costa_Rica",
                             VerificationStatus = 3
@@ -741,6 +795,36 @@ namespace AuraLearn.Infrastructure.Migrations
                     b.Navigation("Slot");
 
                     b.Navigation("Student");
+                });
+
+            modelBuilder.Entity("AuraLearn.Domain.Entities.Review", b =>
+                {
+                    b.HasOne("AuraLearn.Domain.Entities.Reservation", "Reservation")
+                        .WithMany()
+                        .HasForeignKey("ReservationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_reviews_reservations_reservation_id");
+
+                    b.HasOne("AuraLearn.Domain.Entities.User", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_reviews_users_student_id");
+
+                    b.HasOne("AuraLearn.Domain.Entities.Tutor", "Tutor")
+                        .WithMany()
+                        .HasForeignKey("TutorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_reviews_tutors_tutor_id");
+
+                    b.Navigation("Reservation");
+
+                    b.Navigation("Student");
+
+                    b.Navigation("Tutor");
                 });
 
             modelBuilder.Entity("AuraLearn.Domain.Entities.Slot", b =>

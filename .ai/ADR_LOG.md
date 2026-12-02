@@ -22,6 +22,7 @@ maxLines: 80
 | [ADR-012](#adr-012) | Colegio y universidad: contrato `institution` sobre columna `university` | Vigente | 2026-12-01 |
 | [ADR-013](#adr-013) | Google (Firebase Auth) como único proveedor de identidad, con JWT propio | Vigente | 2026-12-01 |
 | [ADR-014](#adr-014) | Plataforma mono-moneda (₡ CRC) con SINPE Móvil como único método de pago | Vigente | 2026-12-01 |
+| [ADR-015](#adr-015) | Reseñas de tutores derivadas de sesiones finalizadas | Vigente | 2026-12-01 |
 
 ## ADRs supersedidas
 
@@ -266,3 +267,48 @@ campo viaja en el JSON sin consumidor visible y debe eliminarse del contrato (DT
 entidad, migración) cuando se aborde el backend; hasta entonces el helper es la única pieza que
 depende de él. Habilitar tarjeta o IBAN en el futuro implica añadir su valor a
 `ENABLED_PAYMENT_METHODS` y volver a introducir el selector en `PaymentMethodCard`.
+
+---
+
+## ADR-015
+
+**Título:** Reseñas de tutores derivadas de sesiones finalizadas
+**Estado:** Vigente · **Fecha:** 2026-12-01
+
+**Contexto:** `tutors.rating` y `tutors.reviews` existían como columnas
+denormalizadas desde el seed inicial, con valores ficticios (4.76-5.00 y 39-201)
+que se mostraban en el directorio, la landing, el perfil y el checkout. El bloque
+de «Reseñas Verificadas» del perfil era una sola reseña **literal en JSX**. No
+había entidad, endpoint ni flujo para que un estudiante calificara la sesión que
+acababa de recibir, pese a que el copy ya prometía «solo alumnos que completaron
+sesiones pagadas pueden calificar».
+
+**Decisión:**
+- **Una reseña por reserva** (`reviews.reservation_id` único), con
+  `Id`/`Stars (1-5)`/`Comment` opcional/`CreatedAt`/`UpdatedAt` y `TutorId`
+  desnormalizado desde `Slot.TutorId` (la reserva no tiene FK directa al tutor).
+- **Ventana de calificación:** `ReservationStatus.Completed` **o**
+  `Slot.EndAt + 1 h`, lo que ocurra primero. El `Completed` es manual del tutor y
+  no existe job de auto-completado, de modo que exigirlo dejaría al estudiante sin
+  poder calificar; el reloj cubre ese hueco sin inventar un estado nuevo.
+- **El rating del tutor se deriva solo de reseñas reales.** Los 12 tutores del
+  seed bajan a `0/0` y la UI muestra la insignia «Nuevo» en vez de «0.00», para no
+  comunicar una mala calificación donde no hay datos. El orden del catálogo pone
+  primero a los tutores con reseñas.
+- **Edición durante 24 h** desde la creación; después es inmutable. Sin
+  moderación: una reseña válida se publica al instante.
+- **Privacidad:** el contrato público expone solo `StudentDisplayName`
+  («Mariana C.»), calculado en el servidor. El nombre completo nunca se serializa.
+- **`ReservationService` y `ReservationDto` no se tocan**: la reserva no se
+  auto-completa al reseñar y la liquidación (`TutorPayout`) sigue siendo del tutor.
+
+**Consecuencias:** el rating deja de ser un dato de marketing y pasa a ser
+observable. El catálogo arranca sin ratings (los tutores seed aparecen como
+«Nuevo») hasta que se acumulen reseñas, lo que es deliberado y reversible
+cargando reseñas por API o restaurando el seed. Deudas declaradas: (1) el alta de
+la reseña y el recomputo del tutor son dos `SaveChanges` sin transacción
+explícita —el recomputo es idempotente, así que la siguiente reseña corrige
+cualquier desfase—; (2) `web/lib/reviews.ts` duplica la regla de 1 h solo para
+decidir si se muestra el botón, con el servidor como autoridad
+(`422 REVIEW_NOT_ELIGIBLE`); (3) `reservations` no tiene `CompletedAt`, por lo que
+la ventana se calcula con `Slot.EndAt`.

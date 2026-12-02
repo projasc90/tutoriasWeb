@@ -6,6 +6,7 @@
  */
 
 import { MaterialIcon } from "@/components/material-icon";
+import { TutorRating } from "@/components/tutor/tutor-rating";
 import { tutorPhotoUrl, type Tutor } from "@/lib/api";
 
 export function TutorProfileHeader({ tutor, initials }: { tutor: Tutor; initials: string }) {
@@ -53,11 +54,22 @@ export function TutorProfileHeader({ tutor, initials }: { tutor: Tutor; initials
           {/* KPI strip */}
           <div className="grid grid-cols-2 gap-2 pt-1 sm:grid-cols-4">
             <div className="rounded-lg bg-surface-container-low p-2.5 text-center sm:text-left">
-              <div className="flex items-center justify-center gap-1 text-headline-sm text-tertiary sm:justify-start">
-                <MaterialIcon name="star" filled className="text-[20px] text-tertiary-container" />
-                <span>{tutor.rating.toFixed(2)}</span>
-              </div>
-              <p className="text-label-sm text-on-surface-variant">{tutor.reviews} reseñas reales</p>
+              {tutor.reviews > 0 ? (
+                <>
+                  <div className="flex items-center justify-center gap-1 text-headline-sm text-tertiary sm:justify-start">
+                    <MaterialIcon name="star" filled className="text-[20px] text-tertiary-container" />
+                    <span>{tutor.rating.toFixed(2)}</span>
+                  </div>
+                  <p className="text-label-sm text-on-surface-variant">
+                    {tutor.reviews} {tutor.reviews === 1 ? "reseña real" : "reseñas reales"}
+                  </p>
+                </>
+              ) : (
+                <div className="flex h-full flex-col items-center justify-center gap-1 sm:items-start">
+                  <TutorRating rating={tutor.rating} reviews={tutor.reviews} />
+                  <p className="text-label-sm text-on-surface-variant">Sin reseñas aún</p>
+                </div>
+              )}
             </div>
             <div className="rounded-lg bg-surface-container-low p-2.5 text-center sm:text-left">
               <span className="text-headline-sm font-bold text-on-surface">99.4%</span>
@@ -71,8 +83,10 @@ export function TutorProfileHeader({ tutor, initials }: { tutor: Tutor; initials
               <p className="text-label-sm text-on-surface-variant">Tiempo de respuesta</p>
             </div>
             <div className="rounded-lg bg-surface-container-low p-2.5 text-center sm:text-left">
-              <span className="text-headline-sm font-bold text-on-surface">{tutor.reviews}+</span>
-              <p className="text-label-sm text-on-surface-variant">Horas impartidas</p>
+              <span className="text-headline-sm font-bold text-on-surface">
+                {tutor.reviews > 0 ? `${tutor.reviews}+` : "—"}
+              </span>
+              <p className="text-label-sm text-on-surface-variant">Sesiones calificadas</p>
             </div>
           </div>
         </div>

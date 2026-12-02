@@ -7,6 +7,7 @@
  */
 
 import { MaterialIcon } from "@/components/material-icon";
+import { TutorRating } from "@/components/tutor/tutor-rating";
 import { useBookingRules } from "@/hooks/use-booking-rules";
 import { BOOKING_RULES_DEFAULTS } from "@/lib/api";
 import { formatCrc } from "@/lib/time";
@@ -54,12 +55,15 @@ export function OrderSummary(props: {
             </div>
             <p className="truncate text-label-sm text-secondary">{tutorCredentials}</p>
             <div className="mt-1 flex items-center gap-2">
-              <div className="flex items-center text-tertiary">
-                <MaterialIcon name="star" filled className="text-[16px]" />
-                <span className="ml-0.5 font-bold text-on-surface">{tutorRating.toFixed(2)}</span>
-              </div>
-              <span className="text-label-sm text-outline">•</span>
-              <span className="text-label-sm text-on-surface-variant">{tutorReviews} clases impartidas</span>
+              <TutorRating rating={tutorRating} reviews={tutorReviews} showCount={false} />
+              {tutorReviews > 0 && (
+                <>
+                  <span className="text-label-sm text-outline">•</span>
+                  <span className="text-label-sm text-on-surface-variant">
+                    {tutorReviews} {tutorReviews === 1 ? "reseña" : "reseñas"}
+                  </span>
+                </>
+              )}
             </div>
           </div>
         </div>

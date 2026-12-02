@@ -26,13 +26,28 @@ public async Task<Result> ReserveAsync(Guid slotId, Guid studentId, Cancellation
 }
 ```
 
-### Estados de reserva
+### Estados de reserva (realidad del repo)
 ```
-PENDING_PAYMENT → CONFIRMED → IN_PROGRESS → COMPLETED
-                          ↘ EXPIRED      ↘ CANCELLED (reglas de 12h)
+PendingPayment(1) ──comprobante+approve──► Confirmed(2) ──tutor PATCH complete──► Completed(6)
+        │                                     │
+        ├─expira la ventana de pago──► Expired(4)
+        │                                     └─estudiante PATCH cancel──► Cancelled(5)
+        └─admin reject──► Rejected(3)
 ```
-- Transiciones válidas centralizadas en un único lugar (máquina de estados en `Domain` o `Application`), con tests por transición.
+- Solo `Completed` se alcanza **manualmente**, cuando el tutor pulsa `PATCH /complete` (exige
+  `Confirmed` y `Slot.EndAt <= now`). **No hay `IN_PROGRESS`** ni job de auto-completado.
+- `ReservationStateMachine` (Domain) es la única fuente de verdad: `TerminalStates`,
+  `SlotBlockingStates = {PendingPayment, Confirmed}` y `CanComplete`.
+- Transiciones válidas centralizadas en un único lugar, con tests por transición.
 - Fechas en UTC en BD; conversión a zona (America/Costa_Rica) solo en la capa de presentación/contrato.
+
+### Consecuencia: «la sesión ya ocurrió» tiene dos lecturas
+Como el tutor puede no completar la sesión, cualquier regla post-sesión (hoy **reseñas**,
+mañana métricas de asistencia o recordatorios) debe aceptar **dos** condiciones:
+`Status == Completed` **o** `Confirmed && Slot.EndAt + 1h <= now`. La fecha vive en
+`Slot.EndAt` (`reservations` no tiene `CompletedAt`) y el tutor se deriva de
+`reservation.Slot.TutorId` (`Reservation` no tiene FK directa a `Tutor`). Ver ADR-015 y
+`ReviewService.CanReview`.
 
 ### API del repo (vigente)
 ```
@@ -44,6 +59,8 @@ PATCH /api/reservations/{id}/cancel        → cancelación (≥12 h Confirmed �
 PATCH /api/reservations/{id}/complete      → cierre por el tutor (liquidación, EndAt <= now)
 PATCH /api/admin/payments/{id}             → decisión Admin (approve/reject)
 GET   /api/wallet                          → saldo (estudiante o tutor)
+POST  /api/reviews                         → califica una sesión finalizada (1 por reserva, ADR-015)
+GET   /api/reviews/tutor/{tutorId}         → reseñas públicas paginadas
 ```
 
 **Reprogramación = cancelar + crear nueva** (decisión 2026-10-01): NO existe PATCH reschedule. La UI de /mis-tutorias ofrece "Reprogramar" que cancela (acreditando monedero si aplica) y navega al perfil del tutor para elegir nuevo horario. Razón: un reschedule in-place desincroniza el comprobante pagado (el nº de confirmación apunta a la reserva vieja).

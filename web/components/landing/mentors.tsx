@@ -204,7 +204,7 @@ function MentorCard({ tutor, index }: { tutor: Tutor; index: number }) {
             {formatCrc(tutor.priceCrc)}
           </span>
           <span className="block text-label-sm text-on-surface-variant">
-            / hora (~${tutor.priceUsd})
+            / hora
           </span>
         </div>
         <Link

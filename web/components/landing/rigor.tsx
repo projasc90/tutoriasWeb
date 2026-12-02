@@ -19,9 +19,9 @@ const PILLARS = [
   },
   {
     icon: "payments",
-    title: "SINPE Móvil y Tarjetas",
+    title: "Pago con SINPE Móvil",
     description:
-      "Paga en Colones exactos mediante SINPE Móvil o en USD con tarjeta internacional. Retención segura hasta concluida tu clase exitosamente.",
+      "Paga en colones exactos mediante SINPE Móvil. Retención segura hasta concluida tu clase exitosamente.",
     footer: { label: "Comprobante instantáneo", icon: "receipt_long" },
   },
   {

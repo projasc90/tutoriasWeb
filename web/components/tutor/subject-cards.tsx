@@ -11,13 +11,11 @@ import { formatCrc } from "@/lib/time";
 export function SubjectCards({
   subjects,
   priceCrc,
-  priceUsd,
   selected,
   onSelect,
 }: {
   subjects: string[];
   priceCrc: number;
-  priceUsd: number;
   selected: string | null;
   onSelect: (subject: string | null) => void;
 }) {
@@ -65,7 +63,7 @@ export function SubjectCards({
                 {subject}
               </h3>
               <p className="mt-1 text-body-md text-on-surface-variant">
-                Clases 1-a-1 en línea con pizarra colaborativa (~${priceUsd} USD por hora).
+                Clases 1-a-1 en línea con pizarra colaborativa.
               </p>
               <div className="mt-3 flex items-center gap-2 text-label-md text-primary">
                 <span>{isSelected ? "Materia seleccionada" : "Reservar esta materia"}</span>

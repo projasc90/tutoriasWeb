@@ -26,7 +26,6 @@ export function BookingEngine(props: {
   selectedSlotId: string | null;
   onSelectSlot: (id: string) => void;
   priceCrc: number;
-  priceUsd: number;
   wallet: number | null;
   payWithWallet: boolean;
   onPayWithWalletChange: (v: boolean) => void;
@@ -40,7 +39,7 @@ export function BookingEngine(props: {
 }) {
   const {
     slots, selectedSlotId, onSelectSlot,
-    priceCrc, priceUsd,
+    priceCrc,
     wallet, payWithWallet, onPayWithWalletChange,
     disabled, loading, onSubmit,
     requiresLogin, loginHref,
@@ -109,7 +108,6 @@ export function BookingEngine(props: {
             </div>
             <div className="text-right">
               <span className="font-bold text-primary">{formatCrc(priceCrc)}</span>
-              <span className="block text-[10px] text-on-surface-variant">~${priceUsd} USD</span>
             </div>
           </div>
           <div className="flex cursor-not-allowed items-center justify-between rounded-xl bg-surface-container-low p-3 opacity-60">
@@ -299,16 +297,14 @@ export function BookingEngine(props: {
           </div>
         </div>
 
-        {/* Métodos aceptados */}
+        {/* Método aceptado (único: ADR-014) */}
         <div className="mt-4 flex items-center justify-center gap-4 pt-3 text-label-sm text-on-surface-variant">
           <span className="flex items-center gap-1 font-semibold text-primary">
             <span className="h-2 w-2 rounded-full bg-primary" />
-            SINPE Móvil
+            Pago con SINPE Móvil
           </span>
           <span>•</span>
-          <span>Visa / Mastercard</span>
-          <span>•</span>
-          <span>Transferencia IBAN</span>
+          <span>Colones costarricenses (₡)</span>
         </div>
       </div>
 

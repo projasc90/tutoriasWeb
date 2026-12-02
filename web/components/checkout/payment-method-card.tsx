@@ -2,12 +2,13 @@
 
 /**
  * Card "Método de Pago" del checkout (Stitch 03). SINPE Móvil es el **único**
- * método habilitado (ADR-014), así que no hay selector de método:
- * formulario del emisor, nº de comprobante, botón copiar del receptor y monto.
+ * método habilitado (ADR-014), así que no hay selector de método: receptor,
+ * monto, emisor, nº de comprobante y carga del comprobante.
  */
 
 import { useState } from "react";
 import { MaterialIcon } from "@/components/material-icon";
+import { PAYMENT_METHOD_LABELS } from "@/lib/payments";
 import { formatCrc } from "@/lib/time";
 
 export function PaymentMethodCard(props: {
@@ -43,6 +44,7 @@ export function PaymentMethodCard(props: {
         <MaterialIcon name="payments" className="text-[22px] text-primary" />
         <h2 className="text-headline-sm text-on-surface">Método de Pago</h2>
       </div>
+
       <div className="mb-4 flex items-center gap-2 rounded-lg bg-primary px-3 py-2.5 text-label-md font-bold text-on-primary shadow-sm">
         <MaterialIcon name="smartphone" className="text-[16px]" />
         <span>{PAYMENT_METHOD_LABELS.sinpe}</span>
@@ -51,37 +53,38 @@ export function PaymentMethodCard(props: {
         </span>
       </div>
 
-    <div className="flex flex-col justify-between gap-4 rounded-xl bg-surface-container-low p-4 md:flex-row md:items-center">
-      <div>
-        <span className="text-label-sm font-bold uppercase tracking-wider text-primary">
-          Transferencia Rápida Nacional
-        </span>
-        <p className="mt-0.5 text-title-md text-on-surface">TutHoras Centroamérica S.A.</p>
-        <div className="mt-1 flex items-center gap-2 text-on-surface">
-          <span className="rounded bg-surface-container-highest px-2 py-0.5 font-mono font-bold tracking-wider text-primary">
-            {receptorPhone}
-          </span>
-          <button
-            type="button"
-            onClick={copyPhone}
-            title="Copiar número"
-            className="ml-1 text-primary hover:text-on-surface"
-            aria-label="Copiar número receptor"
-          >
-            <MaterialIcon name={copied ? "check" : "content_copy"} className="text-[16px]" />
-          </button>
+      <div className="space-y-4">
+        <div className="flex flex-col justify-between gap-4 rounded-xl bg-surface-container-low p-4 md:flex-row md:items-center">
+          <div>
+            <span className="text-label-sm font-bold uppercase tracking-wider text-primary">
+              Transferencia Rápida Nacional
+            </span>
+            <p className="mt-0.5 text-title-md text-on-surface">TutHoras Centroamérica S.A.</p>
+            <div className="mt-1 flex items-center gap-2 text-on-surface">
+              <span className="rounded bg-surface-container-highest px-2 py-0.5 font-mono font-bold tracking-wider text-primary">
+                {receptorPhone}
+              </span>
+              <button
+                type="button"
+                onClick={copyPhone}
+                title="Copiar número"
+                className="ml-1 text-primary hover:text-on-surface"
+                aria-label="Copiar número receptor"
+              >
+                <MaterialIcon name={copied ? "check" : "content_copy"} className="text-[16px]" />
+              </button>
+            </div>
+          </div>
+          <div className="rounded-lg bg-surface-container-lowest p-3 text-left shadow-sm md:text-right">
+            <span className="text-label-sm block text-secondary">Monto exacto a transferir:</span>
+            <span className="text-headline-md font-extrabold tracking-tight text-primary">
+              {formatCrc(amountCrc)}
+            </span>
+            <span className="block text-label-sm text-on-surface-variant">
+              Motivo: &quot;AURALEARN-TUTORIA&quot;
+            </span>
+          </div>
         </div>
-      </div>
-      <div className="rounded-lg bg-surface-container-lowest p-3 text-left shadow-sm md:text-right">
-        <span className="text-label-sm block text-secondary">Monto exacto a transferir:</span>
-        <span className="text-headline-md font-extrabold tracking-tight text-primary">
-          {formatCrc(amountCrc)}
-        </span>
-        <span className="block text-label-sm text-on-surface-variant">
-          Motivo: &quot;AURALEARN-TUTORIA&quot;
-        </span>
-      </div>
-    </div>
 
         <div className="grid grid-cols-1 gap-4 pt-2 md:grid-cols-2">
           <div className="space-y-1.5">
@@ -98,7 +101,7 @@ export function PaymentMethodCard(props: {
                 disabled={submitted}
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
-                className="font-numeric w-full rounded-lg bg-surface-container-low py-2.5 pl-12 pl-12 pr-3 text-on-surface placeholder:text-outline focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:opacity-60"
+                className="font-numeric w-full rounded-lg bg-surface-container-low py-2.5 pl-12 pr-3 text-on-surface placeholder:text-outline focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:opacity-60"
               />
             </div>
             <p className="text-label-sm text-outline">El número desde el que ejecutó el pase SINPE.</p>
@@ -144,6 +147,7 @@ export function PaymentMethodCard(props: {
             </p>
           </div>
         </div>
+      </div>
     </section>
   );
 }

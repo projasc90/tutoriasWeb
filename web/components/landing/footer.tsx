@@ -58,7 +58,7 @@ export function SiteFooter() {
                   name="payments"
                   className="text-primary text-[18px]"
                 />
-                SINPE Móvil & Tarjeta Internacional
+                SINPE Móvil · Colones (₡)
               </span>
               <span className="inline-flex items-center gap-2 text-label-md text-on-surface-variant">
                 <MaterialIcon name="location_on" className="text-primary text-[18px]" />

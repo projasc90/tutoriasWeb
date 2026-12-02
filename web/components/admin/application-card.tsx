@@ -120,7 +120,6 @@ export function ApplicationCard({
         </span>
         <span className="text-label-md font-bold text-on-surface">
           ₡{application.priceCrc.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",")} / hora
-          <span className="ml-1 font-normal text-on-surface-variant">(~${application.priceUsd})</span>
         </span>
       </div>
 

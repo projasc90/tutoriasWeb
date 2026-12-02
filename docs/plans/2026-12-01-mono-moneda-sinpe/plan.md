@@ -49,6 +49,21 @@ Reemplaza las 4 derivaciones locales con `/ 520` en `profile-form.tsx`,
 `README.md`, `Instrucciones.md`, `.ai/CONTEXT_INDEX.md`,
 `.github/skills/sinpe-payments/SKILL.md`, `.ai/PROJECT_MAP.md`.
 
+## Estado de ejecución — ✅ COMPLETADO (2026-12-01, 0.18.0)
+
+| Fase | Estado |
+|------|--------|
+| 0 — ADR-014 + artefactos del plan | ✅ |
+| 1 — `web/lib/payments.ts` | ✅ |
+| 2 — Header sin toggle (13 imports) | ✅ |
+| 3 — Checkout con SINPE como único método | ✅ |
+| 4 — Sin `priceUsd` en la UI | ✅ |
+| 5 — Copy solo colones | ✅ |
+| 6 — Docs y skills | ✅ |
+| 7 — Gates y cierre | ✅ lint 0 errores · tsc limpio · build OK · bump 0.18.0 |
+
+Evidencia en [verification.md](./verification.md); alcance y deuda en [summary.md](./summary.md).
+
 ## Fase 7 — Verificación y cierre
 1. `cd web && npm run lint && npx tsc --noEmit`.
 2. `npm run build` (riesgo medio: se renombra un componente con 13 imports).

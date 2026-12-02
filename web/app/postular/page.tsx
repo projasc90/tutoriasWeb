@@ -32,7 +32,7 @@ export default function PostularPage() {
 
               <ul className="mt-8 flex flex-col gap-4">
                 <Perk icon="payments" text="Fija tus propias tarifas por hora, sin techos" />
-                <Perk icon="account_balance" text="Pagos directos a tu cuenta vía SINPE o IBAN" />
+                <Perk icon="account_balance" text="Pagos directos a tu cuenta vía SINPE Móvil" />
                 <Perk icon="calendar_month" text="Gestión de agenda automatizada" />
                 <Perk icon="verified_user" text="Verificación en ≤48 horas" />
               </ul>

@@ -17,7 +17,6 @@ export function OrderSummary(props: {
   tutorRating: number;
   tutorReviews: number;
   priceCrc: number;
-  priceUsd: number;
   minutesLeft: number;
   submitState: SubmitStateLite;
   submitLabel: string;
@@ -25,7 +24,7 @@ export function OrderSummary(props: {
 }) {
   const {
     tutorName, tutorCredentials, tutorRating, tutorReviews,
-    priceCrc, priceUsd, minutesLeft, submitState, submitLabel, onSubmit,
+    priceCrc, minutesLeft, submitState, submitLabel, onSubmit,
   } = props;
 
   // Anticipación mínima de cancelación definida por el Admin (default 12 h)
@@ -89,7 +88,6 @@ export function OrderSummary(props: {
         <div className="flex items-baseline justify-between rounded-xl bg-surface-container-low p-4">
           <div>
             <span className="block text-label-sm font-bold uppercase tracking-wider text-secondary">Total a Pagar</span>
-            <span className="text-label-sm text-on-surface-variant">Tipo de cambio ref: ~${priceUsd} USD</span>
           </div>
           <div className="text-right">
             <span className="font-numeric text-headline-lg font-extrabold tracking-tight text-primary">{formatCrc(priceCrc)}</span>

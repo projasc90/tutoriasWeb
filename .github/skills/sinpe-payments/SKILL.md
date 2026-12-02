@@ -22,7 +22,7 @@ public class SinpeComprobanteValidator
     {
         // 1. Firma digital verificable (API de validación / certificado del emisor)
         // 2. Monto exacto contra la reserva (sin descuentos no autorizados)
-        // 3. Moneda correcta (CRC) o tasa documentada si USD
+        // 3. Moneda correcta (siempre CRC; ADR-014: moneda única)
         // 4. Teléfono receptor coincide con el número de recepción de fondos de la reserva
         // 5. Número de confirmación único (idempotencia: no reutilizable entre reservas)
         // 6. Ventana temporal válida (comprobante no fuera de la vigencia de la reserva)

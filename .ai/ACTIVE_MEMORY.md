@@ -9,42 +9,37 @@ maxLines: 120
 
 > Máximo 5 entradas. La más reciente arriba con detalle completo; las anteriores resumen en tabla compacta.
 
-## Sprint actual — Login con Google (Firebase) como único proveedor (0.17.0)
+## Sprint actual — Mono-moneda (₡ CRC) con SINPE Móvil como único método (0.18.0)
 
 **Periodo:** 2026-12-01
-**Versión:** backend .NET 10 · frontend 0.17.0 · ADR-013
+**Versión:** backend .NET 10 (intacto) · frontend 0.18.0 · ADR-014
 
 ### Hecho
-- **UI solo Google:** «Continuar con Google» en `/login` (con contraseña como opción
-  secundaria), `/registro` (informativa, la cuenta se crea al primer login) y el paso
-  «Cuenta» del wizard `/postular`.
-- **Backend valida el ID token de Firebase** y sigue emitiendo el JWT propio:
-  `POST /api/auth/google` → `FirebaseTokenVerifier` (OIDC + JWKS cacheado, refresco
-  único ante `kid` desconocido) → `FirebaseIdTokenValidator` (`iss`, `aud`=ProjectId,
-  exp, **solo RS256**, `email_verified=true`).
-- **Resolución de cuenta** (`AuthService.LoginWithGoogleAsync`): por
-  `(provider, subject)` → por email (**vincula** conservando rol y contraseña) → alta
-  automática `Estudiante`. Cuentas solo-Google dejan `password_hash = NULL`;
-  `LoginAsync` responde 401 (no 500) en ese caso.
-- **Migración `AddExternalIdentityToUsers`:** `password_hash` nullable,
-  `external_provider`/`external_subject` + índice único parcial
-  `ux_users_external_identity`. `Down()` + `// ROLLBACK MANUAL`. Aplicada en local.
-- **Frontend:** `lib/firebase.ts` con **init perezoso** desde `NEXT_PUBLIC_FIREBASE_*`
-  (el build prerenderiza componentes cliente sin esas variables); `loginWithGoogle()`
-  en `useAuth`; `logout()` cierra también la sesión de Firebase.
-- **Verificado:** 225/225 tests, `dotnet build` 0 warnings, lint 0 errores, `tsc`
-  limpio, build 22 rutas; smoke local `/api/auth/google` → 400 token vacío / 401
-  inválido; metadata OIDC resuelta al arrancar.
+- **Una sola fuente de verdad:** `web/lib/payments.ts` con `PLATFORM_CURRENCY = "CRC"`,
+  `ENABLED_PAYMENT_METHODS = ["sinpe"]`, `PAYMENT_METHOD_LABELS` y
+  `crcToUsdReference()`. Sustituye las **4 copias** de `Math.round(priceCrc / 520)`.
+- **Header sin toggle:** eliminado `CurrencyToggle` (era decorativo: `aria-pressed` fijo,
+  sin estado ni conversión). `currency-toggle.tsx` → `site-header.tsx`; 13 imports
+  migrados; fuera exports muertos (`IconBadge`, `MiniTrustBadge`, `StarGlyph`).
+- **Checkout:** `PaymentMethodCard` sin tabs —desaparecen Tarjeta e IBAN, que solo
+  decían «próximamente»— y una sola tarjeta SINPE con la marca «Único método».
+- **UI sin dólares:** fuera props `priceUsd` y textos `~$X USD` en `tutores`, `mentors`,
+  `application-card`, `subject-cards`, `booking-engine`, `order-summary` y las páginas
+  que los pasaban. `booking-engine` ya no lista «Visa/Mastercard» ni «IBAN».
+- **Copy:** `rigor`, `steps`, `footer`, `tutor-cta`, `/postular`, `save-action-bar` y
+  `availability-chrome` solo prometen colones y SINPE Móvil.
+- **Verificado:** `npm run lint` 0 errores (9 warnings preexistentes), `tsc --noEmit`
+  limpio, `npm run build` OK (22 rutas).
 
 ### En curso
 - Nada abierto.
 
 ### Siguientes pasos
-- **Pendiente manual:** probar el popup real (alta y vinculación en la BD).
-- **Producción:** definir `Firebase__ProjectId` en el proyecto `api` de Vercel y añadir
-  el dominio de producción a los *Authorized domains* de Firebase Console.
-- **Deuda preexistente:** seed drift `HasData` vs snapshot (cualquier migración arrastra
-  12 `UpdateData` de `tutors`).
+- **Deuda explícita:** el API sigue exigiendo `PriceUsd` (`1..100`) y conserva la columna
+  `tutors.price_usd`. Para retirarlo hay que tocar DTOs, servicios, entidad, tests y
+  migración (fuera del alcance frontend-only de esta tarea).
+- Habilitar tarjeta/IBAN en el futuro = añadir el valor a `ENABLED_PAYMENT_METHODS` y
+  reintroducir el selector en `PaymentMethodCard`.
 
 
 ## Anterior — JWT sin audiencia: 401 en todo lo autenticado (0.14.2)
@@ -85,6 +80,7 @@ del primer deploy: 42P01 por `dotnet run` cargando `appsettings.Development.json
 
 | Fecha | Ámbito | Resumen |
 |-------|--------|---------|
+| 2026-12-01 | Backend + UI | Login con Google como único proveedor (0.17.0, ADR-013): `POST /api/auth/google` valida `iss`/`aud`/RS256/`email_verified`, vincula por email o crea `Estudiante`, `password_hash` nullable + índice parcial. |
 | 2026-12-01 | Frontend | Marca visible TutHoras (0.15.0, ADR-011): renombre solo visual en `web/`, sin tocar namespaces, `AUTH_STORAGE_KEY` ni `metadataBase` |
 | 2026-12-01 | Backend | JWT sin audiencia (0.14.2): `JwtSettings` resuelve con `IsNullOrWhiteSpace` y valida `Jwt:Key` al arrancar. Tests 201/201 |
 | 2026-12-01 | Infra | CORS del API en Vercel (0.14.1): el preflight lo responde el edge desde `vercel.json`, no `Program.cs` |

@@ -4,7 +4,7 @@ Actua como Principal Software Engineer. Necesito que configures en este reposito
 
 Proyecto:
 - Nombre: AuraLearn
-- Descripcion: Red de tutorias universitarias verificadas en Centroamerica (UCR, TEC, UNA, LEAD): sesiones 1-a-1 online con pizarra digital y pago en colones (SINPE Movil) o dolares
+- Descripcion: Red de tutorias universitarias verificadas en Centroamerica (UCR, TEC, UNA, LEAD): sesiones 1-a-1 online con pizarra digital y pago en colones (SINPE Movil, metodo unico)
 
 Stack:
 - Backend: .NET Core (C#) + Entity Framework + FluentValidation + JWT (carpeta api/ reservada, aun sin implementar)

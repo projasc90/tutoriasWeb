@@ -11,7 +11,7 @@ const plusJakartaSans = Plus_Jakarta_Sans({
   display: "swap",
 });
 
-// Cifras tabulares/mono para horarios, códigos y montos (₡/$) del spec tipográfico.
+// Cifras tabulares/mono para horarios, códigos y montos (₡) del spec tipográfico.
 const jetbrainsMono = JetBrains_Mono({
   variable: "--font-numeric",
   subsets: ["latin"],

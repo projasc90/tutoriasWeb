@@ -23,7 +23,7 @@ const COPY: Record<SaveActionBarContext, {
     savedTitle: "¡Cambios Guardados Exitosamente!",
     dirtyTitle: "Cambios sin guardar",
     syncedTitle: "Matriz de Horarios Sincronizada",
-    helpText: "Los alumnos verán tus franjas actualizadas al instante con tarifas en CRC y USD.",
+    helpText: "Los alumnos verán tus franjas actualizadas al instante con tarifas en colones (₡).",
     saveLabel: "Guardar Cambios de Disponibilidad",
   },
   perfil: {

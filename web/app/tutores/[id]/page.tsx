@@ -199,7 +199,6 @@ export default function TutorDetailPage() {
               <SubjectCards
                 subjects={tutor.subjects}
                 priceCrc={tutor.priceCrc}
-                priceUsd={tutor.priceUsd}
                 selected={selectedSubject}
                 onSelect={setSelectedSubject}
               />
@@ -277,7 +276,6 @@ export default function TutorDetailPage() {
                 selectedSlotId={selectedSlotId}
                 onSelectSlot={setSelectedSlotId}
                 priceCrc={tutor.priceCrc}
-                priceUsd={tutor.priceUsd}
                 wallet={wallet}
                 payWithWallet={payWithWallet}
                 onPayWithWalletChange={setPayWithWallet}

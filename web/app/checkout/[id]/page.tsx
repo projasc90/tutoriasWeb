@@ -2,8 +2,8 @@
 
 /**
  * Checkout (Stitch 03): stepper 3 pasos + banner temporizador + layout 2 columnas.
- * Izquierda: detalles de la clase + método de pago (SINPE activo; tarjeta/IBAN
- * próximamente). Derecha sticky: tutor snapshot + resumen de orden + confirmación.
+ * Izquierda: detalles de la clase + método de pago (único método: SINPE Móvil,
+ * ADR-014). Derecha sticky: tutor snapshot + resumen de orden + confirmación.
  * El endpoint POST /comprobante valida automáticamente y deja la reserva en
  * PendingPayment con el comprobante adjunto; polling cada 3s hasta confirmar.
  */
@@ -220,7 +220,6 @@ function CheckoutForm(props: CheckoutFormProps) {
                 tutorRating={tutor?.rating ?? 0}
                 tutorReviews={tutor?.reviews ?? 0}
                 priceCrc={expectedAmount}
-                priceUsd={tutor?.priceUsd ?? 0}
                 minutesLeft={minutesLeft}
                 submitState={submitState}
                 submitLabel={submitLabel}

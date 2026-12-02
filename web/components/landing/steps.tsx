@@ -14,7 +14,7 @@ const STEPS = [
     number: "2",
     title: "Reserva en 1 Clic",
     description:
-      "Elige el horario exacto en el calendario sincronizado del profesor. Paga de forma segura mediante SINPE Móvil o tarjeta sin recargos ocultos.",
+      "Elige el horario exacto en el calendario sincronizado del profesor. Paga de forma segura mediante SINPE Móvil, sin recargos ocultos.",
     icon: "credit_card",
     footnote: "Confirmación instantánea",
   },

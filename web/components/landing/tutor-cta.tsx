@@ -4,7 +4,7 @@ import { MaterialIcon } from "@/components/material-icon";
 
 const PROS = [
   "Fija tus propias tarifas por hora sin techos",
-  "Pagos directos a tu cuenta vía SINPE o IBAN",
+  "Pagos directos a tu cuenta vía SINPE Móvil",
   "Gestión de agenda automatizada",
 ];
 

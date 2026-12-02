@@ -344,7 +344,7 @@ function TutorCard({ tutor }: { tutor: Tutor }) {
       <div className="flex items-center justify-between border-t border-outline-variant/40 p-4">
         <div>
           <span className="text-headline-sm font-extrabold text-on-surface">₡{tutor.priceCrc.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",")}</span>
-          <span className="block text-label-sm text-on-surface-variant">/ hora (~${tutor.priceUsd})</span>
+          <span className="block text-label-sm text-on-surface-variant">/ hora</span>
         </div>
         <Link
           href={`/tutores/${tutor.id}`}

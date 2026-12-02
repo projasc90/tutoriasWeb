@@ -20,7 +20,7 @@ export function AvailabilityHeader(props: {
   return (
     <TutorPageHeader
       title="Gestor de Disponibilidad"
-      description="Define tus bloques de horas recurrentes para la agenda docente. Los alumnos verán tus franjas al instante con tarifas en CRC y USD."
+      description="Define tus bloques de horas recurrentes para la agenda docente. Los alumnos verán tus franjas al instante con tarifas en colones (₡)."
       aside={
         <div className="flex items-center gap-3 rounded-xl bg-surface-container-lowest p-2 shadow-sm">
           <div className="rounded-lg bg-surface-container-low px-3 py-1.5 text-left">

@@ -1,7 +1,7 @@
 # TutHoras — Plataforma de Tutorías Universitarias
 
 > Red #1 de tutorías universitarias verificadas en Centroamérica (UCR · TEC · UNA · LEAD).  
-> Conecta estudiantes con docentes certificados para sesiones 1-a-1 online con pizarra digital y pago en colones (SINPE Móvil) o dólares.
+> Conecta estudiantes con docentes certificados para sesiones 1-a-1 online con pizarra digital y pago en colones (SINPE Móvil, único método — ADR-014).
 
 ---
 

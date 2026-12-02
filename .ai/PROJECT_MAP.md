@@ -58,7 +58,7 @@ tutoriasWeb/  (monorepo raíz)
     │   ├── material-icon.tsx # MaterialIcon + MaterialSymbols (carga única de fuentes)
     │   ├── landing/        # Secciones landing: hero, trust-strip, rigor, disciplines,
     │   │                   # mentors (mock MENTORS), steps, testimonials, tutor-cta,
-    │   │                   # faq, final-cta, footer, currency-toggle (SiteHeader),
+    │   │                   # faq, final-cta, footer, site-header (SiteHeader),
     │   │                   # section-eyebrow (eyebrow/título/subtítulo reutilizables)
     │   └── onboarding/      # Wizard /postular (5 pasos): onboarding-wizard (orquestador + submit
     │                       # JSON + uploads + reintento), step-account, step-profile, step-subjects,

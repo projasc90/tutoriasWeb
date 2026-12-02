@@ -15,6 +15,10 @@ public class UserRepository(AuraLearnDbContext db) : IUserRepository
     public async Task<User?> GetByIdAsync(Guid id, CancellationToken ct) =>
         await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == id, ct);
 
+    public async Task<User?> GetByExternalIdentityAsync(string provider, string subject, CancellationToken ct) =>
+        await db.Users.AsNoTracking().FirstOrDefaultAsync(
+            u => u.ExternalProvider == provider && u.ExternalSubject == subject, ct);
+
     public async Task AddAsync(User user, CancellationToken ct)
     {
         db.Users.Add(user);

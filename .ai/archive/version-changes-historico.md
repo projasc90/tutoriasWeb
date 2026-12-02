@@ -4,6 +4,19 @@
 > 70 líneas. No es carga automática: consultar solo al investigar una versión
 > concreta.
 
+## v0.14.2 — 2026-12-01
+
+- **fix(api):** el API rechazaba sus propios tokens (401 en todas las rutas autenticadas).
+  - **Síntoma:** con `admin` logueado, `GET /api/admin/users?page=1&pageSize=20` → `401` con `www-authenticate: Bearer error="invalid_token", error_description="The audience 'empty' is invalid"`. Login y registro respondían `200`/`201`.
+  - **Causa:** `builder.Configuration["Jwt:Issuer"] ?? "AuraLearn.Api"`. `??` solo cubre `null`; una variable de entorno **definida y vacía** (`Jwt__Issuer=""`) gana sobre `appsettings.json` y devuelve `""`. El emisor recibía `""` y `JwtSecurityToken` omite `iss`/`aud` cuando el valor es nulo o vacío, así que el token salía sin audiencia y el validador (que exige una) lo rechazaba.
+  - **Arreglo:** nuevo `AuraLearn.Infrastructure/Configuration/JwtSettings.cs` — resuelve con `IsNullOrWhiteSpace` (issuer vacío → default), valida `Jwt:Key` (≥16 B, recomendado 32) **al arrancar** y expone `CreateValidationParameters()`. `JwtTokenService` recibe `JwtSettings` en lugar de dos strings y `Program.cs` comparte la misma instancia entre emisión y validación. El arranque registra `[auralearn] JWT issuer <valor>` y avisa si la variable está vacía.
+  - **Sin migración ni cambio de contrato.** Los tokens emitidos antes del arreglo no tienen `aud`: hay que volver a iniciar sesión tras el redeploy.
+  - **Tests:** 12 nuevos (`JwtSettingsTests`): issuer vacío/en blanco, clave ausente/corta, y el invariante emisión↔validación (token recién emitido validado con los parámetros del API, token sin `aud` rechazado, token con otra clave rechazado). **201/201**.
+  - **Verificado E2E:** con `Jwt__Issuer=""` a propósito → `/api/auth/me` `200` (payload con `iss`/`aud`) y `GET /api/admin/users` `200` con rol Admin. ERR-BE-011 / GOTCHA-018.
+  - **Pendiente manual:** borrar (o dar valor a) `Jwt__Issuer` en Vercel, verificar `Jwt__Key` y **redeploy**.
+
+## v0.14.1 — 2026-12-01
+
 ## v0.14.0 — 2026-11-01
 
 - **feat(admin):** cambio de rol de usuario sin acceso a la base — `PATCH /api/admin/users/{id}/role` con `{"role":"Tutor"}` (Estudiante | Tutor | Admin), `[Authorize(Roles = "Admin")]`.

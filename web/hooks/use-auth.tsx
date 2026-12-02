@@ -11,7 +11,8 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { clearSession, readSession, saveSession, toSession, type StoredSession } from "@/lib/auth";
-import { loginUser, registerUser, type LoginPayload, type RegisterPayload } from "@/lib/api";
+import { googleLoginUser, loginUser, registerUser, type LoginPayload, type RegisterPayload } from "@/lib/api";
+import { describeGoogleAuthError, signInWithGoogleIdToken, signOutFromFirebase } from "@/lib/firebase";
 
 type AuthState =
   | { status: "loading" } // restaurando del storage (evita flash del header)
@@ -22,6 +23,12 @@ type AuthContextValue = {
   state: AuthState;
   login: (payload: LoginPayload) => Promise<{ ok: boolean; error?: string }>;
   register: (payload: RegisterPayload) => Promise<{ ok: boolean; error?: string }>;
+  /**
+   * Inicia sesión con Google: abre el popup de Firebase, canjea el ID token en
+   * el backend por el JWT de la app y persiste la sesión. Proveedor único de
+   * autenticación de la UI (login y registro comparten este flujo).
+   */
+  loginWithGoogle: () => Promise<{ ok: boolean; error?: string }>;
   logout: () => void;
 };
 
@@ -58,14 +65,36 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return { ok: true };
   }, []);
 
+  const loginWithGoogle = useCallback(async () => {
+    let idToken: string;
+    try {
+      idToken = await signInWithGoogleIdToken();
+    } catch (err) {
+      return { ok: false, error: describeGoogleAuthError(err) };
+    }
+
+    const result = await googleLoginUser(idToken);
+    if (!result.ok) return { ok: false, error: result.error };
+
+    const session = toSession(result.data);
+    saveSession(session);
+    setState({ status: "authenticated", session });
+    return { ok: true };
+  }, []);
+
   const logout = useCallback(() => {
     clearSession();
     setState({ status: "anonymous" });
+    // Cerrar también en Firebase: si no, el siguiente login reutilizaría la
+    // sesión de Google sin pedir la cuenta (y el usuario cree que cerró sesión).
+    void signOutFromFirebase().catch(() => {
+      // Sin sesión de Firebase no hay nada que cerrar; el JWT local ya se limpió.
+    });
   }, []);
 
   const value = useMemo(
-    () => ({ state, login, register, logout }),
-    [state, login, register, logout],
+    () => ({ state, login, register, loginWithGoogle, logout }),
+    [state, login, register, loginWithGoogle, logout],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

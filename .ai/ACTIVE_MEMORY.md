@@ -9,38 +9,42 @@ maxLines: 120
 
 > Máximo 5 entradas. La más reciente arriba con detalle completo; las anteriores resumen en tabla compacta.
 
-## Sprint actual — Colegio y universidad (0.16.0)
+## Sprint actual — Login con Google (Firebase) como único proveedor (0.17.0)
 
 **Periodo:** 2026-12-01
-**Versión:** backend .NET 10 · frontend 0.16.0 · ADR-012
+**Versión:** backend .NET 10 · frontend 0.17.0 · ADR-013
 
 ### Hecho
-- **Reposicionamiento:** TutHoras ya no es solo universitario; atiende colegio y
-  universidad. Copy ajustado en metadata, hero, footer, trust strip (nuevo MEP),
-  rigor, FAQ, steps, disciplina destacada, CTA de tutores y `/postular`, más
-  **1 testimonio de colegio** (grid a 4 columnas).
-- **Contrato breaking (ADR-012):** `University` → `Institution` en `Tutor`, 3 DTOs,
-  `TutorSearchCriteria` y `GET /api/tutors?institution=`. **Sin migración**: el
-  `DbContext` conserva `.HasColumnName("university")` y el índice
-  `ix_tutors_university_rating`, así que la BD no cambia.
-- **Registro de docentes de colegio:** nueva fuente única
-  `web/lib/data/institutions.ts` (6 universidades + MEP, Colegio Científico,
-  Colegio del Mundo Unido, Escuela Americana, Otro) usada por el wizard
-  (`<optgroup>`), el perfil del tutor y el filtro del directorio. `LEVELS` suma
-  «Colegio (Secundaria)».
-- **Verificado:** 201/201 tests, `dotnet build` 0 warnings, lint 0 errores,
-  `tsc` limpio, build 22 rutas y smoke real `?institution=UCR` → 6 tutores.
+- **UI solo Google:** «Continuar con Google» en `/login` (con contraseña como opción
+  secundaria), `/registro` (informativa, la cuenta se crea al primer login) y el paso
+  «Cuenta» del wizard `/postular`.
+- **Backend valida el ID token de Firebase** y sigue emitiendo el JWT propio:
+  `POST /api/auth/google` → `FirebaseTokenVerifier` (OIDC + JWKS cacheado, refresco
+  único ante `kid` desconocido) → `FirebaseIdTokenValidator` (`iss`, `aud`=ProjectId,
+  exp, **solo RS256**, `email_verified=true`).
+- **Resolución de cuenta** (`AuthService.LoginWithGoogleAsync`): por
+  `(provider, subject)` → por email (**vincula** conservando rol y contraseña) → alta
+  automática `Estudiante`. Cuentas solo-Google dejan `password_hash = NULL`;
+  `LoginAsync` responde 401 (no 500) en ese caso.
+- **Migración `AddExternalIdentityToUsers`:** `password_hash` nullable,
+  `external_provider`/`external_subject` + índice único parcial
+  `ux_users_external_identity`. `Down()` + `// ROLLBACK MANUAL`. Aplicada en local.
+- **Frontend:** `lib/firebase.ts` con **init perezoso** desde `NEXT_PUBLIC_FIREBASE_*`
+  (el build prerenderiza componentes cliente sin esas variables); `loginWithGoogle()`
+  en `useAuth`; `logout()` cierra también la sesión de Firebase.
+- **Verificado:** 225/225 tests, `dotnet build` 0 warnings, lint 0 errores, `tsc`
+  limpio, build 22 rutas; smoke local `/api/auth/google` → 400 token vacío / 401
+  inválido; metadata OIDC resuelta al arrancar.
 
 ### En curso
 - Nada abierto.
 
 ### Siguientes pasos
-- **Deuda preexistente:** `has-pending-model-changes` sigue reportando drift por
-  `HasData` (`[...]`) vs snapshot (`new List<string>`), que EF lee como cambio de
-  seed en `subjects`. Alinearlo en una tarea aparte.
-- El filtro `level` sigue sin enviarse al API (limitación previa).
-- Migrar la columna `university` a `institution` si se quiere coherencia total
-  (requiere DDL y ventana de despliegue).
+- **Pendiente manual:** probar el popup real (alta y vinculación en la BD).
+- **Producción:** definir `Firebase__ProjectId` en el proyecto `api` de Vercel y añadir
+  el dominio de producción a los *Authorized domains* de Firebase Console.
+- **Deuda preexistente:** seed drift `HasData` vs snapshot (cualquier migración arrastra
+  12 `UpdateData` de `tutors`).
 
 
 ## Anterior — JWT sin audiencia: 401 en todo lo autenticado (0.14.2)

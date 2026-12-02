@@ -103,3 +103,20 @@
 - **Solución:** centralizar la configuración en `Infrastructure/Configuration/JwtSettings.cs` (`IsNullOrWhiteSpace`, no `??`), compartir la **misma** instancia entre emisión (`JwtTokenService`) y validación (`AddJwtBearer`) y validar la longitud de `Jwt:Key` al arrancar. El arranque registra `[auralearn] JWT issuer <valor>` y avisa si la variable está vacía.
 - **Acción operativa:** borrar `Jwt__Issuer` vacía en Vercel (o darle valor), **redeploy** y **volver a iniciar sesión** — los tokens previos siguen sin `aud`.
 - **Contexto:** 2026-12-01 — panel admin contra el API desplegado (`/api/admin/users` → 401). Plan `docs/plans/2026-12-01-jwt-audience-fix/`.
+
+## ERR-BE-012 — `POST /api/auth/google` responde 500 al iniciar sesión con una cuenta solo-Google
+
+- **Nombre:** `VerifyHashedPassword` con `PasswordHash` nulo en el login clásico
+- **Síntoma:** tras habilitar Google, un usuario creado por ese flujo (sin contraseña) que intenta entrar por `/login` con correo y contraseña recibe **500** en `POST /api/auth/login`; además el 500 permite enumerar cuentas de Google (existen las que fallan distinto).
+- **Causa:** `User.PasswordHash` pasó a nullable (ADR-013) pero `AuthService.LoginAsync` seguía llamando `hasher.VerifyHashedPassword(user, user.PasswordHash, pwd)`, que lanza `ArgumentNullException` con hash `null`.
+- **Solución:** guardar `if (string.IsNullOrEmpty(user.PasswordHash)) return Unauthorized();` **antes** de verificar, con la misma respuesta que una contraseña incorrecta. Al vincular Google con una cuenta existente se **conserva** el hash, así que la contraseña sigue funcionando.
+- **Contexto:** 2026-12-01 — ADR-013, migración `AddExternalIdentityToUsers`.
+
+## ERR-BE-013 — Login con Google rechaza siempre: JWT de Firebase de otro proyecto o `kid` rotado
+
+- **Nombre:** ID token de Firebase mal validado (audiencia/rotación de llaves)
+- **Síntoma:** `POST /api/auth/google` devuelve **401** incluso con un token recién emitido por el SDK. Al decodificar el token, `aud`/`iss` apuntan a un `projectId` distinto del configurado, o el `kid` del header no aparece en el JWKS servido por Google (rotación).
+- **Causa:** (a) `Firebase__ProjectId` mal configurado o ausente → la audiencia esperada no coincide; (b) el verifier clasifica el `kid` desconocido como «token inválido» y no refresca las llaves cacheadas, así que el login falla hasta que vence el TTL de la configuración OIDC.
+- **Solución:** `FirebaseSettings.Resolve` **deriva** emisor y audiencia del `ProjectId` y falla al arrancar si falta o tiene forma inválida (nunca aceptar `""`); `FirebaseIdTokenValidator` expone `IsSigningKeyNotFound` y `FirebaseTokenVerifier` hace **un** `RequestRefresh()` + reintento cuando aparece un `kid` desconocido. Mantener `TryAllIssuerSigningKeys = false` para no enmascarar la rotación.
+- **Diagnóstico:** decodificar header/payload del token (`alg`, `kid`, `iss`, `aud`) y compararlos con `Firebase__ProjectId`. Si `kid` no está en `https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com`, es rotación.
+- **Contexto:** 2026-12-01 — ADR-013, `docs/plans/2026-12-01-firebase-google-auth/`.

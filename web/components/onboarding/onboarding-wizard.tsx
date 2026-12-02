@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { MaterialIcon } from "@/components/material-icon";
-import { fetchTutorApplicationStatus, registerUser } from "@/lib/api";
-import { readSession, saveSession, toSession } from "@/lib/auth";
+import { fetchTutorApplicationStatus } from "@/lib/api";
+import { readSession } from "@/lib/auth";
 import { useTutorApplication } from "@/hooks/use-tutor-application";
 import { useTutorDocuments, type DocumentUpload } from "@/hooks/use-tutor-documents";
 import { Stepper, type StepDef } from "./shared";
@@ -50,12 +50,10 @@ type Phase = "loading" | "wizard" | "already-submitted" | "confirmed";
 export function OnboardingWizard() {
   const [phase, setPhase] = useState<Phase>("loading");
   const [step, setStep] = useState(0);
-  const [account, setAccount] = useState<AccountData>({ fullName: "", email: "", password: "" });
+  const [account, setAccount] = useState<AccountData>({ fullName: "", email: "" });
   const [profile, setProfile] = useState<ProfileData>({ credentials: "", specialization: "", institution: "", bio: "" });
   const [subjects, setSubjects] = useState<SubjectsData>({ subjects: [], priceCrc: 0 });
   const [documents, setDocuments] = useState<DocumentsData>(EMPTY_DOCUMENTS);
-  const [accountError, setAccountError] = useState<string | null>(null);
-  const [accountSubmitting, setAccountSubmitting] = useState(false);
   const [statusInfo, setStatusInfo] = useState<{ status: string; rejectionReason: string | null } | null>(null);
 
   const { state: submitState, submit } = useTutorApplication();
@@ -88,29 +86,12 @@ export function OnboardingWizard() {
     };
   }, []);
 
-  const handleAccount = async (data: AccountData) => {
-    setAccount(data);
-    setAccountError(null);
-
-    // Si ya hay sesión (vino logueado), no volvemos a registrar.
-    if (readSession()) {
-      setStep(1);
-      return;
-    }
-
-    setAccountSubmitting(true);
-    const result = await registerUser({
-      email: data.email,
-      password: data.password,
-      fullName: data.fullName,
-    });
-    setAccountSubmitting(false);
-
-    if (!result.ok) {
-      setAccountError(result.error);
-      return;
-    }
-    saveSession(toSession(result.data));
+  // Tras autenticarse con Google, la sesión ya está persistida por useAuth:
+  // se toma la identidad para los pasos siguientes y se avanza al perfil.
+  const handleAccount = () => {
+    const session = readSession();
+    if (!session) return;
+    setAccount({ fullName: session.fullName, email: session.email });
     setStep(1);
   };
 
@@ -179,14 +160,7 @@ export function OnboardingWizard() {
       <Stepper steps={STEPS} current={step} />
 
       <div className="rounded-2xl border border-outline-variant/60 bg-surface-container-lowest p-6 shadow-sm sm:p-8">
-        {step === 0 && (
-          <StepAccount
-            defaultValues={account}
-            submitting={accountSubmitting}
-            serverError={accountError}
-            onSubmit={handleAccount}
-          />
-        )}
+        {step === 0 && <StepAccount onSubmit={handleAccount} />}
         {step === 1 && (
           <StepProfile
             defaultValues={profile}

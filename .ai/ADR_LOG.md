@@ -212,3 +212,21 @@ Ninguna todavía.
 **Decisión:** renombrar el contrato a `Institution` (`?institution=`) y **conservar la columna y el índice** con `.HasColumnName("university")`; el nombre de columna es detalle de persistencia y renombrarlo exigiría DDL en producción sin beneficio para el usuario. **Sin migración**: se generó y descartó una, porque EF la llenaba con 24 `UpdateData` sobre `subjects` (drift de seed preexistente) que habría reescrito filas de `tutors`. Instituciones en una **fuente única** (`web/lib/data/institutions.ts`) usada por wizard (`<optgroup>`), perfil y filtro.
 
 **Consecuencias:** contrato veraz, sin downtime ni migración; 201 tests en verde. Es **breaking**: `?university=` viejo devuelve resultados sin filtrar y el JSON ya no trae `university`. `web` y `api` salen del mismo push, así que la ventana es de segundos. Queda como deuda preexistente el drift de `subjects` en `HasData` vs snapshot.
+
+## ADR-013
+
+**Título:** Google (Firebase Auth) como único proveedor de identidad, con JWT propio emitido por el API
+**Estado:** Vigente · **Fecha:** 2026-12-01
+
+**Contexto:** el pedido fue «integrar Firebase para auth con Google, usar siempre solo Google». La app tenía registro/login propios con `PasswordHasher<User>` y `users.password_hash NOT NULL`. Dos caminos posibles: (a) aceptar el ID token de Firebase como credencial de la app, o (b) usarlo solo para identificar al usuario y seguir emitiendo el JWT propio.
+
+**Decisión:**
+- **El ID token de Firebase se canjea, no se usa como sesión.** `POST /api/auth/google` lo valida server-side y devuelve el **JWT propio de siempre** (HS256, claims `sub/email/role/name`, 8 h). Todos los guards, roles y paneles siguen sin cambios, y el frontend no puede forjar sesiones.
+- **La validación es explícita, no delegada al SDK.** `FirebaseIdTokenValidator` exige `iss = https://securetoken.google.com/{projectId}`, `aud = {projectId}`, vigencia, **solo RS256** y `email_verified = true`. `FirebaseSettings` deriva emisor y audiencia del `ProjectId` y **falla al arrancar** si falta o es inválido: un `projectId` vacío produciría una URL de metadata malformada y uno de otro proyecto aceptaría tokens ajenos.
+- **Rotación de llaves tratada como caso propio:** un `kid` desconocido se clasifica con `IsSigningKeyNotFound` (no «token inválido») y dispara **un** refresco del JWKS antes de reintentar. Sin esto, cada rotación de Google tumbaría el login hasta vencer el TTL de la configuración.
+- **Resolución de cuenta en tres pasos:** `(external_provider, external_subject)` → email (**vincula** conservando rol y contraseña) → alta automática `Estudiante`. El vínculo real es el `sub` (estable), no el email (puede cambiar en Google); por eso se persiste aparte.
+- **`password_hash` pasa a nullable** y `LoginAsync` responde 401 cuando no hay hash, en lugar de lanzar. Se mantiene el login clásico para cuentas existentes (decisión del usuario: no romper accesos).
+- **Un único índice único parcial** (`external_provider, external_subject`) impone en BD que un subject externo pertenezca a una sola cuenta, sin afectar a las cuentas locales.
+- **El cliente configura Firebase desde variables** (`NEXT_PUBLIC_FIREBASE_*`) con **init perezoso**: los componentes cliente se ejecutan también en el prerender del build, donde esas variables pueden faltar; inicializar a nivel de módulo rompía `next build`.
+
+**Consecuencias:** alta sin fricción y sin contraseñas para cuentas nuevas, y los usuarios existentes conservan su acceso y su rol al entrar con Google. El diseño deja el punto de extensión listo para otro proveedor (`IExternalIdentityVerifier` + `external_provider`). Requiere configuración en dos sitios (`Firebase__ProjectId` en el API, `NEXT_PUBLIC_FIREBASE_*` en `web`) y dar de alta el dominio de producción en los *Authorized domains* de Firebase; sin lo segundo el popup falla con `auth/unauthorized-domain`. El cierre de sesión en Google no revoca el JWT propio hasta que expira (8 h), igual que antes.

@@ -118,3 +118,31 @@ Formato: **Contexto → Error observado → Causa → Solución → Aprendido en
 - **Solución:** migrar con `ASPNETCORE_ENVIRONMENT=Production` + `DATABASE_URL_UNPOOLED`, y comprobar que el log diga `desde DATABASE_URL_UNPOOLED (ep-xxx.neon.tech/neondb)`. Desde 0.13.1 el arranque registra host/base y avisa `N migraciones pendientes`. Ver ERR-BE-007.
 - **Aprendido en:** 2026-11-01 (primer deploy real; ERR-FE-005 en el catálogo de frontend).
 
+
+## GOTCHA-019 — El ID token de Firebase se canjea; la validación no se delega al SDK
+
+- **Contexto:** integrar Firebase Auth (login con Google) en una app que ya emite su propio JWT.
+- **Error que se evita:** usar el ID token de Firebase como credencial de la app (o peor, leer `email`/`sub` del token sin verificar firma) — cualquiera puede fabricar un JWT con `sub`/`email` arbitrarios y entrar como otro usuario.
+- **Solución:**
+  1. El navegador obtiene el token con `signInWithPopup` y lo envía a `POST /api/auth/google`.
+  2. El backend valida **firma** (JWKS de Google, cacheadas por `ConfigurationManager`), **emisor** (`https://securetoken.google.com/{projectId}`), **audiencia** (= `projectId`, así un token de otro proyecto se rechaza), **vigencia**, **solo RS256** (`ValidAlgorithms`, evita confusión de algoritmos) y **`email_verified = true`** antes de vincular cuentas por email.
+  3. El API responde con el JWT propio: roles, guards y paneles no cambian.
+- **Detalles que muerden:**
+  - `JsonWebTokenHandler.ValidateTokenAsync` **no lanza**: el motivo está en `result.Exception`. Para distinguir rotación de llaves hay que inspeccionarlo buscando `SecurityTokenSignatureKeyNotFoundException` (con `TryAllIssuerSigningKeys = false` para que no lo enmascare).
+  - Un `kid` desconocido no es «token inválido»: refrescar el JWKS (`RequestRefresh()` + `GetConfigurationAsync`) **una vez** y reintentar; si no, cada rotación de Google tumbaría el login.
+  - El handler puede mapear `sub` a `ClaimTypes.NameIdentifier`: consultar ambos nombres.
+- **Aprendido en:** 2026-12-01 (plan `2026-12-01-firebase-google-auth`; ADR-013).
+
+## GOTCHA-020 — Inicializar Firebase a nivel de módulo rompe `next build`
+
+- **Contexto:** `initializeApp(firebaseConfig)` en la cabecera de un módulo importado por componentes `"use client"`.
+- **Error observado:** el build falla o se prerenderiza con configuración vacía, porque Next ejecuta los componentes cliente durante el prerender, donde `process.env.NEXT_PUBLIC_*` puede no estar inyectado (CI/preview sin las variables).
+- **Solución:** inicialización **perezosa** (`getFirebaseAuth()` que construye el `Auth` en el primer uso) + `getApps()[0] ?? initializeApp(...)` para tolerar Fast Refresh. Validar la configuración dentro de la acción (`readConfig()` al hacer clic) y devolver un mensaje accionable en vez de reventar el render.
+- **Aprendido en:** 2026-12-01 (ADR-013; `web/lib/firebase.ts`).
+
+## GOTCHA-021 — Cuentas sin contraseña rompen el login clásico (`PasswordHash` nullable)
+
+- **Contexto:** al admitir identidades externas (Google) el usuario puede no tener contraseña local.
+- **Error que se evita:** `PasswordHasher.VerifyHashedPassword(user, null, pwd)` lanza `ArgumentNullException` → **500** en `/api/auth/login`, y un atacante puede usar ese 500 para enumerar qué cuentas son de Google.
+- **Solución:** `PasswordHash` nullable en entidad y columna; guardar `string.IsNullOrEmpty(user.PasswordHash)` → **401** antes de verificar (misma respuesta que contraseña incorrecta). Al vincular por email se conserva el hash existente, así que la contraseña sigue funcionando.
+- **Aprendido en:** 2026-12-01 (ADR-013; migración `AddExternalIdentityToUsers`).

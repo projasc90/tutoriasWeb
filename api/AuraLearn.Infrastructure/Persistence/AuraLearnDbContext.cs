@@ -33,13 +33,22 @@ public class AuraLearnDbContext(DbContextOptions<AuraLearnDbContext> options) : 
 
             entity.Property(u => u.Id).HasColumnName("id");
             entity.Property(u => u.Email).HasColumnName("email").HasMaxLength(320).IsRequired();
-            entity.Property(u => u.PasswordHash).HasColumnName("password_hash").HasMaxLength(500).IsRequired();
+            entity.Property(u => u.PasswordHash).HasColumnName("password_hash").HasMaxLength(500);
             entity.Property(u => u.FullName).HasColumnName("full_name").HasMaxLength(200).IsRequired();
             entity.Property(u => u.Role).HasColumnName("role");
+            entity.Property(u => u.ExternalProvider).HasColumnName("external_provider").HasMaxLength(32);
+            entity.Property(u => u.ExternalSubject).HasColumnName("external_subject").HasMaxLength(128);
             entity.Property(u => u.CreatedAt).HasColumnName("created_at");
 
             // Invariante: email único por usuario (índice unique)
             entity.HasIndex(u => u.Email).IsUnique().HasDatabaseName("ux_users_email");
+
+            // Invariante: un subject externo pertenece a una sola cuenta.
+            // Índice único parcial: las cuentas locales (sin proveedor) no colisionan.
+            entity.HasIndex(u => new { u.ExternalProvider, u.ExternalSubject })
+                .IsUnique()
+                .HasDatabaseName("ux_users_external_identity")
+                .HasFilter("external_provider IS NOT NULL AND external_subject IS NOT NULL");
         });
 
         modelBuilder.Entity<Tutor>(entity =>

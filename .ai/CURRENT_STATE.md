@@ -7,9 +7,11 @@ maxLines: 60
 
 # Estado Actual — TutHoras
 
-**Versión backend:** solución `AuraLearn.slnx` .NET 10 · **Versión frontend:** `0.16.0` (SEMVER en `web/package.json`)
+**Versión backend:** solución `AuraLearn.slnx` .NET 10 · **Versión frontend:** `0.17.0` (SEMVER en `web/package.json`)
 
 ## Completado recientemente
+
+- **Login con Google (Firebase) como único proveedor** (`docs/plans/2026-12-01-firebase-google-auth/`, 0.17.0, ADR-013): la UI autentica **solo con Google** (botón «Continuar con Google» en `/login`, `/registro` y el wizard `/postular`); el backend valida el **ID token de Firebase** (`iss`=`securetoken.google.com/tuthoras`, `aud`=`tuthoras`, RS256, `email_verified`) y sigue emitiendo el **JWT propio de siempre**. `User.PasswordHash` ahora **nullable** + `ExternalProvider`/`ExternalSubject` (migración `AddExternalIdentityToUsers`, índice único parcial `ux_users_external_identity`). Resolución en `AuthService.LoginWithGoogleAsync`: por `(provider, subject)` → por email (**vincula** conservando rol y contraseña) → alta automática `Estudiante`. Nuevos: `IExternalIdentityVerifier`, `FirebaseSettings` (falla al arrancar sin `Firebase__ProjectId`), `FirebaseTokenVerifier` (OIDC+JWKS con **refresco por `kid` desconocido**) y `FirebaseIdTokenValidator` (núcleo testeable). `POST /api/auth/google` → 200/400/401. Frontend: `lib/firebase.ts` (**init perezoso** desde `NEXT_PUBLIC_FIREBASE_*`), `loginWithGoogle()` en `useAuth` (logout cierra también Firebase). Contraseña queda como opción secundaria para cuentas existentes. Tests **225/225** (9 nuevos). **Pendiente manual:** probar el popup real y configurar `Firebase__ProjectId` + dominio de producción en Firebase Console.
 
 - **Colegio y universidad** (`docs/plans/2026-12-01-colegio-universidad/`, 0.16.0, ADR-012): el producto ya no es solo universitario. Contrato `University` → **`Institution`** en entidad, 3 DTOs, `TutorSearchCriteria` y `GET /api/tutors?institution=`; **sin migración** (`.HasColumnName("university")` e índice intactos). Nueva fuente única `web/lib/data/institutions.ts` (6 universidades + 5 colegios) usada por wizard (`<optgroup>`), perfil y filtro; `LEVELS` suma «Colegio (Secundaria)». Copy reposicionado en metadata, hero, footer, trust strip (MEP), rigor, FAQ, steps, disciplinas, CTA y `/postular`, **+1 testimonio de colegio**. Tests **201/201**, lint 0 errores, `tsc` limpio, build 22 rutas y smoke real `?institution=UCR` → 6 tutores.
 
@@ -23,25 +25,23 @@ maxLines: 60
 
 - **Variables del proveedor reutilizadas** (`docs/plans/2026-11-01-env-vars-reuse/`, 0.13.1, ADR-010): el API ya no necesita variables propias. `DatabaseConnectionString` resuelve `ConnectionStrings__Default` → `DATABASE_URL` → `POSTGRES_URL` → `PG*` y **normaliza las URIs `postgresql://` de Neon a `keyword=value`** (Npgsql no acepta URIs: la guía anterior era incorrecta). Las migraciones prefieren `DATABASE_URL_UNPOOLED`/`POSTGRES_URL_NON_POOLING`. `VercelBlobConfiguration` reutiliza `BLOB_READ_WRITE_TOKEN` + `BLOB_STORE_ID` (mismos nombres que `web/`), normaliza el prefijo `store_` y **falla al arrancar** si el store no coincide con el del token (antes la factory perezosa de DI solo fallaba en la primera subida). Tests **181/181**; `dotnet build` 0 warnings (EF alineado a 10.0.12, `Microsoft.Identity.Core` 10.0.12 sustituye al paquete legacy con advisories).
 
-- **API en Vercel Container + Vercel Blob** (`docs/plans/2026-10-30-vercel-container/`, 0.13.0, ADR-009): la API .NET se despliega como **contenedor en Vercel** (Root `api`, Framework Preset `Container`) y los archivos viven en **Vercel Blob** (store privado). Supersede ADR-007 (disco) y ADR-008 (Railway). Claves: `PORT=8080` obligatorio (Vercel enruta a 80 → sin esto 502); `VercelBlobFileStorage` habla la REST de Blob v13 con `HttpClient`; **subida directa** desde el navegador (`web/app/api/blob/upload` emite tokens) + `POST .../attach` valida metadatos reales y propiedad del pathname — evita el **límite de 4.5 MB** (nuestros documentos son 5 MB). Migraciones fuera del contenedor (job `migrate` en CI). Tests **158/158**; lint/tsc/build verdes (22 rutas).
+- **API en Vercel Container + Vercel Blob** (`2026-10-30-vercel-container/`, 0.13.0, ADR-009): API .NET como **contenedor en Vercel** + **Vercel Blob** privado (supersede ADR-007/ADR-008). `PORT=8080` obligatorio; subida directa desde el navegador evita el **límite de 4.5 MB**; migraciones en el job `migrate` de CI.
 
-- **Contenedores + despliegue** (0.12.1, ADR-008 — **superado**): `api/Dockerfile` multi-stage, compose local, CI/CD a Railway. Imagen y `entrypoint.sh` siguen vigentes; topología en Vercel (ADR-009). **Menú** (0.12.2): `NAV_ITEMS` separa `href`/`hash` (`/#seccion` fuera de `/`) y `scroll-mt-24` en anclas.
-
-- **Foto de perfil + X en franjas** (`2026-10-11-tutor-photo-ui/`, 0.10.0): `tutors.photo_path`, `TutorPhotoService`, `POST me/photo` + `GET {id}/photo` público, `ProfilePhotoCard`, X en franjas. Tests 121/121.
-- **Portal del tutor fase 2** (`2026-10-11-tutor-portal-phase2/`, 0.9.0): títulos acumulables (máx 5), post-aprobación agrega títulos/certs (ID bloqueada 409), materias normalizadas, `/tutor/documentos`.
+- **Contenedores** (0.12.1, ADR-008 — superado): `api/Dockerfile` + `entrypoint.sh` siguen vigentes.
+- **Foto de perfil + X en franjas** (0.10.0): `tutors.photo_path`, `POST me/photo` + `GET {id}/photo` público.
+- **Portal del tutor fase 2** (0.9.0): títulos acumulables (máx 5), `/tutor/documentos`.
 - **Panel estudiante + admin de estudiantes** (0.12.0, tests 149/149) · **Reglas de reserva del Admin** (0.11.0) · **Sección del tutor completa** (0.7.0) · **Cierre de reservas** (0.6.0) · **Motor de slots + SINPE** (0.5.0) · **Panel admin** (0.4.2) · **Onboarding tutor** (0.4.0) · **Auth TDD** (0.3.0) · **Backend .NET 10** (ADR-003) · conexión frontend · mocks extraídos · gobernanza (ADR-001/002).
 
 ## Pendientes inmediatos
 
 - **P1 del análisis de gaps** (`docs/plans/2026-10-11-tutor-portal-phase2/gaps-analysis.md`): canal de sesión (link videollamada/sala), pizarra digital realtime, notificaciones email, vista de ganancias del tutor (`TutorPayout` existe, sin UI).
-- Efecto real de `slotDurationMinutes` (ADR: granularidad de franjas + índices + UI); caché de reglas; FAQ landing estática (marketing).
-- Catálogo maestro de materias en BD; re-verificación de docs post-aprobación; "completar documentos" desde "en revisión" (deuda 0.8.0).
-- Eliminar usuarios Admin de prueba `admin.test@auralearn.dev` y `admin-smoke-2@test.dev` (creados para smokes).
-- Historial de movimientos del monedero (`GET /api/wallet/movements`) — fuera de alcance en 0.12.0 por decisión del usuario.
+- Efecto real de `slotDurationMinutes`; caché de reglas; FAO landing estática. Catálogo maestro de materias en BD; re-verificación de docs post-aprobación.
+- Eliminar usuarios Admin de prueba `admin.test@auralearn.dev` y `admin-smoke-2@test.dev` (creados para smokes). Historial del monedero (`GET /api/wallet/movements`) sigue fuera de alcance.
 - **Despliegue real pendiente (manual del usuario):** crear los dos proyectos Vercel (`web`, `api` con Root `api` + preset `Container`), crear el Blob store privado, conectar la integración de Neon al proyecto `api` (inyecta `DATABASE_URL*`/`PG*`) y al de Blob (`BLOB_STORE_ID`), definir variables (`PORT=8080`, `Jwt__Key`, `CORS__Origins`; **borrar** cualquier `ConnectionStrings__Default` antigua), crear el secret `NEON_CONNECTION_STRING` **o** `DATABASE_URL_UNPOOLED` (URL directa) y correr el job `migrate`. Neon sigue **sin esquema** (12 migraciones pendientes): es lo único que falta para que `/api/tutors` deje de dar 42P01. Guía en `docs/plans/2026-10-30-vercel-container/deploy-guide.md`.
 - Migrar `IFileStorage` a object storage (S3/R2/Blob) si se necesita durabilidad multi-instancia (volumen Railway es local al servicio).
 - Firma digital SINPE real (requiere API del banco; ADR-004 manual vigente).
 - Test de concurrencia contra Postgres real (Testcontainers sin configurar) para débito y doble-booking.
+- **Firebase en producción:** definir `Firebase__ProjectId` en el proyecto `api` de Vercel y añadir el dominio de producción a los *Authorized domains* de Firebase Console (sin esto el popup falla con `auth/unauthorized-domain`).
 - Refresh tokens + rate limiting en login; ADR cookies httpOnly vs localStorage.
 - Pizarra digital realtime; notificaciones email; dashboard "Resumen" del panel tutor; reseñas reales; Playwright E2E permanente; Docker/compose; portal público `portal/`.
 
@@ -54,7 +54,7 @@ maxLines: 60
 - **Exclusividad del slot:** índice único parcial `(slot_id) WHERE status IN (1,2)`; expiración perezosa (`TryExpireIfDueAsync`).
 - **Disponibilidad:** franjas en `tutor_availability` (zona del tutor, recurrentes/ancla, excepciones); sin reglas → default CR 08-20 con comida 12-13.
 - **Tiempo:** UTC en BD (`timestamptz`); `America/Costa_Rica` solo en generación y presentación (`lib/time.ts`). Alinear rangos por fecha local CR (GOTCHA-005).
-- **Roles y auth:** JWT claims `sub/email/role/name`, exp 8 h; `[Authorize(Roles=…)]`; el rol del JWT se fija al login (promoción exige re-login). El menú del header usa el rol de la sesión (`useAuth`).
+- **Roles y auth:** JWT propio claims `sub/email/role/name`, exp 8 h; `[Authorize(Roles=…)]`; el rol del JWT se fija al login (promoción exige re-login). **Identidad: solo Google** — el navegador canjea el ID token de Firebase en `POST /api/auth/google` y recibe el JWT propio; el header usa el rol de la sesión (`useAuth`).
 - **Backend (`api/`):** `Api` → `Application` → `Domain`; `Infrastructure` (DbContext Npgsql, repos, migraciones con rollback manual, `Configuration/` con los resolutores de conexión y de Blob). BD dev `auralearn_dev` (Postgres local 5432) / prod **Neon**: la cadena sale de `ConnectionStrings__Default` o de las variables de la integración (`DATABASE_URL`, `PG*`), normalizada por `DatabaseConnectionString`. Contenedor: `api/Dockerfile` + `entrypoint.sh` (`PORT` dinámico; `ASPNETCORE_URLS` es la única fuente de binding). **Archivos:** `IFileStorage` con dos implementaciones — `LocalFileStorage` (dev, `~/.auralearn/uploads/documents`) y `VercelBlobFileStorage` (prod, REST v13, store privado); se elige por `Storage:Provider` o por la presencia de `BLOB_READ_WRITE_TOKEN`/`BLOB_STORE_ID`.
 - **Frontend (`web/`):** Next.js 16.3.6 App Router + React 19 + TS 5 + Tailwind 4 + base-nova. 22 rutas. Tokens MD3 en `globals.css`; fuente Plus Jakarta Sans. Panel estudiante en `/estudiante/*` (layout + `StudentSubnav`); `/mis-tutorias` es redirect de compatibilidad; landing Mentors consume `GET /api/tutors` (client, runtime). **Subidas:** `app/api/blob/upload` emite tokens de Vercel Blob (verifica JWT contra el API); el navegador sube directo y el .NET confirma con `.../attach`.
 - **Límite duro:** Vercel Functions rechaza cuerpos > **4.5 MB**. No implementar subidas multipart contra el API para archivos grandes.

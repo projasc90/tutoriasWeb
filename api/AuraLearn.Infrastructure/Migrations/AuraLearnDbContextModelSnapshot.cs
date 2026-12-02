@@ -214,6 +214,12 @@ namespace AuraLearn.Infrastructure.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("featured");
 
+                    b.Property<string>("Institution")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("university");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -263,12 +269,6 @@ namespace AuraLearn.Infrastructure.Migrations
                         .HasColumnType("character varying(64)")
                         .HasColumnName("timezone_id");
 
-                    b.Property<string>("University")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)")
-                        .HasColumnName("university");
-
                     b.Property<Guid?>("UserId")
                         .HasColumnType("uuid")
                         .HasColumnName("user_id");
@@ -286,7 +286,7 @@ namespace AuraLearn.Infrastructure.Migrations
                     b.HasIndex("VerificationStatus")
                         .HasDatabaseName("ix_tutors_verification_status");
 
-                    b.HasIndex("University", "Rating")
+                    b.HasIndex("Institution", "Rating")
                         .HasDatabaseName("ix_tutors_university_rating");
 
                     b.ToTable("tutors", (string)null);
@@ -299,6 +299,7 @@ namespace AuraLearn.Infrastructure.Migrations
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Credentials = "PhD Matemáticas",
                             Featured = true,
+                            Institution = "UCR",
                             Name = "Dr. Carlos Solano",
                             PriceCrc = 14500,
                             PriceUsd = 28,
@@ -306,7 +307,6 @@ namespace AuraLearn.Infrastructure.Migrations
                             Reviews = 184,
                             Subjects = new List<string> { "Cálculo I", "Cálculo II", "Álgebra Lineal", "EDOs" },
                             TimeZoneId = "America/Costa_Rica",
-                            University = "UCR",
                             VerificationStatus = 3
                         },
                         new
@@ -316,6 +316,7 @@ namespace AuraLearn.Infrastructure.Migrations
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Credentials = "M.Sc. Computación",
                             Featured = true,
+                            Institution = "TEC",
                             Name = "Ing. Sofía Hernández",
                             PriceCrc = 16000,
                             PriceUsd = 31,
@@ -323,7 +324,6 @@ namespace AuraLearn.Infrastructure.Migrations
                             Reviews = 92,
                             Subjects = new List<string> { "Python", "Algoritmos", "Estructuras de Datos", "IA" },
                             TimeZoneId = "America/Costa_Rica",
-                            University = "TEC",
                             VerificationStatus = 3
                         },
                         new
@@ -333,6 +333,7 @@ namespace AuraLearn.Infrastructure.Migrations
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Credentials = "M.Sc. Física",
                             Featured = false,
+                            Institution = "UCR",
                             Name = "Prof. David Morales",
                             PriceCrc = 12000,
                             PriceUsd = 23,
@@ -340,7 +341,6 @@ namespace AuraLearn.Infrastructure.Migrations
                             Reviews = 115,
                             Subjects = new List<string> { "Física I", "Física II", "Termodinámica", "Mecánica" },
                             TimeZoneId = "America/Costa_Rica",
-                            University = "UCR",
                             VerificationStatus = 3
                         },
                         new
@@ -350,6 +350,7 @@ namespace AuraLearn.Infrastructure.Migrations
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Credentials = "PhD Química",
                             Featured = false,
+                            Institution = "UNA",
                             Name = "Dra. Marcela Vargas",
                             PriceCrc = 15000,
                             PriceUsd = 29,
@@ -357,7 +358,6 @@ namespace AuraLearn.Infrastructure.Migrations
                             Reviews = 140,
                             Subjects = new List<string> { "Química Orgánica", "Bioquímica", "Farmacología" },
                             TimeZoneId = "America/Costa_Rica",
-                            University = "UNA",
                             VerificationStatus = 3
                         },
                         new
@@ -367,6 +367,7 @@ namespace AuraLearn.Infrastructure.Migrations
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Credentials = "M.Sc. Economía",
                             Featured = false,
+                            Institution = "TEC",
                             Name = "M.Sc. Javier Rodríguez",
                             PriceCrc = 13500,
                             PriceUsd = 26,
@@ -374,7 +375,6 @@ namespace AuraLearn.Infrastructure.Migrations
                             Reviews = 78,
                             Subjects = new List<string> { "Econometría", "Microeconomía", "Macroeconomía", "Finanzas" },
                             TimeZoneId = "America/Costa_Rica",
-                            University = "TEC",
                             VerificationStatus = 3
                         },
                         new
@@ -384,6 +384,7 @@ namespace AuraLearn.Infrastructure.Migrations
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Credentials = "PhD Biología",
                             Featured = false,
+                            Institution = "UCR",
                             Name = "Dra. Laura Prop",
                             PriceCrc = 14000,
                             PriceUsd = 27,
@@ -391,7 +392,6 @@ namespace AuraLearn.Infrastructure.Migrations
                             Reviews = 103,
                             Subjects = new List<string> { "Biología Celular", "Genética", "Microbiología" },
                             TimeZoneId = "America/Costa_Rica",
-                            University = "UCR",
                             VerificationStatus = 3
                         },
                         new
@@ -401,6 +401,7 @@ namespace AuraLearn.Infrastructure.Migrations
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Credentials = "M.Sc. Ing. Eléctrica",
                             Featured = false,
+                            Institution = "TEC",
                             Name = "Ing. Andrés González",
                             PriceCrc = 13000,
                             PriceUsd = 25,
@@ -408,7 +409,6 @@ namespace AuraLearn.Infrastructure.Migrations
                             Reviews = 56,
                             Subjects = new List<string> { "Circuitos", "Electrónica", "Señales", "Control" },
                             TimeZoneId = "America/Costa_Rica",
-                            University = "TEC",
                             VerificationStatus = 3
                         },
                         new
@@ -418,6 +418,7 @@ namespace AuraLearn.Infrastructure.Migrations
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Credentials = "PhD Estadística",
                             Featured = false,
+                            Institution = "UCR",
                             Name = "Dra. Carolina Morales",
                             PriceCrc = 15500,
                             PriceUsd = 30,
@@ -425,7 +426,6 @@ namespace AuraLearn.Infrastructure.Migrations
                             Reviews = 67,
                             Subjects = new List<string> { "Estadística", "Probabilidad", "R", "Análisis de Datos" },
                             TimeZoneId = "America/Costa_Rica",
-                            University = "UCR",
                             VerificationStatus = 3
                         },
                         new
@@ -435,6 +435,7 @@ namespace AuraLearn.Infrastructure.Migrations
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Credentials = "M.Sc. Matemáticas",
                             Featured = true,
+                            Institution = "UNA",
                             Name = "M.Sc. Ricardo Fernández",
                             PriceCrc = 12500,
                             PriceUsd = 24,
@@ -442,7 +443,6 @@ namespace AuraLearn.Infrastructure.Migrations
                             Reviews = 201,
                             Subjects = new List<string> { "Cálculo III", "Variable Compleja", "Topología" },
                             TimeZoneId = "America/Costa_Rica",
-                            University = "UNA",
                             VerificationStatus = 3
                         },
                         new
@@ -452,6 +452,7 @@ namespace AuraLearn.Infrastructure.Migrations
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Credentials = "M.Sc. Lingüística",
                             Featured = false,
+                            Institution = "UCR",
                             Name = "M.Sc. María Pérez",
                             PriceCrc = 11000,
                             PriceUsd = 21,
@@ -459,7 +460,6 @@ namespace AuraLearn.Infrastructure.Migrations
                             Reviews = 88,
                             Subjects = new List<string> { "Inglés Académico", "TOEFL", "Redacción", "Español" },
                             TimeZoneId = "America/Costa_Rica",
-                            University = "UCR",
                             VerificationStatus = 3
                         },
                         new
@@ -469,6 +469,7 @@ namespace AuraLearn.Infrastructure.Migrations
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Credentials = "PhD Física Médica",
                             Featured = false,
+                            Institution = "TEC",
                             Name = "Dr. Jorge Torres",
                             PriceCrc = 17000,
                             PriceUsd = 33,
@@ -476,7 +477,6 @@ namespace AuraLearn.Infrastructure.Migrations
                             Reviews = 44,
                             Subjects = new List<string> { "Física Médica", "Radiología", "Protección Radiológica" },
                             TimeZoneId = "America/Costa_Rica",
-                            University = "TEC",
                             VerificationStatus = 3
                         },
                         new
@@ -486,6 +486,7 @@ namespace AuraLearn.Infrastructure.Migrations
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Credentials = "Ing. Civil",
                             Featured = false,
+                            Institution = "TEC",
                             Name = "Ing. Ana Salas",
                             PriceCrc = 14000,
                             PriceUsd = 27,
@@ -493,7 +494,6 @@ namespace AuraLearn.Infrastructure.Migrations
                             Reviews = 39,
                             Subjects = new List<string> { "Estática", "Resistencia", "Hormigón", "Diseño Estructural" },
                             TimeZoneId = "America/Costa_Rica",
-                            University = "TEC",
                             VerificationStatus = 3
                         });
                 });
@@ -646,6 +646,16 @@ namespace AuraLearn.Infrastructure.Migrations
                         .HasColumnType("character varying(320)")
                         .HasColumnName("email");
 
+                    b.Property<string>("ExternalProvider")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("external_provider");
+
+                    b.Property<string>("ExternalSubject")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("external_subject");
+
                     b.Property<string>("FullName")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -653,7 +663,6 @@ namespace AuraLearn.Infrastructure.Migrations
                         .HasColumnName("full_name");
 
                     b.Property<string>("PasswordHash")
-                        .IsRequired()
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
                         .HasColumnName("password_hash");
@@ -667,6 +676,11 @@ namespace AuraLearn.Infrastructure.Migrations
                     b.HasIndex("Email")
                         .IsUnique()
                         .HasDatabaseName("ux_users_email");
+
+                    b.HasIndex("ExternalProvider", "ExternalSubject")
+                        .IsUnique()
+                        .HasDatabaseName("ux_users_external_identity")
+                        .HasFilter("external_provider IS NOT NULL AND external_subject IS NOT NULL");
 
                     b.ToTable("users", (string)null);
                 });

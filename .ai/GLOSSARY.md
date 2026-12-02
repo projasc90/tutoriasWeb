@@ -15,6 +15,9 @@ maxLines: 100
 | **Tutor** | Docente de colegio, universitario o profesional verificado que imparte tutorías. Rol `TUTOR`. |
 | **Estudiante** | Usuario que reserva y paga sesiones. Rol `ESTUDIANTE`. |
 | **Admin** | Usuario con permisos de gestión de plataforma. Rol `ADMIN`. |
+| **Identidad externa** | Cuenta de un proveedor (hoy solo **Google**) vinculada a un `User` por `(external_provider, external_subject)`. El subject es el `sub` de Firebase, estable aunque el email cambie. |
+| **ID token de Firebase** | JWT RS256 que emite Firebase Auth para el usuario de Google (`iss`/`aud` = proyecto `tuthoras`). Es la **prueba de identidad** que valida el backend; no es la sesión de la app. |
+| **Vinculación de cuenta** | Enlazar un login de Google con un `User` existente por email verificado, conservando rol, contraseña e historial. Ocurre al primer login con Google de una cuenta creada con contraseña. |
 | **Verificación de credenciales** | Proceso de revisión de atestados y títulos del tutor contra el registro de su institución (colegio o universidad). |
 | **Atestado** | Certificado de antecedentes/acreditación profesional presentado por el tutor. |
 | **SINPE Móvil** | Sistema de pagos instantáneos de Costa Rica; método principal de pago en colones. |

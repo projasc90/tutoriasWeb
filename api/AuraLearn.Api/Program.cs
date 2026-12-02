@@ -5,6 +5,7 @@ using AuraLearn.Application.Services;
 using AuraLearn.Domain.Entities;
 using AuraLearn.Infrastructure.Configuration;
 using AuraLearn.Infrastructure.Persistence;
+using AuraLearn.Infrastructure.Security;
 using FluentValidation;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
@@ -127,7 +128,16 @@ builder.Services.AddSingleton(jwtSettings);
 builder.Services.AddScoped<IUserRepository, UserRepository>();
 builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
 builder.Services.AddScoped<RegisterRequestValidator>();
+builder.Services.AddScoped<GoogleLoginRequestValidator>();
 builder.Services.AddScoped<AuthService>();
+
+// Login con Google: el ID token de Firebase se valida contra las llaves públicas
+// del proyecto (Firebase__ProjectId). Se resuelve al arrancar para fallar temprano
+// si falta la configuración: sin ella /api/auth/google respondería 401 siempre.
+var firebaseSettings = FirebaseSettings.Resolve(name => builder.Configuration[name]);
+Console.WriteLine($"[auralearn] Google Auth habilitado (Firebase {firebaseSettings.ProjectId})");
+builder.Services.AddSingleton(firebaseSettings);
+builder.Services.AddSingleton<IExternalIdentityVerifier, FirebaseTokenVerifier>();
 builder.Services.AddScoped<TutorApplicationService>();
 builder.Services.AddScoped<IJwtTokenService, JwtTokenService>();
 

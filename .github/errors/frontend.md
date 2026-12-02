@@ -44,3 +44,19 @@
 - **Causa:** Next 16 usa **Turbopack por defecto** en `next build`. El CSS no es del repo: lo genera el plugin de `next/font/google` (`app/layout.tsx` usa `Plus_Jakarta_Sans` y `JetBrains_Mono`) reescribiendo cada `src` a ese **módulo virtual interno**, que no es un paquete instalable y no se puede resolver desde `package.json`.
 - **Solución:** `"build": "next build --webpack"` en `web/package.json` (opt-out documentado en `next.md` → *next build options*). Si persiste, limpiar el Build Cache de Vercel al redeploy (`⋯ → Redeploy` sin "Use existing Build Cache"). Solución definitiva: `next/font/local` con los `.woff2` versionados en `web/app/fonts/` (build sin red y sin el módulo interno).
 - **Contexto:** 2026-11-01 — primer build de `web` en Vercel tras ADR-010.
+
+## ERR-FE-006 — `auth/unauthorized-domain` al pulsar «Continuar con Google»
+
+- **Nombre:** dominio no autorizado en Firebase Auth
+- **Síntoma:** el popup no abre o se cierra de inmediato y la UI muestra «Este dominio no está autorizado en Firebase»; en consola el SDK lanza `auth/unauthorized-domain`.
+- **Causa:** Firebase Auth solo permite el popup en los dominios dados de alta en **Authentication → Settings → Authorized domains**. `localhost` viene por defecto; el dominio de producción (Vercel/preview) no.
+- **Solución:** añadir el dominio exacto en Firebase Console. No requiere redeploy del código. Alternativa si no se controla la consola: usar `signInWithRedirect` (no implementado; el flujo actual es popup).
+- **Contexto:** 2026-12-01 — ADR-013, `web/lib/firebase.ts` (`describeGoogleAuthError`).
+
+## ERR-FE-007 — `next build` falla o prerenderiza sin config al inicializar Firebase en el módulo
+
+- **Nombre:** `initializeApp` a nivel de módulo en un componente cliente
+- **Síntoma:** el build de `next` falla con «Falta configuración de Firebase…» o el HTML prerenderizado sale sin sesión, aunque `npm run dev` funcione.
+- **Causa:** Next ejecuta los componentes `"use client"` durante el prerender, donde las variables `NEXT_PUBLIC_*` pueden no estar; inicializar en la cabecera del módulo se ejecuta ahí.
+- **Solución:** inicialización **perezosa** (`getFirebaseAuth()` en el primer uso) y `getApps()[0] ?? initializeApp(...)`; leer y validar la configuración dentro de la acción del usuario para devolver un mensaje accionable en lugar de romper el render. Ver GOTCHA-020.
+- **Contexto:** 2026-12-01 — ADR-013, `web/lib/firebase.ts`.

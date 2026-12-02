@@ -10,6 +10,19 @@ maxLines: 70
 Changelog por versión. Clasificación permitida: `feat`, `fix`, `refactor`, `db`, `test`, `docs`.
 > Solo las **4 versiones más recientes**; el histórico (≤ v0.13.1) vive en `.ai/archive/version-changes-historico.md`.
 
+## v0.17.0 — 2026-12-01
+
+- **feat(auth):** login con **Google (Firebase) como único proveedor de la UI** (ADR-013).
+  - **Backend:** nuevo puerto `IExternalIdentityVerifier` (`ExternalIdentity(Subject, Email, FullName)`); `FirebaseSettings` resuelve `iss`/`aud` desde `Firebase__ProjectId` y **falla al arrancar** si falta o tiene forma inválida; `FirebaseTokenVerifier` (OIDC + JWKS cacheado, **refresco único cuando el `kid` es desconocido** — rotación de llaves) y `FirebaseIdTokenValidator` (núcleo testeable: `iss`, `aud`=ProjectId, exp, **solo RS256**, `email_verified=true`).
+  - **Endpoint:** `POST /api/auth/google` → `200` con `AuthResponse`, `400` sin token, `401` si no valida. El JWT propio (HS256, 8 h, claims sin cambios) se sigue emitiendo igual.
+  - **Resolución de cuenta** (`AuthService.LoginWithGoogleAsync`): por `(external_provider, external_subject)` → por email (**vincula** conservando rol y contraseña) → alta automática como `Estudiante`. Vitrina de seguridad: un token de **otro** proyecto Firebase se rechaza (audiencia) y vincular por email exige `email_verified`.
+  - **db:** migración `AddExternalIdentityToUsers` — `users.password_hash` pasa a **nullable** (cuentas solo-Google), nuevas columnas `external_provider`/`external_subject` y índice único parcial `ux_users_external_identity`. `Down()` + `// ROLLBACK MANUAL` (incluye el paso previo de borrar filas con `password_hash IS NULL`). Aplicada en local.
+  - **fix:** `LoginAsync` responde **401** (antes habría lanzado con hash nulo) cuando la cuenta se creó solo con Google, sin revelar qué cuentas son de Google.
+  - **Frontend:** `web/lib/firebase.ts` con **init perezoso** desde `NEXT_PUBLIC_FIREBASE_*` (el build prerenderiza componentes cliente sin esas variables; inicializar a nivel de módulo rompía el build); `signInWithGoogleIdToken` con `prompt: select_account`; `describeGoogleAuthError` traduce los códigos del SDK. `googleLoginUser(idToken)` en `lib/api.ts`; `loginWithGoogle()` en `useAuth` y `logout()` cierra también Firebase (si no, el popup reutilizaba la cuenta). Componente `GoogleSignInButton` reutilizable. `/login` con Google como acción principal y contraseña como opción secundaria; `/registro` Google-only (informativa, conserva la ruta por el `redirect` de reservas); el wizard `/postular` se identifica con Google y perdió sus campos de email/contraseña.
+  - **Env:** `NEXT_PUBLIC_FIREBASE_*` documentadas en `web/.env.example` (valores públicos del SDK) y `Firebase:ProjectId` en `appsettings.json`.
+  - **Tests:** **225/225** (9 nuevos: `AuthServiceTests` con alta/vínculo/token inválido/hash nulo; `FirebaseSettingsTests`; `FirebaseIdTokenValidatorTests` con otro proyecto, audiencia distinta, otra llave, expirado, `email_verified` false y `kid` rotado). `dotnet build` 0 warnings; lint 0 errores, `tsc` limpio, `build` 22 rutas. Smoke local: 400/401 en `/api/auth/google` y metadata OIDC resuelta.
+  - **Pendiente manual:** probar el popup real; definir `Firebase__ProjectId` en Vercel y añadir el dominio de producción a los *Authorized domains* de Firebase Console.
+
 ## v0.16.0 — 2026-12-01
 
 - **feat:** la plataforma pasa de «solo universidades» a **colegio y universidad** (ADR-012).
@@ -27,17 +40,6 @@ Changelog por versión. Clasificación permitida: `feat`, `fix`, `refactor`, `db
   - **Nombres legales incluidos:** `TutHoras Costa Rica`, `TutHoras Centroamérica S.A.`, `© TutHoras, S.A.`
   - **Sin cambios:** namespaces `AuraLearn.*`, `AuraLearn.slnx`, carpetas, CI/Docker, `AUTH_STORAGE_KEY = "auralearn.auth"` (renombrarla forzaría logout masivo), `metadataBase` (`https://auralearn.cr`) y `favicon.ico`.
   - **Tests:** `npm run lint` (0 errores, 10 warnings preexistentes) + `npx tsc --noEmit` limpio.
-
-## v0.14.2 — 2026-12-01
-
-- **fix(api):** el API rechazaba sus propios tokens (401 en todas las rutas autenticadas).
-  - **Síntoma:** con `admin` logueado, `GET /api/admin/users?page=1&pageSize=20` → `401` con `www-authenticate: Bearer error="invalid_token", error_description="The audience 'empty' is invalid"`. Login y registro respondían `200`/`201`.
-  - **Causa:** `builder.Configuration["Jwt:Issuer"] ?? "AuraLearn.Api"`. `??` solo cubre `null`; una variable de entorno **definida y vacía** (`Jwt__Issuer=""`) gana sobre `appsettings.json` y devuelve `""`. El emisor recibía `""` y `JwtSecurityToken` omite `iss`/`aud` cuando el valor es nulo o vacío, así que el token salía sin audiencia y el validador (que exige una) lo rechazaba.
-  - **Arreglo:** nuevo `AuraLearn.Infrastructure/Configuration/JwtSettings.cs` — resuelve con `IsNullOrWhiteSpace` (issuer vacío → default), valida `Jwt:Key` (≥16 B, recomendado 32) **al arrancar** y expone `CreateValidationParameters()`. `JwtTokenService` recibe `JwtSettings` en lugar de dos strings y `Program.cs` comparte la misma instancia entre emisión y validación. El arranque registra `[auralearn] JWT issuer <valor>` y avisa si la variable está vacía.
-  - **Sin migración ni cambio de contrato.** Los tokens emitidos antes del arreglo no tienen `aud`: hay que volver a iniciar sesión tras el redeploy.
-  - **Tests:** 12 nuevos (`JwtSettingsTests`): issuer vacío/en blanco, clave ausente/corta, y el invariante emisión↔validación (token recién emitido validado con los parámetros del API, token sin `aud` rechazado, token con otra clave rechazado). **201/201**.
-  - **Verificado E2E:** con `Jwt__Issuer=""` a propósito → `/api/auth/me` `200` (payload con `iss`/`aud`) y `GET /api/admin/users` `200` con rol Admin. ERR-BE-011 / GOTCHA-018.
-  - **Pendiente manual:** borrar (o dar valor a) `Jwt__Issuer` en Vercel, verificar `Jwt__Key` y **redeploy**.
 
 ## v0.14.1 — 2026-12-01
 

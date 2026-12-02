@@ -230,6 +230,35 @@ export async function registerUser(payload: RegisterPayload): Promise<ApiResult<
   }
 }
 
+/**
+ * POST /api/auth/google — canjea el ID token de Firebase (Google) por el JWT
+ * propio del API. El backend verifica la firma del token; aquí solo se envía.
+ */
+export async function googleLoginUser(idToken: string): Promise<ApiResult<AuthResponse>> {
+  try {
+    const res = await fetch(`${BASE_URL}/api/auth/google`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ idToken }),
+    });
+
+    if (res.status === 401) {
+      return { ok: false, error: "No se pudo validar tu sesión de Google. Inténtalo de nuevo." };
+    }
+    if (res.status === 400) {
+      return { ok: false, error: "La sesión de Google llegó incompleta. Inténtalo de nuevo." };
+    }
+    if (!res.ok) {
+      return { ok: false, error: "No se pudo iniciar sesión con Google. Inténtalo de nuevo." };
+    }
+
+    const data = (await res.json()) as AuthResponse;
+    return { ok: true, data };
+  } catch {
+    return { ok: false, error: "No se pudo conectar con el servidor" };
+  }
+}
+
 /** POST /api/auth/login — autentica y devuelve el JWT. */
 export async function loginUser(payload: LoginPayload): Promise<ApiResult<AuthResponse>> {
   try {

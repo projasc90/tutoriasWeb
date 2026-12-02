@@ -42,6 +42,32 @@ public class AuthController(AuthService authService) : ControllerBase
         return Ok(result.Value);
     }
 
+    /// <summary>
+    /// Inicia sesión con Google: recibe el ID token de Firebase Auth y devuelve
+    /// el JWT propio del API. El token se valida contra el emisor del proyecto;
+    /// un token inválido, expirado o de otro proyecto responde 401.
+    /// </summary>
+    [HttpPost("google")]
+    [ProducesResponseType(typeof(AuthResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> LoginWithGoogle(GoogleLoginRequest request, CancellationToken ct)
+    {
+        var result = await authService.LoginWithGoogleAsync(request, ct);
+
+        if (result.IsInvalid)
+            return BadRequest(new ProblemDetails { Title = "Solicitud inválida", Status = StatusCodes.Status400BadRequest });
+
+        if (result.IsUnauthorized)
+            return Unauthorized(new ProblemDetails
+            {
+                Title = "No se pudo validar la sesión de Google",
+                Status = StatusCodes.Status401Unauthorized,
+            });
+
+        return Ok(result.Value);
+    }
+
     /// <summary>Datos del usuario autenticado (requiere Bearer token).</summary>
     [HttpGet("me")]
     [Authorize]

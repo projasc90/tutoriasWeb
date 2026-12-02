@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { MaterialIcon } from "@/components/material-icon";
+import { GoogleSignInButton } from "@/components/auth/google-sign-in-button";
 import { useAuth } from "@/hooks/use-auth";
 import { DEFAULT_LOGIN_REDIRECT, readInternalRedirect } from "@/lib/redirect";
 
@@ -14,6 +15,9 @@ export default function LoginPage() {
   const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
   const [serverError, setServerError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  // El acceso con contraseña queda como opción secundaria para cuentas que ya
+  // la tienen; el camino principal (y el alta de cuentas nuevas) es Google.
+  const [showPasswordForm, setShowPasswordForm] = useState(false);
   // Redirect se lee tras el mount (client-only) para no exigir Suspense en prerender.
   const [redirect, setRedirect] = useState<string | null>(null);
 
@@ -71,7 +75,7 @@ export default function LoginPage() {
             Inicia sesión en TutHoras
           </h1>
           <p className="text-body-md text-on-surface-variant">
-            Accede a tus tutorías, reservas y progresos.
+            Accede a tus tutorías, reservas y progresos con tu cuenta de Google.
           </p>
           {redirect && (
             <p
@@ -84,97 +88,104 @@ export default function LoginPage() {
           )}
         </div>
 
-        <form
-          className="flex flex-col gap-5"
-          onSubmit={(e) => void handleSubmit(e)}
-          noValidate
-        >
-          <div className="flex flex-col gap-1.5">
-            <label
-              htmlFor="email"
-              className="text-label-sm font-semibold uppercase tracking-wider text-on-surface-variant"
-            >
-              Correo
-            </label>
-            <input
-              id="email"
-              type="email"
-              autoComplete="email"
-              placeholder="tu@correo.com"
-              value={email}
-              onChange={set("email")}
-              aria-invalid={!!errors.email}
-              className="w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3.5 py-2.5 text-sm text-on-surface placeholder:text-outline transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30 aria-invalid:border-error aria-invalid:ring-2 aria-invalid:ring-error/20"
-            />
-            {errors.email && (
-              <p role="alert" className="text-label-md text-error">
-                {errors.email}
-              </p>
-            )}
-          </div>
+        <GoogleSignInButton redirect={redirect ?? DEFAULT_LOGIN_REDIRECT} />
 
-          <div className="flex flex-col gap-1.5">
-            <label
-              htmlFor="password"
-              className="text-label-sm font-semibold uppercase tracking-wider text-on-surface-variant"
-            >
-              Contraseña
-            </label>
-            <input
-              id="password"
-              type="password"
-              autoComplete="current-password"
-              placeholder="••••••••"
-              value={password}
-              onChange={set("password")}
-              aria-invalid={!!errors.password}
-              className="w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3.5 py-2.5 text-sm text-on-surface placeholder:text-outline transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30 aria-invalid:border-error aria-invalid:ring-2 aria-invalid:ring-error/20"
-            />
-            {errors.password && (
-              <p role="alert" className="text-label-md text-error">
-                {errors.password}
-              </p>
-            )}
-          </div>
+        <p className="mt-3 text-center text-label-md text-on-surface-variant">
+          Si es tu primera vez, tu cuenta se crea automáticamente.
+        </p>
 
-          {serverError && (
-            <p
-              role="alert"
-              className="flex items-center gap-2 rounded-lg border border-error/30 bg-error-container/20 px-3.5 py-2.5 text-body-md text-on-error-container"
+        <div className="mt-6 border-t border-outline-variant/60 pt-5">
+          {!showPasswordForm ? (
+            <button
+              type="button"
+              onClick={() => setShowPasswordForm(true)}
+              className="mx-auto block text-body-md font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
             >
-              <MaterialIcon name="error" className="text-[18px]" />
-              {serverError}
-            </p>
+              Usar correo y contraseña
+            </button>
+          ) : (
+            <form className="flex flex-col gap-5" onSubmit={(e) => void handleSubmit(e)} noValidate>
+              <div className="flex flex-col gap-1.5">
+                <label
+                  htmlFor="email"
+                  className="text-label-sm font-semibold uppercase tracking-wider text-on-surface-variant"
+                >
+                  Correo
+                </label>
+                <input
+                  id="email"
+                  type="email"
+                  autoComplete="email"
+                  placeholder="tu@correo.com"
+                  value={email}
+                  onChange={set("email")}
+                  aria-invalid={!!errors.email}
+                  className="w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3.5 py-2.5 text-sm text-on-surface placeholder:text-outline transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30 aria-invalid:border-error aria-invalid:ring-2 aria-invalid:ring-error/20"
+                />
+                {errors.email && (
+                  <p role="alert" className="text-label-md text-error">
+                    {errors.email}
+                  </p>
+                )}
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <label
+                  htmlFor="password"
+                  className="text-label-sm font-semibold uppercase tracking-wider text-on-surface-variant"
+                >
+                  Contraseña
+                </label>
+                <input
+                  id="password"
+                  type="password"
+                  autoComplete="current-password"
+                  placeholder="••••••••"
+                  value={password}
+                  onChange={set("password")}
+                  aria-invalid={!!errors.password}
+                  className="w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3.5 py-2.5 text-sm text-on-surface placeholder:text-outline transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30 aria-invalid:border-error aria-invalid:ring-2 aria-invalid:ring-error/20"
+                />
+                {errors.password && (
+                  <p role="alert" className="text-label-md text-error">
+                    {errors.password}
+                  </p>
+                )}
+              </div>
+
+              {serverError && (
+                <p
+                  role="alert"
+                  className="flex items-center gap-2 rounded-lg border border-error/30 bg-error-container/20 px-3.5 py-2.5 text-body-md text-on-error-container"
+                >
+                  <MaterialIcon name="error" className="text-[18px]" />
+                  {serverError}
+                </p>
+              )}
+
+              <button
+                type="submit"
+                disabled={submitting}
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-6 py-3.5 text-title-md font-semibold text-on-primary shadow-sm transition-colors hover:bg-on-primary-fixed-variant disabled:opacity-60"
+              >
+                {submitting ? (
+                  <>
+                    <MaterialIcon name="progress_activity" className="animate-spin text-[18px]" />
+                    <span>Iniciando sesión…</span>
+                  </>
+                ) : (
+                  <>
+                    <span>Iniciar Sesión</span>
+                    <MaterialIcon name="arrow_forward" className="text-[18px]" />
+                  </>
+                )}
+              </button>
+              <p className="text-center text-label-md text-on-surface-variant">
+                ¿Olvidaste tu contraseña? Entra con Google usando el mismo correo.
+              </p>
+            </form>
           )}
-
-          <button
-            type="submit"
-            disabled={submitting}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-6 py-3.5 text-title-md font-semibold text-on-primary shadow-sm transition-colors hover:bg-on-primary-fixed-variant disabled:opacity-60"
-          >
-            {submitting ? (
-              <>
-                <MaterialIcon name="progress_activity" className="animate-spin text-[18px]" />
-                <span>Iniciando sesión…</span>
-              </>
-            ) : (
-              <>
-                <span>Iniciar Sesión</span>
-                <MaterialIcon name="arrow_forward" className="text-[18px]" />
-              </>
-            )}
-          </button>
-
-          <p className="text-center text-body-md text-on-surface-variant">
-            ¿No tienes cuenta?{" "}
-            <a
-              href={redirect ? `/registro?redirect=${encodeURIComponent(redirect)}` : "/registro"}
-              className="text-primary font-semibold hover:underline"
-            >
-              Regístrate gratis
-            </a>
-          </p>
-        </form>
+        </div>
       </div>
     </main>
   );

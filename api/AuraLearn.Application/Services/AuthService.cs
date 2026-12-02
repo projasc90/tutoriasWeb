@@ -17,6 +17,15 @@ public class RegisterRequestValidator : AbstractValidator<RegisterRequest>
     }
 }
 
+/// <summary>Validador del login con Google: el ID token es obligatorio.</summary>
+public class GoogleLoginRequestValidator : AbstractValidator<GoogleLoginRequest>
+{
+    public GoogleLoginRequestValidator()
+    {
+        RuleFor(r => r.IdToken).NotEmpty();
+    }
+}
+
 /// <summary>Resultado tipado de las operaciones de auth.</summary>
 public record AuthResult<T>(T? Value, bool IsConflict = false, bool IsUnauthorized = false, bool IsInvalid = false)
 {
@@ -34,8 +43,13 @@ public class AuthService(
     IUserRepository users,
     IJwtTokenService tokens,
     IPasswordHasher<User> hasher,
-    RegisterRequestValidator validator)
+    RegisterRequestValidator validator,
+    IExternalIdentityVerifier externalIdentities,
+    GoogleLoginRequestValidator googleValidator)
 {
+    /// <summary>Proveedor externo soportado (único: Google mediante Firebase Auth).</summary>
+    public const string GoogleProvider = "google";
+
     public async Task<AuthResult<AuthResponse>> RegisterAsync(RegisterRequest request, CancellationToken ct)
     {
         if (!validator.Validate(request).IsValid)
@@ -67,9 +81,66 @@ public class AuthService(
         if (user is null)
             return AuthResult<AuthResponse>.Unauthorized();
 
+        // Cuenta creada solo con Google: no hay hash local que verificar. Se
+        // responde igual que una contraseña incorrecta para no revelar qué
+        // cuentas son de Google (enumeración de usuarios).
+        if (string.IsNullOrEmpty(user.PasswordHash))
+            return AuthResult<AuthResponse>.Unauthorized();
+
         var verification = hasher.VerifyHashedPassword(user, user.PasswordHash, request.Password);
         if (verification == PasswordVerificationResult.Failed)
             return AuthResult<AuthResponse>.Unauthorized();
+
+        return AuthResult<AuthResponse>.Ok(ToResponse(user));
+    }
+
+    /// <summary>
+    /// Inicia sesión con el ID token de Google (Firebase Auth). Verifica el token
+    /// contra el emisor, resuelve o crea la cuenta local y emite el JWT propio.
+    /// Prioridad de resolución: subject externo → email (vincula la cuenta
+    /// existente conservando rol y contraseña) → alta automática como Estudiante.
+    /// </summary>
+    public async Task<AuthResult<AuthResponse>> LoginWithGoogleAsync(GoogleLoginRequest request, CancellationToken ct)
+    {
+        if (!googleValidator.Validate(request).IsValid)
+            return AuthResult<AuthResponse>.Invalid();
+
+        var identity = await externalIdentities.VerifyAsync(request.IdToken, ct);
+        if (identity is null)
+            return AuthResult<AuthResponse>.Unauthorized();
+
+        var user = await users.GetByExternalIdentityAsync(GoogleProvider, identity.Subject, ct);
+
+        if (user is null)
+        {
+            // Sin vínculo por subject: si el email ya existe, es la misma persona
+            // que se registró con contraseña. Se vincula en lugar de duplicar la
+            // cuenta (conserva rol, historial, reservas y contraseña).
+            user = await users.GetByEmailAsync(identity.Email, ct);
+
+            if (user is not null)
+            {
+                user.ExternalProvider = GoogleProvider;
+                user.ExternalSubject = identity.Subject;
+                await users.UpdateAsync(user, ct);
+            }
+        }
+
+        if (user is null)
+        {
+            user = new User
+            {
+                Id = Guid.NewGuid(),
+                Email = identity.Email,
+                FullName = identity.FullName,
+                Role = Domain.Enums.Role.Estudiante,
+                ExternalProvider = GoogleProvider,
+                ExternalSubject = identity.Subject,
+                CreatedAt = DateTime.UtcNow,
+                PasswordHash = null, // sin contraseña local: la identidad vive en Google
+            };
+            await users.AddAsync(user, ct);
+        }
 
         return AuthResult<AuthResponse>.Ok(ToResponse(user));
     }

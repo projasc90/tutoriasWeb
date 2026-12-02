@@ -12,6 +12,13 @@ public interface IUserRepository
 {
     Task<User?> GetByEmailAsync(string email, CancellationToken ct);
     Task<User?> GetByIdAsync(Guid id, CancellationToken ct);
+
+    /// <summary>
+    /// Usuario vinculado a una identidad externa (proveedor + subject de Google).
+    /// Es el lookup primario del login con Google; null si aún no está vinculado.
+    /// </summary>
+    Task<User?> GetByExternalIdentityAsync(string provider, string subject, CancellationToken ct);
+
     Task AddAsync(User user, CancellationToken ct);
 
     /// <summary>Persiste cambios sobre un usuario existente (ej. promoción de rol a Tutor).</summary>

@@ -13,12 +13,29 @@ public class User
     /// <summary>Email único del usuario (índice unique en BD).</summary>
     public required string Email { get; set; }
 
-    /// <summary>Hash PBKDF2 generado por PasswordHasher de ASP.NET Core.</summary>
-    public required string PasswordHash { get; set; }
+    /// <summary>
+    /// Hash PBKDF2 generado por PasswordHasher de ASP.NET Core.
+    /// Es null cuando la cuenta se creó únicamente con un proveedor externo
+    /// (Google/Firebase): no existe contraseña local que verificar.
+    /// </summary>
+    public string? PasswordHash { get; set; }
 
     public required string FullName { get; set; }
 
     public Role Role { get; set; } = Role.Estudiante;
+
+    /// <summary>
+    /// Proveedor de identidad externo vinculado (hoy solo "google").
+    /// Null si la cuenta usa exclusivamente correo y contraseña.
+    /// </summary>
+    public string? ExternalProvider { get; set; }
+
+    /// <summary>
+    /// Identificador del usuario en el proveedor externo (claim <c>sub</c> de
+    /// Firebase, estable por proyecto). Es el vínculo real de la cuenta: el email
+    /// puede cambiar en Google, el subject no.
+    /// </summary>
+    public string? ExternalSubject { get; set; }
 
     public DateTime CreatedAt { get; set; }
 }

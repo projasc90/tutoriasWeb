@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { SiteHeader } from "@/components/landing/currency-toggle";
+import { SiteHeader } from "@/components/landing/site-header";
 import { StudentSubnav } from "@/components/estudiante/student-subnav";
 
 /**

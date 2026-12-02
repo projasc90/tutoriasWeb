@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import type { ReactNode } from "react";
 
 import { MaterialIcon } from "@/components/material-icon";
 import { useAuth } from "@/hooks/use-auth";
@@ -62,7 +61,6 @@ export function SiteHeader() {
           ))}
         </nav>
         <div className="flex items-center gap-3">
-          <CurrencyToggle />
           {state.status === "authenticated" ? (
             <>
               <PanelMenu open={panelOpen} onToggle={() => setPanelOpen((v) => !v)} />
@@ -107,31 +105,6 @@ function Logo() {
         TutHoras
       </span>
     </Link>
-  );
-}
-
-function CurrencyToggle() {
-  return (
-    <div
-      role="group"
-      aria-label="Cambiar moneda"
-      className="flex items-center gap-1 rounded-lg bg-surface-container-low p-1"
-    >
-      <button
-        type="button"
-        aria-pressed="true"
-        className="rounded bg-surface-container-lowest px-2.5 py-1 text-on-surface text-xs font-semibold shadow-sm"
-      >
-        CRC ₡
-      </button>
-      <button
-        type="button"
-        aria-pressed="false"
-        className="rounded px-2.5 py-1 text-on-surface-variant hover:text-on-surface transition-colors text-xs font-semibold"
-      >
-        USD $
-      </button>
-    </div>
   );
 }
 
@@ -194,36 +167,4 @@ function PanelMenu({ open, onToggle }: { open: boolean; onToggle: () => void }) 
       )}
     </div>
   );
-}
-
-type IconBadgeProps = {
-  icon: ReactNode;
-  children: ReactNode;
-  tone?: "primary" | "subtle";
-};
-
-export function IconBadge({ icon, children, tone = "primary" }: IconBadgeProps) {
-  return (
-    <span
-      className={
-        tone === "primary"
-          ? "w-12 h-12 rounded-xl bg-primary-container/15 flex items-center justify-center text-primary"
-          : "w-10 h-10 rounded-lg bg-surface-container-low flex items-center justify-center text-primary"
-      }
-    >
-      {icon}
-    </span>
-  );
-}
-
-export function MiniTrustBadge({ children }: { children: ReactNode }) {
-  return (
-    <span className="inline-flex items-center gap-1.5 text-on-surface-variant text-sm font-semibold">
-      {children}
-    </span>
-  );
-}
-
-export function StarGlyph() {
-  return <MaterialIcon name="star" className="text-base" filled />;
 }

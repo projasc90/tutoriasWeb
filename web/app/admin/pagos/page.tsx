@@ -9,7 +9,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { SiteHeader } from "@/components/landing/currency-toggle";
+import { SiteHeader } from "@/components/landing/site-header";
 import { MaterialIcon } from "@/components/material-icon";
 import { useAuth } from "@/hooks/use-auth";
 import { useAdminPayments } from "@/hooks/use-admin-payments";

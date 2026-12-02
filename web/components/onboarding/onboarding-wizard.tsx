@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { MaterialIcon } from "@/components/material-icon";
 import { fetchTutorApplicationStatus } from "@/lib/api";
+import { crcToUsdReference } from "@/lib/payments";
 import { readSession } from "@/lib/auth";
 import { useTutorApplication } from "@/hooks/use-tutor-application";
 import { useTutorDocuments, type DocumentUpload } from "@/hooks/use-tutor-documents";
@@ -110,7 +111,7 @@ export function OnboardingWizard() {
         bio: profile.bio,
         subjects: subjects.subjects,
         priceCrc: subjects.priceCrc,
-        priceUsd: subjects.priceCrc > 0 ? Math.round(subjects.priceCrc / 520) : 0,
+        priceUsd: crcToUsdReference(subjects.priceCrc),
       },
       session.token,
     );

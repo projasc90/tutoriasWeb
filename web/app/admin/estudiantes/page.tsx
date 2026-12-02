@@ -11,7 +11,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { MaterialIcon } from "@/components/material-icon";
-import { SiteHeader } from "@/components/landing/currency-toggle";
+import { SiteHeader } from "@/components/landing/site-header";
 import { useAuth } from "@/hooks/use-auth";
 import { useAdminUsers } from "@/hooks/use-admin-users";
 import { formatLongDateEsCr } from "@/lib/time";

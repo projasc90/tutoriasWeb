@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { SiteHeader } from "@/components/landing/currency-toggle";
+import { SiteHeader } from "@/components/landing/site-header";
 import { MaterialIcon } from "@/components/material-icon";
 import { OnboardingWizard } from "@/components/onboarding/onboarding-wizard";
 

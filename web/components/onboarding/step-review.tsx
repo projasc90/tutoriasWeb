@@ -29,7 +29,6 @@ export function StepReview({
   onSubmit: () => void;
 }) {
   const [accepted, setAccepted] = useState(false);
-  const priceUsd = subjects.priceCrc > 0 ? Math.round(subjects.priceCrc / 520) : 0;
   const busy = submitting || uploadProgress !== null;
 
   return (
@@ -66,7 +65,7 @@ export function StepReview({
         </div>
         <Row
           label="Tarifa"
-          value={`₡${subjects.priceCrc.toLocaleString("es-CR")} / hora${priceUsd > 0 ? ` (≈ $${priceUsd})` : ""}`}
+          value={`₡${subjects.priceCrc.toLocaleString("es-CR")} / hora`}
         />
         <div className="flex flex-col gap-1">
           <dt className="text-label-sm font-semibold uppercase tracking-wider text-on-surface-variant">

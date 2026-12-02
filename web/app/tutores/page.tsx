@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { MaterialIcon } from "@/components/material-icon";
-import { SiteHeader } from "@/components/landing/currency-toggle";
+import { SiteHeader } from "@/components/landing/site-header";
 import { useTutors } from "@/hooks/use-tutors";
 import { tutorPhotoUrl } from "@/lib/api";
 import { ALL_INSTITUTIONS, AVAILABILITIES, DEFAULT_FILTERS, INSTITUTION_OPTIONS, LEVELS, RATINGS } from "@/lib/data/tutors";

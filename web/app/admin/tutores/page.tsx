@@ -12,7 +12,7 @@ import { useState } from "react";
 import { MaterialIcon } from "@/components/material-icon";
 import { ApplicationCard } from "@/components/admin/application-card";
 import { RejectDialog } from "@/components/admin/reject-dialog";
-import { SiteHeader } from "@/components/landing/currency-toggle";
+import { SiteHeader } from "@/components/landing/site-header";
 import { useAuth } from "@/hooks/use-auth";
 import { useAdminApplications } from "@/hooks/use-admin-applications";
 import type { AdminTutorApplication } from "@/lib/api";

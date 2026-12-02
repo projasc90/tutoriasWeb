@@ -9,7 +9,7 @@
 
 import { useState } from "react";
 import { MaterialIcon } from "@/components/material-icon";
-import { SiteHeader } from "@/components/landing/currency-toggle";
+import { SiteHeader } from "@/components/landing/site-header";
 import { BookingRulesForm } from "@/components/admin/booking-rules-form";
 import { useAuth } from "@/hooks/use-auth";
 import { useBookingRules } from "@/hooks/use-booking-rules";

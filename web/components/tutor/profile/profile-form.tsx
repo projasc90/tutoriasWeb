@@ -12,6 +12,7 @@ import { MaterialIcon } from "@/components/material-icon";
 import { Field, inputClass } from "@/components/onboarding/shared";
 import { INSTITUTION_GROUPS, institutionsByGroup } from "@/lib/data/institutions";
 import { normalizeSubject, suggestSubjectCorrection } from "@/lib/subjects";
+import { crcToUsdReference } from "@/lib/payments";
 import type {
   TutorProfile,
   UpdateTutorProfilePayload,
@@ -22,8 +23,6 @@ const SUGGESTED = [
   "Python", "Estadística", "Econometría", "Estructuras de Datos", "TOEFL",
 ];
 const MAX_SUBJECTS = 8;
-/** Tipo de cambio de referencia usado en todo el producto (wizard /postular). */
-const CRC_PER_USD = 520;
 
 type FormState = {
   credentials: string;
@@ -73,7 +72,7 @@ export function ProfileForm({
   }
 
   const priceNumber = Number(form.priceCrc.replace(/[^\d]/g, "")) || 0;
-  const priceUsd = priceNumber > 0 ? Math.round(priceNumber / CRC_PER_USD) : 0;
+  const usdReference = crcToUsdReference(priceNumber);
 
   const dirty = useMemo(
     () => JSON.stringify(form) !== JSON.stringify(toForm(profile)),
@@ -114,7 +113,7 @@ export function ProfileForm({
       bio: form.bio.trim(),
       subjects: form.subjects,
       priceCrc: priceNumber,
-      priceUsd,
+      priceUsd: usdReference,
     });
   };
 
@@ -291,7 +290,7 @@ export function ProfileForm({
         label="Tarifa por hora (CRC)"
         htmlFor="profile-price"
         error={errors.priceCrc}
-        hint={priceUsd > 0 ? `≈ $${priceUsd} USD por hora (tipo de cambio de referencia).` : "Entre ₡1.000 y ₡50.000."}
+        hint="Entre ₡1.000 y ₡50.000 por hora."
       >
         <div className="relative flex items-center">
           <MaterialIcon

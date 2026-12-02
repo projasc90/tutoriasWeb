@@ -44,7 +44,6 @@ export function StepSubjects({
     setSubjects((s) => s.filter((x) => x !== value));
 
   const priceNumber = Number(price.replace(/[^\d]/g, ""));
-  const priceUsd = priceNumber > 0 ? Math.round(priceNumber / 520) : 0;
 
   const validate = (): boolean => {
     const next: typeof errors = {};
@@ -156,7 +155,7 @@ export function StepSubjects({
         label="Tarifa por hora (₡ CRC)"
         htmlFor="price"
         error={errors.price}
-        hint={priceUsd > 0 ? `≈ $${priceUsd} USD por hora` : "Se muestra a los estudiantes en CRC y USD."}
+        hint="Entre ₡1.000 y ₡50.000. Se muestra a los estudiantes en colones."
       >
         <div className="relative flex items-center">
           <span className="pointer-events-none absolute left-3.5 text-sm font-semibold text-on-surface-variant">

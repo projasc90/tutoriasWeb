@@ -20,6 +20,8 @@ maxLines: 80
 | [ADR-009](#adr-009) | API .NET en Vercel Container Runtime + Vercel Blob para archivos | Vigente | 2026-10-30 |
 | [ADR-011](#adr-011) | Marca visible TutHoras con nombres técnicos `AuraLearn.*` intactos | Vigente | 2026-12-01 |
 | [ADR-012](#adr-012) | Colegio y universidad: contrato `institution` sobre columna `university` | Vigente | 2026-12-01 |
+| [ADR-013](#adr-013) | Google (Firebase Auth) como único proveedor de identidad, con JWT propio | Vigente | 2026-12-01 |
+| [ADR-014](#adr-014) | Plataforma mono-moneda (₡ CRC) con SINPE Móvil como único método de pago | Vigente | 2026-12-01 |
 
 ## ADRs supersedidas
 
@@ -230,3 +232,37 @@ Ninguna todavía.
 - **El cliente configura Firebase desde variables** (`NEXT_PUBLIC_FIREBASE_*`) con **init perezoso**: los componentes cliente se ejecutan también en el prerender del build, donde esas variables pueden faltar; inicializar a nivel de módulo rompía `next build`.
 
 **Consecuencias:** alta sin fricción y sin contraseñas para cuentas nuevas, y los usuarios existentes conservan su acceso y su rol al entrar con Google. El diseño deja el punto de extensión listo para otro proveedor (`IExternalIdentityVerifier` + `external_provider`). Requiere configuración en dos sitios (`Firebase__ProjectId` en el API, `NEXT_PUBLIC_FIREBASE_*` en `web`) y dar de alta el dominio de producción en los *Authorized domains* de Firebase; sin lo segundo el popup falla con `auth/unauthorized-domain`. El cierre de sesión en Google no revoca el JWT propio hasta que expira (8 h), igual que antes.
+
+---
+
+## ADR-014
+
+**Título:** Plataforma mono-moneda (₡ CRC) con SINPE Móvil como único método de pago
+**Estado:** Vigente · **Fecha:** 2026-12-01
+
+**Contexto:** el producto se lanzó mostrando dos monedas (toggle `CRC ₡ / USD $` en el header)
+y tres métodos de pago (SINPE Móvil, Tarjeta, IBAN) de los que **solo uno existía**: el toggle
+era decorativo (`aria-pressed` fijo, sin estado ni conversión) y las tabs de tarjeta e IBAN
+solo mostraban «próximamente». El resultado era una promesa comercial que el sistema no podía
+cumplir, y la tasa `520` estaba replicada en cuatro archivos como `Math.round(priceCrc / 520)`.
+
+**Decisión:**
+- **Moneda única `CRC`**, declarada en `web/lib/payments.ts` (`PLATFORM_CURRENCY`). Ninguna
+  superficie de la UI convierte, muestra ni sugiere otra moneda.
+- **Único método de pago activo: SINPE Móvil** (`ENABLED_PAYMENT_METHODS = ["sinpe"]`). El
+  checkout deja de tener selector de método: una sola tarjeta SINPE visible. Tarjeta e IBAN
+  se retiran de la UI (no quedan como tabs «próximamente»).
+- **El contrato del backend no cambia.** `SubmitTutorApplicationRequest` y
+  `UpdateTutorProfileRequest` siguen exigiendo `PriceUsd` (`InclusiveBetween(1, 100)`) y la
+  columna `tutors.price_usd` permanece. Para no romperlos, el frontend envía el valor
+  derivado de un **único helper documentado** (`crcToUsdReference`) que **nunca se renderiza**:
+  es un requisito de contrato, no un tipo de cambio ofrecido al usuario.
+- **`currency-toggle.tsx` pasa a llamarse `site-header.tsx`**: el archivo siempre exportó
+  `SiteHeader`; el nombre describía un control que ya no existe.
+
+**Consecuencias:** la promesa comercial coincide con lo implementado y desaparecen cuatro
+copias de la tasa de cambio. Como el backend conserva `PriceUsd`, hay **deuda explícita**: el
+campo viaja en el JSON sin consumidor visible y debe eliminarse del contrato (DTOs, servicios,
+entidad, migración) cuando se aborde el backend; hasta entonces el helper es la única pieza que
+depende de él. Habilitar tarjeta o IBAN en el futuro implica añadir su valor a
+`ENABLED_PAYMENT_METHODS` y volver a introducir el selector en `PaymentMethodCard`.

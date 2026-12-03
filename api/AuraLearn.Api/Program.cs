@@ -4,6 +4,7 @@ using AuraLearn.Application.Interfaces;
 using AuraLearn.Application.Services;
 using AuraLearn.Domain.Entities;
 using AuraLearn.Infrastructure.Configuration;
+using AuraLearn.Infrastructure.Integrations;
 using AuraLearn.Infrastructure.Persistence;
 using AuraLearn.Infrastructure.Security;
 using FluentValidation;
@@ -142,6 +143,28 @@ var firebaseSettings = FirebaseSettings.Resolve(name => builder.Configuration[na
 Console.WriteLine($"[auralearn] Google Auth habilitado (Firebase {firebaseSettings.ProjectId})");
 builder.Services.AddSingleton(firebaseSettings);
 builder.Services.AddSingleton<IExternalIdentityVerifier, FirebaseTokenVerifier>();
+
+// Canal de sesión (ADR-017): Google Calendar/Meet con una cuenta de plataforma.
+// Opcional: sin las tres variables la integración queda apagada y el arranque
+// sigue; con configuración parcial GoogleCalendarSettings lanza aquí mismo.
+var googleCalendarSettings = GoogleCalendarSettings.Resolve(name => builder.Configuration[name]);
+if (googleCalendarSettings is null)
+{
+    Console.WriteLine(
+        "[auralearn] Google Meet deshabilitado (sin GoogleCalendar__ClientId/" +
+        "__ClientSecret/__RefreshToken). Las reservas se confirman sin enlace.");
+    builder.Services.AddSingleton<IMeetingScheduler, DisabledMeetingScheduler>();
+}
+else
+{
+    Console.WriteLine(
+        $"[auralearn] Google Meet habilitado (calendario {googleCalendarSettings.CalendarId}, " +
+        $"zona {googleCalendarSettings.TimeZoneId})");
+    builder.Services.AddSingleton<IMeetingScheduler>(_ =>
+        new GoogleCalendarMeetingScheduler(googleCalendarSettings));
+}
+
+builder.Services.AddScoped<ReservationMeetCoordinator>();
 builder.Services.AddScoped<TutorApplicationService>();
 builder.Services.AddScoped<IJwtTokenService, JwtTokenService>();
 

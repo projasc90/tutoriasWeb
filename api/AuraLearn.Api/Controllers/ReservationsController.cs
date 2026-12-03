@@ -139,4 +139,27 @@ public class ReservationsController : ControllerBase
 
         return NoContent();
     }
+
+    /// <summary>
+    /// Reintenta crear el enlace de la videollamada de una reserva confirmada
+    /// (ADR-017). Lo usa el panel cuando la creación automática al confirmar el
+    /// pago falló. Admin o el tutor dueño. Idempotente.
+    /// </summary>
+    [HttpPost("{id:guid}/meet")]
+    public async Task<ActionResult<ReservationDto>> EnsureMeetLink(Guid id, CancellationToken ct)
+    {
+        var result = await _service.EnsureMeetLinkAsync(
+            id, GetUserId(), User.IsInRole("Admin"), ct);
+
+        if (result.IsNotFound) return NotFound();
+        if (result.IsForbidden) return Forbid();
+        if (result.IsConflict) return Conflict(new { error = "RESERVATION_NOT_CONFIRMED" });
+        if (result.IsGone) return NotFound();
+        if (result.IsUnavailable)
+            return StatusCode(503, new { error = "MEET_NOT_CONFIGURED" });
+
+        // 200 también cuando Google falló: el diagnóstico viaja en meetSyncError y
+        // la UI decide si vuelve a ofrecer el reintento.
+        return Ok(result.Value);
+    }
 }

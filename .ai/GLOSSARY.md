@@ -26,6 +26,9 @@ maxLines: 100
 | **Slot** | Espacio horario reservable en la agenda del tutor; motor de reservas garantiza exclusividad. |
 | **Reserva** | Operación que bloquea un slot, valida pago y confirma la sesión. |
 | **Pizarra digital** | Lienzo colaborativo en tiempo real durante la sesión. |
+| **Canal de sesión** | Enlace de la videollamada de una reserva **confirmada**. Hoy es un evento de Google Calendar con conferencia de Meet (`hangoutsMeet`), creado por la **cuenta de plataforma** al confirmar el pago (ADR-017). Vive en `reservations.meet_link`; puede faltar si Google falló y el tutor lo regenera. |
+| **Cuenta de plataforma** | Cuenta de Google dedicada (`agenda@…`) que organiza todos los eventos de Meet; el backend acuña access tokens desde su `refresh_token`. No es la cuenta del tutor ni la del estudiante, y no requiere que el usuario conecte nada. |
+| **Ventana de entrada** | Margen de la UI para entrar a la sala: 15 min antes del inicio a 30 min después del fin (`web/lib/sessions.ts`). Es **solo UX**: el enlace de Meet es válido fuera de ella. |
 | **Garantía 15'** | Si en los primeros 15 minutos el enfoque no encaja, se reasigna o reembolsa. |
 | **Reprogramación** | Cambio de horario implementado como cancelar + crear nueva reserva (decisión 2026-10-01): sin PATCH reschedule para no desincronizar el comprobante pagado. Con ≥12 h de anticipación la cancelación acredita el monedero. |
 | **Monedero** | Saldo acreditado en la cuenta del estudiante tras cancelaciones. |

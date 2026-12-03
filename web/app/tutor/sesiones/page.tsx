@@ -9,10 +9,11 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { MaterialIcon } from "@/components/material-icon";
+import { JoinSession } from "@/components/sessions/join-session";
 import { TutorPageHeader, HeaderMetric } from "@/components/tutor/tutor-page-header";
 import { useAuth } from "@/hooks/use-auth";
 import { useTutorSessions } from "@/hooks/use-tutor-sessions";
-import { completeSession, fetchWallet } from "@/lib/api";
+import { completeSession, fetchWallet, retryMeetLink } from "@/lib/api";
 import { formatCrc, formatSlotEsCr } from "@/lib/time";
 import type { Reservation } from "@/lib/api";
 
@@ -61,6 +62,14 @@ export default function TutorSessionsPage() {
     } else {
       setActionError(result.error);
     }
+  };
+
+  // Reintento del enlace de la sala cuando la creación automática falló.
+  const onRetryMeet = async (r: Reservation): Promise<boolean> => {
+    if (!token) return false;
+    const result = await retryMeetLink(token, r.id);
+    if (result.ok) reload();
+    return result.ok && Boolean(result.data.meetLink);
   };
 
   return (
@@ -125,6 +134,15 @@ export default function TutorSessionsPage() {
                       <p className="mt-2 text-label-md text-on-primary-container rounded-lg bg-primary-container p-3">
                         Liquidado: {formatCrc(r.priceCrc)} acreditados a tu monedero.
                       </p>
+                    )}
+                    {r.status === "Confirmed" && (
+                      <div className="mt-3">
+                        <JoinSession
+                          reservation={r}
+                          canRetry
+                          onRetry={() => onRetryMeet(r)}
+                        />
+                      </div>
                     )}
                     {canComplete && (
                       <button

@@ -18,7 +18,8 @@ public class ReservationService(
     IWalletRepository wallet,
     SinpeConfig sinpe,
     SinpeComprobanteValidator comprobanteValidator,
-    IBookingRulesRepository bookingRules)
+    IBookingRulesRepository bookingRules,
+    ReservationMeetCoordinator meetCoordinator)
 {
 
     /// <summary>
@@ -83,6 +84,10 @@ public class ReservationService(
             reservation.Status = ReservationStatus.Confirmed;
             reservation.ConfirmedAt = DateTime.UtcNow;
             await reservations.UpdateAsync(reservation, ct);
+
+            // Canal de sesión (ADR-017): best-effort, nunca tumba la confirmación.
+            // Se pasa el slot ya resuelto porque la navegación aún no está cargada.
+            await meetCoordinator.TryEnsureAsync(reservation, ct, slot);
         }
 
         if (reservation.Status == ReservationStatus.Confirmed)
@@ -176,11 +181,19 @@ public class ReservationService(
         {
             reservation.Status = ReservationStatus.Confirmed;
             reservation.ConfirmedAt = DateTime.UtcNow;
+
+            // Canal de sesión (ADR-017): el evento se crea al confirmar el pago,
+            // no al reservar, para no dejar reuniones huérfanas de reservas
+            // expiradas o rechazadas.
+            await meetCoordinator.TryEnsureAsync(reservation, ct);
         }
         else
         {
             reservation.Status = ReservationStatus.Rejected;
             reservation.DecisionReason = reason;
+
+            // El comprobante se rechaza: si por un reintento ya existía evento, se borra.
+            await meetCoordinator.TryDeleteAsync(reservation, ct);
         }
 
         await reservations.UpdateAsync(reservation, ct);
@@ -239,6 +252,9 @@ public class ReservationService(
 
         await reservations.UpdateAsync(reservation, ct);
 
+        // Al cancelar, el evento remoto deja de tener sentido: best-effort.
+        await meetCoordinator.TryDeleteAsync(reservation, ct);
+
         return ReservationResult<ReservationDto>.Decided(
             ToDto(reservation, slot?.Tutor.Name ?? "", slot?.StartAt ?? DateTime.MinValue, slot?.EndAt ?? DateTime.MinValue));
     }
@@ -281,6 +297,45 @@ public class ReservationService(
     /// <summary>Saldo del monedero del estudiante.</summary>
     public async Task<int> GetWalletBalanceAsync(Guid userId, CancellationToken ct)
         => await wallet.GetBalanceAsync(userId, ct);
+
+    /// <summary>
+    /// Reintenta crear el enlace de la sesión (ADR-017) cuando la creación inline
+    /// falló al confirmar el pago. Idempotente: si ya existe, devuelve la reserva
+    /// tal cual (200), para que la UI solo tenga que refrescar.
+    ///
+    /// Autorización: Admin o el tutor dueño del slot. Un estudiante no puede
+    /// forzar llamadas a Google.
+    /// </summary>
+    public async Task<ReservationResult<ReservationDto>> EnsureMeetLinkAsync(
+        Guid reservationId, Guid requesterId, bool isAdmin, CancellationToken ct)
+    {
+        var reservation = await reservations.GetByIdAsync(reservationId, ct);
+        if (reservation is null)
+            return ReservationResult<ReservationDto>.NotFound();
+
+        var slot = reservation.Slot ?? await slots.GetByIdAsync(reservation.SlotId, ct);
+        if (slot is null)
+            return ReservationResult<ReservationDto>.Gone();
+
+        if (!isAdmin && slot.Tutor?.UserId != requesterId)
+            return ReservationResult<ReservationDto>.Forbidden();
+
+        if (reservation.Status != ReservationStatus.Confirmed)
+            return ReservationResult<ReservationDto>.Conflict();
+
+        if (!meetCoordinator.IsConfigured)
+            return ReservationResult<ReservationDto>.Unavailable();
+
+        if (string.IsNullOrWhiteSpace(reservation.MeetLink))
+        {
+            // Best-effort: si Google falla, el diagnóstico queda en MeetSyncError
+            // y la reserva se devuelve igual (200) para que la UI reintente.
+            await meetCoordinator.TryEnsureAsync(reservation, ct, slot);
+        }
+
+        return ReservationResult<ReservationDto>.Found(
+            ToDto(reservation, slot.Tutor?.Name ?? "", slot.StartAt, slot.EndAt));
+    }
 
     /// <summary>Reservas de las sesiones que imparte un usuario con rol Tutor.</summary>
     public async Task<IReadOnlyList<ReservationDto>> GetByTutorUserAsync(
@@ -368,6 +423,6 @@ public class ReservationService(
             r.Id, r.SlotId, r.Slot?.TutorId ?? default, tutorName,
             r.Student?.FullName ?? "", startAt, endAt,
             r.Status, r.PriceCrc, r.ExpiresAt, r.ConfirmationNumber,
-            r.DecisionReason, r.CreatedAt)
-        { PaymentInfo = paymentInfo };
+            r.DecisionReason, r.CreatedAt, r.MeetLink)
+        { PaymentInfo = paymentInfo, MeetSyncError = r.MeetSyncError };
 }

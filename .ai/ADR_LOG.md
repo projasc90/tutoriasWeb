@@ -24,6 +24,7 @@ maxLines: 80
 | [ADR-014](#adr-014) | Plataforma mono-moneda (₡ CRC) con SINPE Móvil como único método de pago | Vigente | 2026-12-01 |
 | [ADR-015](#adr-015) | Reseñas de tutores derivadas de sesiones finalizadas | Vigente | 2026-12-01 |
 | [ADR-016](#adr-016) | Contenido de la landing configurable desde el panel (fila única con documento JSON) | Vigente | 2026-12-02 |
+| [ADR-017](#adr-017) | Canal de sesión: evento de Google Calendar con Meet creado al confirmar el pago | Vigente | 2026-12-02 |
 
 ## ADRs supersedidas
 
@@ -373,3 +374,47 @@ tests que garantizan que el seed deserializa y valida. Fuera de alcance: subir
 logos de instituciones a Vercel Blob, generar testimonios desde reseñas reales y
 migrar el catálogo `INSTITUTIONS` del wizard/filtro (sigue en código para no
 romper datos históricos de tutores).
+
+---
+
+## ADR-017
+
+**Título:** Canal de sesión — evento de Google Calendar con Meet creado al confirmar el pago
+**Estado:** Vigente · **Fecha:** 2026-12-02
+
+**Contexto:** `docs/plans/2026-10-11-tutor-portal-phase2/gaps-analysis.md` marcaba como P1 más
+crítico que «no existe cómo entrar a una sesión reservada», y el checkout ya prometía «el enlace
+privado se sincroniza tras confirmar el pago». El login es Firebase y **solo devuelve el ID token**:
+el `OAuthCredential.accessToken` se descarta y no se pide ningún scope de Calendar, así que la sesión
+del usuario no sirve para agendar. Crear Meet sin más exige o bien un segundo consentimiento OAuth
+por cada tutor, o bien una cuenta de plataforma con refresh token.
+
+**Decisión:**
+- **Cuenta de plataforma.** `GoogleCalendarSettings` guarda `ClientId` + `ClientSecret` +
+  `RefreshToken` de una cuenta dedicada (p. ej. agenda@tuthoras). El backend acuña access tokens de
+  ~1 h cacheados en memoria y los refresca con 2 min de margen. Cero fricción para el tutor.
+- **Se crea al confirmar el pago, no al reservar.** Los dos caminos a `Confirmed`
+  (débito del monedero y aprobación del Admin) invocan `ReservationMeetCoordinator`; una reserva
+  `PendingPayment` puede expirar o rechazarse y dejaría reuniones huérfanas.
+- **Fail-safe, nunca fail-closed.** El coordinador no lanza: persiste el diagnóstico en
+  `reservations.meet_sync_error` y la confirmación del pago sigue adelante. `POST
+  /api/reservations/{id}/meet` (Admin o tutor dueño, idempotente) reintenta.
+- **Integración opcional.** Sin las tres variables el arranque registra `DisabledMeetingScheduler`;
+  el endpoint responde 503 `MEET_NOT_CONFIGURED`. Con configuración **parcial** el arranque falla
+  (mismo criterio que `FirebaseSettings`/`JwtSettings`).
+- **Puerto `IMeetingScheduler`** en Application: ningún otro archivo conoce Google. Cambiar a Zoom
+  o a Meet REST (`spaces.create`) es reemplazar una clase de Infrastructure.
+- **Sin SDK.** `events.insert?conferenceDataVersion=1&sendUpdates=all` con
+  `conferenceData.createRequest.conferenceSolutionKey.type = hangoutsMeet` y lectura de
+  `entryPoints[entryPointType=video]` (la conferencia se materializa de forma asíncrona: se relee el
+  evento hasta 4 veces). Mismo criterio que `VercelBlobFileStorage`: una dependencia menos.
+- **Cancelar o rechazar borra el evento** con `sendUpdates=all`; las sesiones **completadas** se
+  dejan como historial del organizador.
+
+**Consecuencias:** el producto cumple la promesa del checkout y desaparece el P1 de gaps. Se
+persisten cuatro columnas nullable en `reservations` (sin backfill; las reservas previas obtienen el
+enlace por `POST /meet`). Riesgos declarados: (1) un refresh token de una app OAuth en «Testing»
+**caduca a los 7 días** —hay que publicar el consent screen o regenerarlo—; (2) la llamada es
+**inline** (~0.5-1.5 s) en el approve porque no hay worker; (3) los tutores del seed no tienen
+`UserId`: el evento se crea sin invitarlos por correo; (4) la ventana de «Unirse» (15 min antes / 30
+después) es solo UX en `web/lib/sessions.ts`, el enlace es válido fuera de ella.

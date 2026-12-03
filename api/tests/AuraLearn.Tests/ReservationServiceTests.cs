@@ -60,7 +60,10 @@ public class ReservationServiceTests
 
     public ReservationServiceTests()
     {
-        _service = new ReservationService(_reservations, _slots, _wallet, new SinpeConfig("88888888"), new SinpeComprobanteValidator(), _bookingRules);
+        _service = new ReservationService(
+            _reservations, _slots, _wallet, new SinpeConfig("88888888"),
+            new SinpeComprobanteValidator(), _bookingRules,
+            TestMeetCoordinator.Disabled(_reservations, _users));
     }
 
     // --- Creacion: replay idempotente ---
@@ -160,7 +163,8 @@ public class ReservationServiceTests
     public async Task CreateReservation_devuelve_el_receptor_configurado()
     {
         var service = new ReservationService(
-            _reservations, _slots, _wallet, new SinpeConfig("89997777"), new SinpeComprobanteValidator(), _bookingRules);
+            _reservations, _slots, _wallet, new SinpeConfig("89997777"), new SinpeComprobanteValidator(), _bookingRules,
+            TestMeetCoordinator.Disabled(_reservations, _users));
         var slot = CreateSlot();
         var studentId = Guid.NewGuid();
 

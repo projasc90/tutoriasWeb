@@ -37,6 +37,10 @@
 **/.venv/
 **/venv/
 
+# Temporales de la CLI de .NET (DOTNET_CLI_HOME/TMPDIR del sandbox del agente)
+**/cli-home/
+**/dotnet-tmp/
+
 # Logs
 *.log
 **/npm-debug.log*

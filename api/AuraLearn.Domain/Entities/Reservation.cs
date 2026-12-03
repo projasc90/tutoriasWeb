@@ -47,6 +47,20 @@ public class Reservation
 
     public DateTime CreatedAt { get; set; }
 
+    /// <summary>
+    /// Enlace de la videollamada (Google Meet). Solo existe tras confirmar el pago:
+    /// se crea al acreditar (monedero o aprobación del Admin) y se borra al cancelar.
+    /// </summary>
+    public string? MeetLink { get; set; }
+
+    /// <summary>Id del evento en el calendario del organizador (necesario para borrarlo).</summary>
+    public string? MeetEventId { get; set; }
+
+    public DateTime? MeetCreatedAt { get; set; }
+
+    /// <summary>Último error del proveedor de videollamada (diagnóstico del reintento).</summary>
+    public string? MeetSyncError { get; set; }
+
     public Slot Slot { get; set; } = null!;
     public User Student { get; set; } = null!;
 }

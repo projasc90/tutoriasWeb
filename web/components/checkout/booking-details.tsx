@@ -58,7 +58,7 @@ export function BookingDetails({
           <div>
             <p className="text-title-md text-on-surface">En línea vía Google Meet + Pizarra colaborativa</p>
             <p className="text-body-md text-on-surface-variant">
-              El enlace privado se sincroniza tras confirmar el pago.
+              El enlace privado se habilita 15 minutos antes y queda guardado en Mis reservas.
             </p>
           </div>
         </div>

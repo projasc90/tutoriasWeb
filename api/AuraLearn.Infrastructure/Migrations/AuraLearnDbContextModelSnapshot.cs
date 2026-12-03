@@ -147,6 +147,25 @@ namespace AuraLearn.Infrastructure.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("idempotency_key");
 
+                    b.Property<DateTime?>("MeetCreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("meet_created_at");
+
+                    b.Property<string>("MeetEventId")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("meet_event_id");
+
+                    b.Property<string>("MeetLink")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("meet_link");
+
+                    b.Property<string>("MeetSyncError")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("meet_sync_error");
+
                     b.Property<int>("PriceCrc")
                         .HasColumnType("integer")
                         .HasColumnName("price_crc");

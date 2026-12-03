@@ -12,6 +12,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { MaterialIcon } from "@/components/material-icon";
 import { ReviewDialog } from "@/components/reviews/review-dialog";
+import { JoinSession } from "@/components/sessions/join-session";
 import { StarRow } from "@/components/tutor/tutor-rating";
 import { useAuth } from "@/hooks/use-auth";
 import { useMyReservations } from "@/hooks/use-my-reservations";
@@ -186,6 +187,11 @@ export default function StudentReservasPage() {
                   </p>
                   {r.status === "Rejected" && r.decisionReason && (
                     <p className="mt-2 text-label-md text-error">Motivo: {r.decisionReason}</p>
+                  )}
+                  {(r.status === "Confirmed" || r.status === "Completed") && r.meetLink && (
+                    <div className="mt-4">
+                      <JoinSession reservation={r} />
+                    </div>
                   )}
                   <div className="mt-4 flex flex-wrap gap-2">
                     {r.status === "PendingPayment" && (

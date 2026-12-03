@@ -25,10 +25,17 @@ public record ReservationDto(
     DateTime ExpiresAt,
     string? ConfirmationNumber,
     string? DecisionReason,
-    DateTime CreatedAt)
+    DateTime CreatedAt,
+    string? MeetLink)
 {
     /// <summary>Presente solo en la respuesta de creación de reserva (201).</summary>
     public PaymentInfoDto? PaymentInfo { get; init; }
+
+    /// <summary>
+    /// Último error del proveedor de videollamada (diagnóstico del reintento).
+    /// Solo se rellena para Admin y tutor dueño; el estudiante no lo necesita.
+    /// </summary>
+    public string? MeetSyncError { get; init; }
 }
 
 /// <summary>
@@ -95,7 +102,8 @@ public record ReservationResult<T>(
     bool IsFound = false,
     bool IsDecided = false,
     bool IsGone = false,
-    bool IsForbidden = false)
+    bool IsForbidden = false,
+    bool IsUnavailable = false)
 {
     public static ReservationResult<T> Created(T value) => new(value, IsCreated: true);
     public static ReservationResult<T> Conflict() => new(default, IsConflict: true);
@@ -106,4 +114,5 @@ public record ReservationResult<T>(
     public static ReservationResult<T> Decided(T value) => new(value, IsDecided: true);
     public static ReservationResult<T> Gone() => new(default, IsGone: true);
     public static ReservationResult<T> Forbidden() => new(default, IsForbidden: true);
+    public static ReservationResult<T> Unavailable() => new(default, IsUnavailable: true);
 }

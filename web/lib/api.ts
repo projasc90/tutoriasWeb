@@ -91,6 +91,13 @@ export type Reservation = {
   decisionReason: string | null;
   /** ISO 8601 UTC. */
   createdAt: string;
+  /**
+   * Enlace de la videollamada (Google Meet). Solo existe en reservas
+   * confirmadas: se genera al confirmar el pago y se borra al cancelar.
+   */
+  meetLink: string | null;
+  /** Diagnóstico del último intento de crear el enlace (Admin y tutor dueño). */
+  meetSyncError?: string | null;
   /** Solo presente en la respuesta 201 de creación. */
   paymentInfo?: PaymentInfo;
 };
@@ -1463,7 +1470,44 @@ export async function completeSession(
   }
 }
 
-// ── Reseñas (espejo de ReviewsController) ─────────────────────────
+/**
+ * POST /api/reservations/{id}/meet — reintenta crear el enlace de la sesión
+ * cuando la creación automática al confirmar el pago falló (ADR-017).
+ * Solo Admin o el tutor dueño; idempotente.
+ */
+export async function retryMeetLink(
+  token: string,
+  reservationId: string,
+): Promise<ApiResult<Reservation>> {
+  try {
+    const res = await fetch(`${BASE_URL}/api/reservations/${reservationId}/meet`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (res.status === 401) {
+      return { ok: false, error: "Tu sesión expiró. Vuelve a iniciar sesión." };
+    }
+    if (res.status === 403) {
+      return { ok: false, error: "Solo el admin o el tutor de la sesión pueden generar el enlace." };
+    }
+    if (res.status === 409) {
+      return { ok: false, error: "La reserva aún no está confirmada." };
+    }
+    if (res.status === 503) {
+      return { ok: false, error: "La videollamada no está configurada en la plataforma." };
+    }
+    if (res.status === 404) {
+      return { ok: false, error: "La reserva ya no existe." };
+    }
+    if (!res.ok) {
+      return { ok: false, error: "No se pudo generar el enlace de la sesión." };
+    }
+    const data = (await res.json()) as Reservation;
+    return { ok: true, data };
+  } catch {
+    return { ok: false, error: "No se pudo conectar con el servidor" };
+  }
+}
 
 /** GET /api/reviews/tutor/{tutorId} — reseñas públicas paginadas del tutor. */
 export async function fetchTutorReviews(

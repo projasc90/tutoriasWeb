@@ -7,6 +7,7 @@
 
 import Link from "next/link";
 import { MaterialIcon } from "@/components/material-icon";
+import { JoinSession } from "@/components/sessions/join-session";
 import { useBookingRules } from "@/hooks/use-booking-rules";
 import { BOOKING_RULES_DEFAULTS } from "@/lib/api";
 import type { Reservation } from "@/lib/api";
@@ -30,6 +31,11 @@ export function ConfirmedView({ reservation }: { reservation: Reservation }) {
         <p className="mt-2 text-body-md text-on-surface-variant">
           Tu reserva con <strong>{reservation.tutorName}</strong> está confirmada. Te avisaremos antes de la sesión.
         </p>
+        {reservation.meetLink && (
+          <div className="mt-5 text-left">
+            <JoinSession reservation={reservation} />
+          </div>
+        )}
         <Link href="/estudiante/reservas" className="mt-6 inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-3 text-label-md font-bold text-on-primary">
           Ver mis tutorías
         </Link>

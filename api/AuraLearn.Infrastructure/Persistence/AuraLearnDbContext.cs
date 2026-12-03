@@ -149,6 +149,13 @@ public class AuraLearnDbContext(DbContextOptions<AuraLearnDbContext> options) : 
             entity.Property(r => r.CancelledAt).HasColumnName("cancelled_at");
             entity.Property(r => r.CreatedAt).HasColumnName("created_at");
 
+            // Canal de sesión: enlace de Google Meet creado al confirmar el pago.
+            // Todas nullable para no romper las reservas previas a la integración.
+            entity.Property(r => r.MeetLink).HasColumnName("meet_link").HasMaxLength(500);
+            entity.Property(r => r.MeetEventId).HasColumnName("meet_event_id").HasMaxLength(200);
+            entity.Property(r => r.MeetCreatedAt).HasColumnName("meet_created_at");
+            entity.Property(r => r.MeetSyncError).HasColumnName("meet_sync_error").HasMaxLength(500);
+
             // Invariante: un nº de confirmación SINPE es irrepetible (idempotencia de acreditación)
             entity.HasIndex(r => r.ConfirmationNumber).IsUnique().HasDatabaseName("ux_reservations_confirmation_number");
 

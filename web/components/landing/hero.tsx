@@ -1,35 +1,15 @@
-"use client";
-
-import Link from "next/link";
-
 import { MaterialIcon } from "@/components/material-icon";
+import { HeroSearchCard } from "@/components/landing/hero-search-card";
+import type { LandingHero } from "@/lib/types/landing";
 
-const FREQUENT_TAGS = [
-  "Cálculo Diferencial",
-  "Python",
-  "Física General",
-  "Bioquímica",
-];
+/**
+ * Hero de la portada. Todo el copy (titular, buscador y tarjetas flotantes)
+ * llega por props desde `landing_settings`; antes vivía en constantes de este
+ * archivo.
+ */
+export function Hero({ hero }: { hero: LandingHero }) {
+  const { search, showcase } = hero;
 
-const POPULAR_SUBJECTS = [
-  "Cálculo Diferencial",
-  "Termodinámica",
-  "Estructuras de Datos",
-  "Ingeniería Económica",
-  "Bioquímica Clínica",
-  "Química Orgánica",
-];
-
-const AVAILABILITY = ["Hoy mismo", "Esta semana", "Fines de semana"];
-
-const LEVELS = [
-  "Universidad (Grado)",
-  "Bachillerato Internacional (IB)",
-  "Examen de Admisión (PAA)",
-  "Posgrado / Maestría",
-];
-
-export function Hero() {
   return (
     <section className="relative w-full overflow-hidden pb-16 lg:pb-24 pt-6 lg:pt-10">
       <div
@@ -46,38 +26,29 @@ export function Hero() {
             <div className="mb-6 inline-flex items-center gap-2.5 rounded-full bg-surface-container-low px-3.5 py-1.5 text-primary shadow-sm">
               <span className="h-2 w-2 rounded-full bg-primary animate-pulse" />
               <span className="text-label-md tracking-wide font-semibold">
-                La red #1 de tutorías verificadas para colegio y universidad
+                {hero.eyebrow}
               </span>
             </div>
             <h1 className="mb-5 max-w-2xl text-display-lg font-extrabold tracking-tight text-on-surface text-4xl sm:text-5xl lg:text-6xl">
-              Domina tus materias más difíciles con{" "}
-              <span className="text-primary">profesores de élite</span>.
+              {hero.titleLead}{" "}
+              <span className="text-primary">{hero.titleHighlight}</span>
+              {hero.titleTail}
             </h1>
             <p className="mb-8 max-w-xl text-body-lg leading-relaxed text-on-surface-variant">
-              Tutorías personalizadas 1-a-1 online para colegio y universidad, con
-              docentes certificados, pizarra digital sincronizada y pago seguro en
-              colones (SINPE Móvil) o dólares.
+              {hero.subtitle}
             </p>
-            <SearchCard />
+            <HeroSearchCard search={search} />
             <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-on-surface-variant text-sm font-semibold">
-              <span className="inline-flex items-center gap-1.5">
-                <MaterialIcon
-                  name="verified_user"
-                  className="text-primary text-[18px]"
-                />
-                Docentes con título revisado
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <MaterialIcon
-                  name="lock_reset"
-                  className="text-primary text-[18px]"
-                />
-                Garantía de reembolso 100%
-              </span>
+              {hero.badges.map((badge) => (
+                <span key={badge.text} className="inline-flex items-center gap-1.5">
+                  <MaterialIcon name={badge.icon} className="text-primary text-[18px]" />
+                  {badge.text}
+                </span>
+              ))}
             </div>
           </div>
           <div className="lg:col-span-5 relative">
-            <HeroShowcase />
+            <HeroShowcase showcase={showcase} />
           </div>
         </div>
       </div>
@@ -85,114 +56,7 @@ export function Hero() {
   );
 }
 
-function SearchCard() {
-  return (
-    <div
-      id="buscador"
-      className="mb-6 w-full scroll-mt-24 rounded-xl bg-surface-container-lowest p-4 sm:p-6 shadow-elev-lg"
-    >
-      <form className="flex flex-col gap-4" onSubmit={(e) => e.preventDefault()}>
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
-          <FieldGroup label="Materia o Tema" className="md:col-span-6">
-            <div className="relative flex items-center">
-              <MaterialIcon
-                name="search"
-                className="absolute left-3.5 text-primary text-[20px] pointer-events-none"
-              />
-              <input
-                type="text"
-                defaultValue="Cálculo Diferencial"
-                placeholder="Ej. Cálculo Diferencial, Termodinámica..."
-                aria-label="Materia o Tema"
-                className="w-full rounded-lg bg-surface-container-low py-2.5 pl-10 pr-4 text-on-surface placeholder:text-outline focus:bg-surface-container-lowest focus:outline-none transition-all text-sm"
-              />
-            </div>
-          </FieldGroup>
-          <FieldGroup label="Nivel Académico" className="md:col-span-3">
-            <Select label="Nivel Académico" options={LEVELS} />
-          </FieldGroup>
-          <FieldGroup label="Disponibilidad" className="md:col-span-3">
-            <Select label="Disponibilidad" options={AVAILABILITY} />
-          </FieldGroup>
-        </div>
-        <div className="flex flex-col items-stretch justify-between gap-3 pt-2 sm:flex-row sm:items-center">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-label-sm text-outline mr-1 uppercase tracking-wider">
-              Frecuentes:
-            </span>
-            {FREQUENT_TAGS.map((tag) => (
-              <button
-                key={tag}
-                type="button"
-                className="rounded-full bg-surface-container px-2.5 py-1 text-label-sm text-on-surface-variant hover:bg-primary-fixed hover:text-primary transition-colors"
-              >
-                {tag}
-              </button>
-            ))}
-          </div>
-          <Link
-            href="/tutores"
-            className="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-primary px-6 py-3 text-title-md font-semibold text-on-primary hover:bg-on-primary-fixed-variant transition-all shadow-primary-glow"
-          >
-            <span>Encontrar Tutor Ideal</span>
-            <MaterialIcon name="arrow_forward" className="text-[18px]" />
-          </Link>
-        </div>
-      </form>
-    </div>
-  );
-}
-
-function FieldGroup({
-  label,
-  className,
-  children,
-}: {
-  label: string;
-  className?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className={className}>
-      <label className="flex flex-col gap-1.5">
-        <span className="text-label-sm text-on-surface-variant uppercase tracking-wider font-semibold">
-          {label}
-        </span>
-        {children}
-      </label>
-    </div>
-  );
-}
-
-function Select({
-  label,
-  options,
-}: {
-  label: string;
-  options: string[];
-}) {
-  return (
-    <div className="relative flex items-center">
-      <select
-        aria-label={label}
-        defaultValue={options[0]}
-        className="w-full appearance-none rounded-lg bg-surface-container-low py-2.5 pl-3 pr-8 text-on-surface focus:bg-surface-container-lowest focus:outline-none transition-all text-sm"
-      >
-        {options.map((opt) => (
-          <option key={opt} value={opt}>
-            {opt}
-          </option>
-        ))}
-      </select>
-      <MaterialIcon
-        name="expand_more"
-        className="absolute right-3 text-on-surface-variant text-[18px] pointer-events-none"
-      />
-    </div>
-  );
-}
-
-function HeroShowcase() {
+function HeroShowcase({ showcase }: { showcase: LandingHero["showcase"] }) {
   return (
     <div className="relative mx-auto max-w-md lg:max-w-none">
       <div className="absolute inset-0 translate-y-3 rotate-2 rounded-2xl bg-primary-container/10" />
@@ -206,38 +70,34 @@ function HeroShowcase() {
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
               <div className="grid h-10 w-10 place-items-center rounded-full bg-primary-fixed text-primary font-bold">
-                CS
+                {showcase.sessionInitials}
               </div>
               <div>
                 <span className="block text-label-sm uppercase tracking-wider text-primary font-bold">
-                  Sesión en Curso
+                  {showcase.sessionEyebrow}
                 </span>
                 <p className="text-title-md font-semibold text-on-surface">
-                  Cálculo Multivariable
+                  {showcase.sessionTitle}
                 </p>
               </div>
             </div>
             <span className="inline-flex items-center gap-1 rounded-md bg-surface-container-low px-2.5 py-1 text-on-surface-variant text-xs font-semibold">
               <span className="mr-1 h-2 w-2 rounded-full bg-error animate-ping" />
-              En Vivo
+              {showcase.liveLabel}
             </span>
           </div>
         </div>
       </div>
       <div className="absolute -top-4 -right-4 sm:-right-6 flex animate-bounce items-center gap-2.5 rounded-full bg-surface-container-lowest px-4 py-2 shadow-elev-pill [animation-duration:4s]">
         <div className="grid h-7 w-7 place-items-center rounded-full bg-tertiary-fixed">
-          <MaterialIcon
-            name="star"
-            filled
-            className="text-tertiary text-[18px]"
-          />
+          <MaterialIcon name="star" filled className="text-tertiary text-[18px]" />
         </div>
         <div className="pr-1 leading-tight">
           <span className="block text-title-md font-bold text-on-surface">
-            4.98 / 5.0
+            {showcase.ratingValue}
           </span>
           <span className="block text-label-sm text-on-surface-variant">
-            1,200+ evaluaciones
+            {showcase.ratingCaption}
           </span>
         </div>
       </div>
@@ -246,16 +106,10 @@ function HeroShowcase() {
           <MaterialIcon name="bolt" className="text-[22px]" />
         </div>
         <div>
-          <p className="text-label-md font-bold text-on-surface">
-            Confirmación Instantánea
-          </p>
-          <p className="text-label-sm text-on-surface-variant">
-            Sin esperas de aprobación
-          </p>
+          <p className="text-label-md font-bold text-on-surface">{showcase.instantTitle}</p>
+          <p className="text-label-sm text-on-surface-variant">{showcase.instantSubtitle}</p>
         </div>
       </div>
     </div>
   );
 }
-
-export { POPULAR_SUBJECTS };

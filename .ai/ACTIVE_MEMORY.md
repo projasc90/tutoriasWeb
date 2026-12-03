@@ -9,7 +9,72 @@ maxLines: 120
 
 > Máximo 5 entradas. La más reciente arriba con detalle completo; las anteriores resumen en tabla compacta.
 
-## Sprint actual — Reseñas de tutores post-sesión (0.19.0)
+## Sprint actual — Contenido de la landing configurable (0.20.0)
+
+**Periodo:** 2026-12-02
+**Versión:** backend .NET 10 + migración `AddLandingSettings` · frontend 0.20.0 · ADR-016
+
+### Hecho
+- **Fila única `landing_settings`** (`…0002`): `content text` (documento JSON
+  completo), `updated_at`, `updated_by_user_id`. **No** `jsonb`: el documento se lee
+  y escribe entero, nunca se consulta por dentro.
+- **Contrato** `LandingContentDto` (Application): una propiedad por sección +
+  `Sections[] { key, enabled }`, donde **el índice es el orden de render**. Ocultar
+  una sección no borra su contenido.
+- **`LandingContentValidator`**: 10 claves exactamente una vez, **hero no
+  ocultable**, conteos por lista (instituciones 1-12, pilares 1-8, tarjetas 1-12,
+  pasos 1-6, testimonios 0-12, FAQ 0-12), longitudes, iconos y tonos contra
+  **listas cerradas**, enlaces solo `/…` o `#…`. Códigos `LANDING_CONTENT_*`.
+- **Endpoints:** `GET /api/landing` (`[AllowAnonymous]`, sirve defaults si no hay
+  fila) y `PUT /api/admin/landing` (`[Authorize(Roles="Admin")]`, 422 con `message`).
+- **Seed y fallback:** `web/lib/landing/landing-defaults.json` es la fuente única.
+  `web/scripts/export-landing-defaults.mjs` lo embebe en
+  `LandingContentDefaults.SeedJson` (raw string literal). El build de Next importa
+  el JSON, así que nunca depende de que el API responda.
+- **Iconos y tonos como claves, no clases Tailwind:** `web/lib/landing/tones.ts`
+  mapea clave → clases literales (JIT) e `icons.ts` es el catálogo permitido
+  (espejo de `LandingContentOptions.Icons`).
+- **Portada:** `app/page.tsx` async lee `getLandingContent()` (`fetch` con
+  `next: { revalidate: 60 }` + fallback a defaults) y renderiza `Sections` en orden.
+  Build muestra `/` con `Revalidate 1m`.
+- **Header:** `SiteHeader` acepta `chrome` opcional; fuera de la portada usa
+  `useLandingContent()` con caché de módulo y defaults inmediatos (sin spinner).
+- **Editor `/admin/landing`:** visibilidad + reordenar con flechas (el hero está
+  bloqueado), navegación por sección, 10 editores, contadores de longitud,
+  `aria-pressed` en toggles y «Restaurar textos actuales».
+- **Alcance de «mostrar reseñas»:** solo la sección de testimonios de la portada;
+  ratings y reseñas reales del perfil no se tocan.
+- Tests **267/267** (14 nuevos), build 23 rutas, lint 0 errores, `tsc` limpio.
+
+### Gotchas de esta tarea
+- El scaffold de EF añadió `UpdateData` **no-ops** de `tutors.subjects`: son ruido
+  del drift previo del snapshot (también están en `AddReviews`). Se borraron a mano.
+- `has-pending-model-changes` avisa desde **antes** de esta migración (verificado con
+  `git stash`). Deuda pendiente: regenerar el snapshot base.
+- El hero necesitaba `"use client"` solo por el `onSubmit` del buscador: se extrajo a
+  `hero-search-card.tsx` y el resto volvió a server component (si no, el build falla
+  con «Event handlers cannot be passed to Client Component props»).
+- Identidad Admin para smoke: no hay seed de Admin; se firma un JWT con
+  `Jwt:Key` de `appsettings.Development.json` (`iss`=`aud`=`AuraLearn.Api`, claim
+  `ClaimTypes.Role` = `Admin`). Un token **sin firmar** en `localStorage` produce 401
+  correctamente mapeado a «Tu sesión expiró».
+
+### Pendiente / siguiente
+- Regenerar el snapshot EF y limpiar los `UpdateData` no-op históricos.
+- Logos de instituciones como imágenes (hoy siglas + icono Material).
+- Testimonios generados desde reseñas reales (rating ≥ 4).
+- Mover el `metadata` SEO al documento configurable vía `generateMetadata`.
+
+## Sprints anteriores (resumen)
+
+| Fecha | Tema | Versión | ADR |
+|-------|------|---------|-----|
+| 2026-12-01 | Reseñas de tutores post-sesión (modal, rating derivado, privacidad «Mariana C.») | 0.19.0 | ADR-015 |
+| 2026-12-01 | Mono-moneda ₡ CRC + SINPE Móvil como único método | 0.18.0 | ADR-014 |
+| 2026-12-01 | Login con Google (Firebase) como único proveedor | 0.17.0 | ADR-013 |
+| 2026-12-01 | Colegio y universidad (`Institution`, sin migración) | 0.16.0 | ADR-012 |
+
+## Detalle histórico — Reseñas de tutores post-sesión (0.19.0)
 
 **Periodo:** 2026-12-01
 **Versión:** backend .NET 10 + migración `AddReviews` · frontend 0.19.0 · ADR-015

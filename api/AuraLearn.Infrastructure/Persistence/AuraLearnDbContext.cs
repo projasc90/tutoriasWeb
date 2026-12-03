@@ -23,6 +23,7 @@ public class AuraLearnDbContext(DbContextOptions<AuraLearnDbContext> options) : 
     public DbSet<TutorAvailabilityException> TutorAvailabilityExceptions => Set<TutorAvailabilityException>();
     public DbSet<TutorDocument> TutorDocuments => Set<TutorDocument>();
     public DbSet<BookingRules> BookingRules => Set<BookingRules>();
+    public DbSet<LandingSettings> LandingSettings => Set<LandingSettings>();
     public DbSet<Review> Reviews => Set<Review>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -358,6 +359,30 @@ public class AuraLearnDbContext(DbContextOptions<AuraLearnDbContext> options) : 
                 UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
                 UpdatedByUserId = null,
             });
+        });
+
+        modelBuilder.Entity<LandingSettings>(entity =>
+        {
+            // Fila única de contenido de la landing (definida por el Admin).
+            entity.ToTable("landing_settings");
+            entity.HasKey(s => s.Id);
+
+            entity.Property(s => s.Id).HasColumnName("id");
+
+            // `text` y no `jsonb`: el documento nunca se consulta por dentro, y
+            // Npgsql mapea `string` a text de forma nativa (jsonb exigiría un
+            // mapeo tipado extra sin beneficio aquí).
+            entity.Property(s => s.Content)
+                .HasColumnName("content")
+                .IsRequired();
+
+            entity.Property(s => s.UpdatedAt).HasColumnName("updated_at");
+            entity.Property(s => s.UpdatedByUserId).HasColumnName("updated_by_user_id");
+
+            // Sin FK a users: auditoría informativa (igual que booking_rules).
+            // Sin HasData: el contenido por defecto vive en
+            // LandingContentDefaults.SeedJson y el servicio lo sirve mientras la
+            // fila no exista; así la migración no arrastra un JSON enorme.
         });
     }
 }

@@ -116,3 +116,34 @@ Formato: **Contexto → Error observado → Causa → Solución → Aprendido en
   infraestructura, y el frontend replica solo el cálculo de visibilidad (`web/lib/reviews.ts`)
   con el servidor como autoridad (`422 REVIEW_NOT_ELIGIBLE`).
 - **Aprendido en:** 2026-12-01 (plan `2026-12-01-tutor-reviews`; ADR-015).
+
+## GOTCHA-023 — Configuración editable: claves cerradas en BD, nunca clases ni CSS
+
+- **Contexto:** cualquier contenido de UI que se edite desde el panel (textos, iconos,
+  colores, orden) y que acabe renderizado en `web/`.
+- **Error que se evita:** guardar en BD valores que se inyectan en `className`. Dos
+  problemas: (1) Tailwind 4 aplica JIT y solo genera las clases que **ve literalmente** en el
+  código, así que una clase venida de la BD nunca se compila y el elemento sale sin estilo;
+  (2) cualquiera con acceso al panel podría inyectar clases arbitrarias.
+- **Solución:** persistir **claves** de una lista cerrada (`verified`, `tertiaryFixed`,
+  `featured`) validadas en el backend (`LandingContentOptions.Icons`/`Tones`/`DisciplineVariants`)
+  y traducirlas en el cliente a clases literales mediante mapas (`web/lib/landing/tones.ts`,
+  `web/lib/landing/icons.ts`). Los mapas usan **strings completos** (`"text-primary"`,
+  `"bg-secondary-fixed text-on-secondary-fixed"`), nunca concatenación.
+- **Corolario:** al añadir una opción nueva hay que tocar backend (whitelist), mapa del
+  cliente y el selector del editor; los tres espejos se declaran en comentarios de cabecera.
+- **Aprendido en:** 2026-12-02 (plan `2026-12-02-landing-cms`; ADR-016).
+
+## GOTCHA-024 — El hero de la landing: un `onSubmit` lo vuelve client y rompe el build
+
+- **Contexto:** convertir la portada en server component (para leer contenido de la BD en
+  build/ISR).
+- **Error que se evita:** `next build` falla con
+  `Event handlers cannot be passed to Client Component props` porque el formulario del
+  buscador tenía `onSubmit={(e) => e.preventDefault()}` y se renderizaba desde un server
+  component.
+- **Solución:** aislar la parte interactiva en su propio archivo `"use client"`
+  (`components/landing/hero-search-card.tsx`) y dejar el resto del hero estático. Regla:
+  cuando un server component nuevo compone código antiguo, revisar `onSubmit`, `onClick`,
+  `onChange` y `defaultValue` controlado **antes** de correr el build.
+- **Aprendido en:** 2026-12-02 (plan `2026-12-02-landing-cms`; ADR-016).

@@ -34,14 +34,14 @@ tutoriasWeb/  (monorepo raíz)
 └── web/                    # 🖥️ Frontend Next.js — ACTIVO
     ├── AGENTS.md           # Advertencia: Next.js 16 difiere de datos de entrenamiento
     ├── CLAUDE.md           # Alias de AGENTS.md
-    ├── package.json        # v0.2.1 SEMVER — fuente de versiones del stack frontend
+    ├── package.json        # v0.20.0 SEMVER — fuente de versiones del stack frontend
     ├── tsconfig.json       # strict, alias @/* → ./*
     ├── next.config.ts      # Config Next (mínima hoy)
     ├── .env.example        # Documentación de NEXT_PUBLIC_API_URL (.env.local ignorado)
     ├── app/
     │   ├── layout.tsx      # Root layout: fuente Plus Jakarta Sans, MaterialSymbols, metadata es_CR
     │   ├── globals.css     # Tokens Material 3 light (@theme inline) + escala tipográfica MD3
-    │   ├── page.tsx        # Landing: compone secciones de components/landing/
+    │   ├── page.tsx        # Landing: lee landing_settings (ISR 60 s) y renderiza por orden/visibilidad
     │   ├── tutores/page.tsx# Directorio (client) — consume useTutors → GET /api/tutors (datos reales)
     │   ├── tutores/[id]/page.tsx  # Perfil + motor de reserva + listado real de reseñas (paginado)
     │   ├── checkout/[id]/page.tsx # Checkout SINPE (polling 3 s, formulario comprobante)
@@ -52,14 +52,17 @@ tutoriasWeb/  (monorepo raíz)
     │   ├── tutor/page.tsx        # Índice /tutor → redirect a /tutor/perfil
     │   ├── tutor/perfil/page.tsx # Mi perfil de tutor: datos de alta + estado de verificación
     │   ├── admin/pagos/page.tsx   # Cola de comprobantes (aprobar/rechazar)
+    │   ├── admin/landing/page.tsx # Editor del contenido de la portada (textos, instituciones, orden)
     │   ├── admin/tutores/page.tsx # Cola de postulaciones (aprobar/rechazar)
     │   ├── postular/page.tsx# Onboarding del profesor (server) — propuesta de valor + wizard client
     ├── components/
     │   ├── material-icon.tsx # MaterialIcon + MaterialSymbols (carga única de fuentes)
-    │   ├── landing/        # Secciones landing: hero, trust-strip, rigor, disciplines,
-    │   │                   # mentors (mock MENTORS), steps, testimonials, tutor-cta,
-    │   │                   # faq, final-cta, footer, site-header (SiteHeader),
+    │   ├── landing/        # Secciones landing con props tipadas (sin copy hardcodeado):
+    │   │                   # hero + hero-search-card (client), trust-strip, rigor, disciplines,
+    │   │                   # faq, final-cta, footer, site-header (SiteHeader + chrome opcional),
     │   │                   # section-eyebrow (eyebrow/título/subtítulo reutilizables)
+    │   ├── admin/landing/  # Editor de la portada: fields, icon-picker, chrome-editor,
+    │   │                   # section-list-editor y section-editors-{top,middle,bottom}
     │   └── onboarding/      # Wizard /postular (5 pasos): onboarding-wizard (orquestador + submit
     │                       # JSON + uploads + reintento), step-account, step-profile, step-subjects,
     │                       # step-documents (subida título/certificaciones/identificación),

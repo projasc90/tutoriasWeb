@@ -22,6 +22,7 @@ import type {
   Review,
   UpdateReviewPayload,
 } from "@/lib/types/review";
+import type { LandingContent } from "@/lib/types/landing";
 
 // ── Contratos (espejo de los DTOs del backend) ─────────────────────
 
@@ -1593,3 +1594,74 @@ export async function updateReview(
   }
 }
 
+// ── Contenido de la página de inicio (espejo de LandingController) ──────
+
+/**
+ * GET /api/landing — documento de contenido de la portada (endpoint público).
+ * Devuelve los textos por defecto mientras el Admin no guarde los suyos.
+ */
+export async function fetchLandingContent(): Promise<ApiResult<LandingContent>> {
+  try {
+    const res = await fetch(`${BASE_URL}/api/landing`);
+    if (!res.ok) {
+      return { ok: false, error: "No se pudo cargar el contenido de la página de inicio." };
+    }
+    const data = (await res.json()) as LandingContent;
+    return { ok: true, data };
+  } catch {
+    return { ok: false, error: "No se pudo conectar con el servidor" };
+  }
+}
+
+/**
+ * PUT /api/admin/landing — reemplaza el contenido completo (solo Admin).
+ * El servidor valida secciones, iconos, tonos, enlaces y longitudes.
+ */
+export async function updateLandingContent(
+  token: string,
+  content: LandingContent,
+): Promise<ApiResult<LandingContent>> {
+  try {
+    const res = await fetch(`${BASE_URL}/api/admin/landing`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify(content),
+    });
+    if (res.status === 401) {
+      return { ok: false, error: "Tu sesión expiró. Vuelve a iniciar sesión." };
+    }
+    if (res.status === 403) {
+      return { ok: false, error: "No tienes permisos de administrador." };
+    }
+    if (res.status === 422) {
+      const body = (await res.json().catch(() => null)) as
+        | { error?: string; message?: string }
+        | null;
+      switch (body?.error) {
+        case "LANDING_CONTENT_INVALID_SECTIONS":
+          return { ok: false, error: "Deben estar todas las secciones y la portada no se puede ocultar." };
+        case "LANDING_CONTENT_INVALID_COUNT":
+          return { ok: false, error: body?.message ?? "Hay una lista con demasiados o muy pocos elementos." };
+        case "LANDING_CONTENT_INVALID_ICON":
+          return { ok: false, error: "Hay un icono que no está en el catálogo permitido." };
+        case "LANDING_CONTENT_INVALID_TONE":
+          return { ok: false, error: "Hay un color que no está en la lista permitida." };
+        case "LANDING_CONTENT_INVALID_VARIANT":
+          return { ok: false, error: "Una tarjeta tiene una variante no permitida." };
+        case "LANDING_CONTENT_INVALID_HREF":
+          return { ok: false, error: "Los enlaces deben ser rutas internas («/tutores») o anclas («#seccion»)." };
+        case "LANDING_CONTENT_INVALID_LENGTH":
+          return { ok: false, error: body?.message ?? "Algún texto es obligatorio o supera el largo permitido." };
+        default:
+          return { ok: false, error: body?.message ?? "El contenido tiene valores no válidos." };
+      }
+    }
+    if (!res.ok) {
+      return { ok: false, error: "No se pudo guardar el contenido de la página." };
+    }
+    const data = (await res.json()) as LandingContent;
+    return { ok: true, data };
+  } catch {
+    return { ok: false, error: "No se pudo conectar con el servidor" };
+  }
+}

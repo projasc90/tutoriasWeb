@@ -1,0 +1,268 @@
+using AuraLearn.Application.Dto;
+using AuraLearn.Application.Interfaces;
+using AuraLearn.Application.Services;
+using AuraLearn.Domain.Entities;
+using NSubstitute;
+using Xunit;
+
+namespace AuraLearn.Tests;
+
+/// <summary>
+/// Tests del contenido de la landing: defaults cuando no hay fila, lectura y
+/// escritura con auditoría, y el validador (secciones, iconos, tonos, enlaces,
+/// conteos y longitudes).
+/// </summary>
+public class LandingContentServiceTests
+{
+    private readonly ILandingContentRepository _repository = Substitute.For<ILandingContentRepository>();
+    private readonly LandingContentService _service;
+
+    public LandingContentServiceTests()
+    {
+        _service = new LandingContentService(_repository, new LandingContentValidator());
+    }
+
+    // ── Lectura ──────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task Get_sin_fila_devuelve_el_contenido_por_defecto()
+    {
+        _repository.GetAsync(Arg.Any<CancellationToken>()).Returns((LandingSettings?)null);
+
+        var content = await _service.GetAsync(default);
+
+        Assert.Equal("TutHoras", content.Chrome.Nav.BrandName);
+        Assert.Equal(10, content.Sections.Count);
+        Assert.Equal("Domina tus materias más difíciles con", content.Hero.TitleLead);
+        Assert.Equal(6, content.TrustStrip.Institutions.Count);
+    }
+
+    [Fact]
+    public async Task Get_con_json_corrupto_cae_a_los_defaults()
+    {
+        _repository.GetAsync(Arg.Any<CancellationToken>()).Returns(new LandingSettings
+        {
+            Content = "{ esto no es json",
+            UpdatedAt = new DateTime(2026, 12, 2, 10, 0, 0, DateTimeKind.Utc),
+        });
+
+        var content = await _service.GetAsync(default);
+
+        Assert.Equal("TutHoras", content.Chrome.Nav.BrandName);
+    }
+
+    [Fact]
+    public async Task Get_con_fila_valida_devuelve_el_contenido_guardado_y_su_fecha()
+    {
+        var stored = LandingContentJson.Defaults(new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc))
+            with { Hero = LandingContentJson.Defaults(DateTime.MinValue).Hero with { TitleLead = "Titular guardado" } };
+        var updatedAt = new DateTime(2026, 12, 2, 15, 30, 0, DateTimeKind.Utc);
+
+        _repository.GetAsync(Arg.Any<CancellationToken>()).Returns(new LandingSettings
+        {
+            Content = LandingContentJson.Serialize(stored),
+            UpdatedAt = updatedAt,
+        });
+
+        var content = await _service.GetAsync(default);
+
+        Assert.Equal("Titular guardado", content.Hero.TitleLead);
+        Assert.Equal(updatedAt, content.UpdatedAt);
+    }
+
+    // ── Escritura ────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task Update_guarda_el_documento_con_auditoria_y_fecha_del_servidor()
+    {
+        var request = LandingContentJson.Defaults(new DateTime(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+        var adminId = Guid.NewGuid();
+
+        var result = await _service.UpdateAsync(request, adminId, default);
+
+        Assert.False(result.IsInvalid);
+        await _repository.Received(1).UpsertAsync(
+            Arg.Is<LandingSettings>(s =>
+                s.Id == LandingSettings.SingletonId &&
+                s.UpdatedByUserId == adminId &&
+                s.Content.Contains("\"brandName\":\"TutHoras\"", StringComparison.Ordinal)),
+            Arg.Any<CancellationToken>());
+        Assert.NotEqual(new DateTime(2000, 1, 1), result.Value!.UpdatedAt);
+    }
+
+    [Fact]
+    public async Task Update_con_seccion_repetida_es_invalido_y_no_escribe()
+    {
+        var content = LandingContentJson.Defaults(DateTime.MinValue);
+        var duplicated = content with
+        {
+            Sections =
+            [
+                new LandingSectionDto(LandingSectionKeys.Hero, true),
+                new LandingSectionDto(LandingSectionKeys.Hero, true),
+                .. content.Sections.Skip(2),
+            ],
+        };
+
+        var result = await _service.UpdateAsync(duplicated, Guid.NewGuid(), default);
+
+        Assert.True(result.IsInvalid);
+        Assert.Equal(LandingContentErrors.InvalidSections, result.ErrorCode);
+        await _repository.DidNotReceive().UpsertAsync(Arg.Any<LandingSettings>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Update_con_hero_oculto_es_invalido()
+    {
+        var content = LandingContentJson.Defaults(DateTime.MinValue);
+        var withoutHero = content with
+        {
+            Sections = content.Sections
+                .Select(s => s.Key == LandingSectionKeys.Hero ? s with { Enabled = false } : s)
+                .ToList(),
+        };
+
+        var result = await _service.UpdateAsync(withoutHero, Guid.NewGuid(), default);
+
+        Assert.True(result.IsInvalid);
+        Assert.Equal(LandingContentErrors.InvalidSections, result.ErrorCode);
+    }
+
+    [Fact]
+    public async Task Update_con_icono_fuera_del_catalogo_es_invalido()
+    {
+        var content = LandingContentJson.Defaults(DateTime.MinValue);
+        var badIcon = content with
+        {
+            Rigor = content.Rigor with
+            {
+                Pillars =
+                [
+                    content.Rigor.Pillars[0] with { Icon = "not_a_real_symbol" },
+                    .. content.Rigor.Pillars.Skip(1),
+                ],
+            },
+        };
+
+        var result = await _service.UpdateAsync(badIcon, Guid.NewGuid(), default);
+
+        Assert.True(result.IsInvalid);
+        Assert.Equal(LandingContentErrors.InvalidIcon, result.ErrorCode);
+    }
+
+    [Fact]
+    public async Task Update_con_tono_fuera_de_la_lista_es_invalido()
+    {
+        var content = LandingContentJson.Defaults(DateTime.MinValue);
+        var badTone = content with
+        {
+            Testimonials = content.Testimonials with
+            {
+                Items =
+                [
+                    content.Testimonials.Items[0] with { Tone = "bg-red-500" },
+                    .. content.Testimonials.Items.Skip(1),
+                ],
+            },
+        };
+
+        var result = await _service.UpdateAsync(badTone, Guid.NewGuid(), default);
+
+        Assert.True(result.IsInvalid);
+        Assert.Equal(LandingContentErrors.InvalidTone, result.ErrorCode);
+    }
+
+    [Fact]
+    public async Task Update_con_enlace_externo_es_invalido()
+    {
+        var content = LandingContentJson.Defaults(DateTime.MinValue);
+        var external = content with
+        {
+            Hero = content.Hero with
+            {
+                Search = content.Hero.Search with { SubmitHref = "https://evil.example.com" },
+            },
+        };
+
+        var result = await _service.UpdateAsync(external, Guid.NewGuid(), default);
+
+        Assert.True(result.IsInvalid);
+        Assert.Equal(LandingContentErrors.InvalidHref, result.ErrorCode);
+    }
+
+    [Fact]
+    public async Task Update_sin_instituciones_es_invalido()
+    {
+        var content = LandingContentJson.Defaults(DateTime.MinValue);
+        var empty = content with
+        {
+            TrustStrip = content.TrustStrip with { Institutions = [] },
+        };
+
+        var result = await _service.UpdateAsync(empty, Guid.NewGuid(), default);
+
+        Assert.True(result.IsInvalid);
+        Assert.Equal(LandingContentErrors.InvalidCount, result.ErrorCode);
+    }
+
+    [Fact]
+    public async Task Update_con_variante_de_card_desconocida_es_invalido()
+    {
+        var content = LandingContentJson.Defaults(DateTime.MinValue);
+        var badVariant = content with
+        {
+            Disciplines = content.Disciplines with
+            {
+                Cards =
+                [
+                    content.Disciplines.Cards[0] with { Variant = "neon" },
+                    .. content.Disciplines.Cards.Skip(1),
+                ],
+            },
+        };
+
+        var result = await _service.UpdateAsync(badVariant, Guid.NewGuid(), default);
+
+        Assert.True(result.IsInvalid);
+        Assert.Equal(LandingContentErrors.InvalidVariant, result.ErrorCode);
+    }
+
+    [Fact]
+    public async Task Update_con_titulo_demasiado_largo_es_invalido()
+    {
+        var content = LandingContentJson.Defaults(DateTime.MinValue);
+        var longTitle = content with
+        {
+            FinalCta = content.FinalCta with { Title = new string('x', 201) },
+        };
+
+        var result = await _service.UpdateAsync(longTitle, Guid.NewGuid(), default);
+
+        Assert.True(result.IsInvalid);
+        Assert.Equal(LandingContentErrors.InvalidLength, result.ErrorCode);
+    }
+
+    [Fact]
+    public void Los_defaults_del_seed_pasan_el_validador()
+    {
+        var content = LandingContentJson.Defaults(DateTime.MinValue);
+
+        var validation = new LandingContentValidator().Validate(content);
+
+        Assert.True(validation.IsValid,
+            string.Join(" | ", validation.Errors.Select(e => $"{e.PropertyName}: {e.ErrorMessage}")));
+    }
+
+    [Fact]
+    public void Los_defaults_serializan_y_deserializan_sin_perdida()
+    {
+        var content = LandingContentJson.Defaults(DateTime.MinValue);
+
+        var roundTrip = LandingContentJson.TryDeserialize(LandingContentJson.Serialize(content));
+
+        Assert.NotNull(roundTrip);
+        Assert.Equal(content.Hero.TitleLead, roundTrip!.Hero.TitleLead);
+        Assert.Equal(content.Sections.Select(s => s.Key), roundTrip.Sections.Select(s => s.Key));
+        Assert.Equal(content.TrustStrip.Institutions.Count, roundTrip.TrustStrip.Institutions.Count);
+    }
+}

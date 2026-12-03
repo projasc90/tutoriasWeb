@@ -6,18 +6,19 @@ import { MaterialIcon } from "@/components/material-icon";
 import { TutorRating } from "@/components/tutor/tutor-rating";
 import { fetchTutors, tutorPhotoUrl, type Tutor } from "@/lib/api";
 import { formatCrc, formatSlotEsCr } from "@/lib/time";
+import type { LandingMentors } from "@/lib/types/landing";
 import { SectionEyebrow, SectionTitle } from "./section-eyebrow";
 
 /**
  * Tutores destacados de la landing: datos reales del catálogo público
- * (GET /api/tutors, sin login). Client component para que el fetch ocurra
- * en runtime y la landing prerenderizada nunca muestre datos congelados.
- * Reemplaza el mock MENTORS (archivado en .ai/archive/mentors-mock.ts).
+ * (GET /api/tutors, sin login) y textos configurables desde `landing_settings`.
+ * Client component para que el fetch ocurra en runtime y la landing
+ * prerenderizada nunca muestre datos congelados.
  */
 
 const FEATURED_COUNT = 4;
 
-export function Mentors() {
+export function Mentors({ mentors }: { mentors: LandingMentors }) {
   const [state, setState] = useState<
     | { status: "loading" }
     | { status: "error" }
@@ -45,10 +46,8 @@ export function Mentors() {
       <section id="catalogo" className="w-full scroll-mt-24 bg-surface py-20">
         <div className="mx-auto max-w-[1400px] px-6 lg:px-12">
           <div className="mb-12">
-            <SectionEyebrow>Docentes Destacados</SectionEyebrow>
-            <SectionTitle className="mt-1">
-              Conoce a algunos de nuestros mentores líderes
-            </SectionTitle>
+            <SectionEyebrow>{mentors.eyebrow}</SectionEyebrow>
+            <SectionTitle className="mt-1">{mentors.title}</SectionTitle>
           </div>
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4" aria-busy="true">
             {Array.from({ length: FEATURED_COUNT }).map((_, i) => (
@@ -65,21 +64,17 @@ export function Mentors() {
       <section id="catalogo" className="w-full scroll-mt-24 bg-surface py-20">
         <div className="mx-auto max-w-[1400px] px-6 lg:px-12">
           <div className="mb-12">
-            <SectionEyebrow>Docentes Destacados</SectionEyebrow>
-            <SectionTitle className="mt-1">
-              Conoce a algunos de nuestros mentores líderes
-            </SectionTitle>
+            <SectionEyebrow>{mentors.eyebrow}</SectionEyebrow>
+            <SectionTitle className="mt-1">{mentors.title}</SectionTitle>
           </div>
           <div className="rounded-xl bg-surface-container-lowest p-10 text-center shadow-sm">
             <MaterialIcon name="cloud_off" className="text-[36px] text-on-surface-variant" />
-            <p className="mt-2 text-body-md text-on-surface-variant">
-              No pudimos cargar los tutores destacados.
-            </p>
+            <p className="mt-2 text-body-md text-on-surface-variant">{mentors.errorText}</p>
             <Link
               href="/tutores"
               className="mt-4 inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-label-md font-bold text-on-primary hover:bg-on-primary-fixed-variant"
             >
-              Ver el catálogo completo
+              {mentors.errorCtaLabel}
             </Link>
           </div>
         </div>
@@ -94,28 +89,24 @@ export function Mentors() {
       <div className="mx-auto max-w-[1400px] px-6 lg:px-12">
         <div className="mb-12 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-end">
           <div>
-            <SectionEyebrow>Docentes Destacados</SectionEyebrow>
-            <SectionTitle className="mt-1">
-              Conoce a algunos de nuestros mentores líderes
-            </SectionTitle>
+            <SectionEyebrow>{mentors.eyebrow}</SectionEyebrow>
+            <SectionTitle className="mt-1">{mentors.title}</SectionTitle>
           </div>
           <span className="text-on-surface-variant text-label-md">
             {total > 0
-              ? `${total} tutores verificados en Centroamérica`
-              : "Tutores verificados en Centroamérica"}
+              ? mentors.countTemplate.replace("{count}", String(total))
+              : mentors.fallbackCountLabel}
           </span>
         </div>
         {tutors.length === 0 ? (
           <div className="rounded-xl bg-surface-container-lowest p-10 text-center shadow-sm">
             <MaterialIcon name="person_search" className="text-[36px] text-on-surface-variant" />
-            <p className="mt-2 text-body-md text-on-surface-variant">
-              Aún no hay tutores publicados. Vuelve pronto.
-            </p>
+            <p className="mt-2 text-body-md text-on-surface-variant">{mentors.emptyText}</p>
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
             {tutors.map((t, i) => (
-              <MentorCard key={t.id} tutor={t} index={i} />
+              <MentorCard key={t.id} tutor={t} index={i} mentors={mentors} />
             ))}
           </div>
         )}
@@ -131,7 +122,7 @@ const AVATAR_GRADIENTS = [
   "from-primary-container to-secondary-container",
 ];
 
-function MentorCard({ tutor, index }: { tutor: Tutor; index: number }) {
+function MentorCard({ tutor, index, mentors }: { tutor: Tutor; index: number; mentors: LandingMentors }) {
   const initials = initialsOf(tutor.name);
   const badges = tutor.subjects.slice(0, 3);
 
@@ -182,10 +173,10 @@ function MentorCard({ tutor, index }: { tutor: Tutor; index: number }) {
         </div>
         <div className="mb-4 flex items-center justify-between rounded-lg bg-surface-container-low p-2.5">
           <span className="text-label-sm text-on-surface-variant">
-            Próximo cupo libre:
+            {mentors.nextSlotLabel}
           </span>
           <span className="text-primary text-xs font-bold">
-            {tutor.nextSlotAt ? formatSlotEsCr(tutor.nextSlotAt) : "Consultar"}
+            {tutor.nextSlotAt ? formatSlotEsCr(tutor.nextSlotAt) : mentors.nextSlotFallback}
           </span>
         </div>
       </div>
@@ -202,7 +193,7 @@ function MentorCard({ tutor, index }: { tutor: Tutor; index: number }) {
           href={`/tutores/${tutor.id}`}
           className="rounded-lg bg-primary px-4 py-2 text-on-primary text-label-md font-semibold hover:bg-on-primary-fixed-variant transition-colors shadow-sm"
         >
-          Ver Perfil
+          {mentors.cardCtaLabel}
         </Link>
       </div>
     </article>

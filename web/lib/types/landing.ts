@@ -1,0 +1,265 @@
+/**
+ * Contrato del contenido de la página de inicio (espejo de
+ * `AuraLearn.Application/Dto/LandingContentDto.cs`).
+ *
+ * El backend guarda el documento completo en `landing_settings` y lo sirve en
+ * `GET /api/landing`; el Admin lo reemplaza con `PUT /api/admin/landing`.
+ * El JSON canónico de los textos por defecto está en
+ * `web/lib/landing/landing-defaults.json`.
+ */
+
+/** Una sección de la landing: clave estable + visibilidad (el orden es el índice). */
+export type LandingSectionKey =
+  | "hero"
+  | "trust"
+  | "rigor"
+  | "disciplines"
+  | "mentors"
+  | "steps"
+  | "testimonials"
+  | "tutorCta"
+  | "faq"
+  | "finalCta";
+
+export type LandingSection = { key: LandingSectionKey; enabled: boolean };
+
+/** Todas las claves en su orden por defecto (espejo de `LandingSectionKeys.All`). */
+export const LANDING_SECTION_KEYS: LandingSectionKey[] = [
+  "hero",
+  "trust",
+  "rigor",
+  "disciplines",
+  "mentors",
+  "steps",
+  "testimonials",
+  "tutorCta",
+  "faq",
+  "finalCta",
+];
+
+/** Nombre visible de cada sección en el editor del Admin. */
+export const LANDING_SECTION_LABELS: Record<LandingSectionKey, string> = {
+  hero: "Portada (hero)",
+  trust: "Franja de instituciones",
+  rigor: "Excelencia académica",
+  disciplines: "Catálogo de disciplinas",
+  mentors: "Docentes destacados",
+  steps: "Paso a paso",
+  testimonials: "Testimonios",
+  tutorCta: "Captación de tutores",
+  faq: "Preguntas frecuentes",
+  finalCta: "Cierre (CTA final)",
+};
+
+/** Secciones que nunca se pueden ocultar (espejo del validador del backend). */
+export const LANDING_REQUIRED_SECTIONS: LandingSectionKey[] = ["hero"];
+
+export type LandingNavItem = { label: string; href: string | null };
+export type LandingLink = { label: string; href: string | null };
+export type LandingBadge = { icon: string; text: string };
+
+export type LandingNav = {
+  brandLetter: string;
+  brandName: string;
+  items: LandingNavItem[];
+  loginLabel: string;
+  panelLabel: string;
+  logoutLabel: string;
+  ctaLabel: string;
+};
+
+export type LandingFooterColumn = { title: string; links: LandingLink[] };
+
+export type LandingFooter = {
+  brandLetter: string;
+  brandName: string;
+  description: string;
+  badges: LandingBadge[];
+  columns: LandingFooterColumn[];
+  copyright: string;
+  footnote: string;
+};
+
+export type LandingChrome = { nav: LandingNav; footer: LandingFooter };
+
+export type LandingHeroSearch = {
+  subjectLabel: string;
+  subjectPlaceholder: string;
+  subjectDefault: string;
+  levelLabel: string;
+  levelOptions: string[];
+  availabilityLabel: string;
+  availabilityOptions: string[];
+  frequentLabel: string;
+  frequentTags: string[];
+  submitLabel: string;
+  submitHref: string;
+};
+
+export type LandingHeroShowcase = {
+  liveLabel: string;
+  sessionEyebrow: string;
+  sessionTitle: string;
+  sessionInitials: string;
+  ratingValue: string;
+  ratingCaption: string;
+  instantTitle: string;
+  instantSubtitle: string;
+};
+
+export type LandingHero = {
+  eyebrow: string;
+  titleLead: string;
+  titleHighlight: string;
+  titleTail: string;
+  subtitle: string;
+  badges: LandingBadge[];
+  search: LandingHeroSearch;
+  showcase: LandingHeroShowcase;
+};
+
+/**
+ * Institución de la franja. `tone` es una clave (no una clase Tailwind) que
+ * `web/lib/landing/tones.ts` traduce; `icon` null = sin icono.
+ */
+export type LandingInstitution = {
+  acronym: string;
+  name: string;
+  tone: string;
+  icon: string | null;
+};
+
+export type LandingTrustStrip = {
+  eyebrow: string;
+  title: string;
+  institutions: LandingInstitution[];
+};
+
+export type LandingPillar = {
+  icon: string;
+  title: string;
+  badge: string | null;
+  description: string;
+  footerLabel: string;
+  footerIcon: string;
+};
+
+export type LandingRigor = {
+  eyebrow: string;
+  title: string;
+  subtitle: string;
+  pillars: LandingPillar[];
+};
+
+export type LandingDisciplineVariant = "default" | "featured";
+
+export type LandingDisciplineCard = {
+  icon: string;
+  countLabel: string;
+  title: string;
+  description: string;
+  tags: string[];
+  variant: LandingDisciplineVariant;
+  footerLabel: string | null;
+  footerIcon: string | null;
+};
+
+export type LandingDisciplines = {
+  eyebrow: string;
+  title: string;
+  linkLabel: string;
+  linkHref: string;
+  cards: LandingDisciplineCard[];
+};
+
+export type LandingMentors = {
+  eyebrow: string;
+  title: string;
+  countTemplate: string;
+  fallbackCountLabel: string;
+  emptyText: string;
+  errorText: string;
+  errorCtaLabel: string;
+  cardCtaLabel: string;
+  nextSlotLabel: string;
+  nextSlotFallback: string;
+};
+
+export type LandingStep = {
+  title: string;
+  description: string;
+  icon: string;
+  footnote: string;
+};
+
+export type LandingSteps = {
+  eyebrow: string;
+  title: string;
+  subtitle: string;
+  items: LandingStep[];
+};
+
+export type LandingTestimonial = {
+  quote: string;
+  name: string;
+  context: string;
+  initials: string;
+  tone: string;
+};
+
+export type LandingTestimonials = {
+  eyebrow: string;
+  title: string;
+  subtitle: string;
+  items: LandingTestimonial[];
+};
+
+export type LandingTutorCta = {
+  badge: string;
+  title: string;
+  description: string;
+  pros: string[];
+  primaryLabel: string;
+  primaryHref: string;
+  secondaryLabel: string;
+  secondaryHref: string | null;
+  statLabel: string;
+  statValue: string;
+  statNote: string;
+  approvalTitle: string;
+  approvalNote: string;
+};
+
+export type LandingFaqItem = { question: string; answer: string };
+
+export type LandingFaq = {
+  eyebrow: string;
+  title: string;
+  items: LandingFaqItem[];
+};
+
+export type LandingFinalCta = {
+  title: string;
+  description: string;
+  primaryLabel: string;
+  primaryHref: string;
+  secondaryLabel: string;
+  secondaryHref: string | null;
+};
+
+/** Documento completo servido por GET /api/landing. */
+export type LandingContent = {
+  chrome: LandingChrome;
+  sections: LandingSection[];
+  hero: LandingHero;
+  trustStrip: LandingTrustStrip;
+  rigor: LandingRigor;
+  disciplines: LandingDisciplines;
+  mentors: LandingMentors;
+  steps: LandingSteps;
+  testimonials: LandingTestimonials;
+  tutorCta: LandingTutorCta;
+  faq: LandingFaq;
+  finalCta: LandingFinalCta;
+  updatedAt: string;
+};

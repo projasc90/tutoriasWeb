@@ -23,6 +23,7 @@ maxLines: 80
 | [ADR-013](#adr-013) | Google (Firebase Auth) como único proveedor de identidad, con JWT propio | Vigente | 2026-12-01 |
 | [ADR-014](#adr-014) | Plataforma mono-moneda (₡ CRC) con SINPE Móvil como único método de pago | Vigente | 2026-12-01 |
 | [ADR-015](#adr-015) | Reseñas de tutores derivadas de sesiones finalizadas | Vigente | 2026-12-01 |
+| [ADR-016](#adr-016) | Contenido de la landing configurable desde el panel (fila única con documento JSON) | Vigente | 2026-12-02 |
 
 ## ADRs supersedidas
 
@@ -312,3 +313,63 @@ cualquier desfase—; (2) `web/lib/reviews.ts` duplica la regla de 1 h solo para
 decidir si se muestra el botón, con el servidor como autoridad
 (`422 REVIEW_NOT_ELIGIBLE`); (3) `reservations` no tiene `CompletedAt`, por lo que
 la ventana se calcula con `Slot.EndAt`.
+
+---
+
+## ADR-016
+
+**Título:** Contenido de la landing configurable desde el panel (fila única con documento JSON)
+**Estado:** Vigente · **Fecha:** 2026-12-02
+
+**Contexto:** todo el copy de la portada —titular, franja de instituciones,
+pilares, disciplinas, pasos, testimonios, bloque de captación de tutores, FAQ,
+CTA final, footer y menú del header— vivía en **constantes de módulo** repartidas
+en `web/components/landing/*`. Cambiar un texto o el orden de las secciones exigía
+un commit, un build y un redeploy. Las instituciones de la franja tampoco eran
+editables (siglas, color e icono fijos) y no existía forma de ocultar los
+testimonios.
+
+**Decisión:**
+- **Fila única `landing_settings`** (id `00000000-0000-0000-0000-000000000002`)
+  con el documento completo serializado en `content text` + `updated_at` +
+  `updated_by_user_id`, el mismo patrón que `booking_rules`. Se descartaron
+  tablas normalizadas por sección: la portada se edita como una unidad y el
+  contrato tipado + la validación ya viven en Application, así que 3+ tablas y
+  varios endpoints no aportaban nada a cambio de más migraciones.
+- **`text` y no `jsonb`:** el documento nunca se consulta por dentro (siempre se
+  lee y se escribe entero), así que `jsonb` solo añadiría un mapeo tipado de
+  Npgsql sin beneficio.
+- **Contrato tipado** `LandingContentDto` (Application) con una propiedad por
+  sección + `Sections[] { key, enabled }`, donde **el índice es el orden**. Ocultar
+  una sección nunca borra su contenido: se puede reactivar tal cual.
+- **`LandingContentValidator`** es la única puerta de escritura: exige las 10
+  claves exactamente una vez, hero no ocultable, conteos por lista, longitudes de
+  texto, iconos y tonos contra **listas cerradas** y enlaces solo internos (`/…`)
+  o anclas (`#…`).
+- **Iconos y tonos como claves, nunca como clases Tailwind.** Se guarda
+  `verified` o `tertiaryFixed`; el frontend los traduce en
+  `web/lib/landing/tones.ts` e `icons.ts`. Así el panel no puede inyectar CSS
+  arbitrario y Tailwind (JIT) siempre ve clases literales.
+- **Los textos actuales son el seed y el fallback.** `web/lib/landing/landing-defaults.json`
+  es la fuente única: el frontend la importa en build y
+  `web/scripts/export-landing-defaults.mjs` la embebe en
+  `LandingContentDefaults.SeedJson`. Si la fila no existe, `GET /api/landing`
+  sirve ese documento; el build de Next nunca depende del API.
+- **Publicación inmediata con caché corta:** `fetch(..., { next: { revalidate: 60 } })`
+  en `web/lib/landing/server.ts`. No hay borrador/publicar separado.
+- **Alcance del interruptor «mostrar reseñas»:** solo la sección de testimonios
+  de la portada. Los ratings de los tutores y las reseñas del perfil siguen
+  visibles (son datos reales, ADR-015).
+- **Header fuera de la portada:** se usa en ~16 páginas, así que acepta una prop
+  opcional y, sin ella, lee del hook `useLandingContent` (caché de módulo con los
+  defaults de inmediato) para no bloquear ni provocar layout shift.
+
+**Consecuencias:** marketing deja de necesitar deploy para cambiar textos,
+instituciones, testimonios u orden de secciones. La portada pasa de estática a
+ISR de 60 s (una entrada `revalidate` visible en el build). Mantener el seed
+sincronizado exige ejecutar el script tras editar el JSON; el contrato está
+duplicado en `web/lib/types/landing.ts` (TS) y `LandingContentDto.cs` (C#), con
+tests que garantizan que el seed deserializa y valida. Fuera de alcance: subir
+logos de instituciones a Vercel Blob, generar testimonios desde reseñas reales y
+migrar el catálogo `INSTITUTIONS` del wizard/filtro (sigue en código para no
+romper datos históricos de tutores).

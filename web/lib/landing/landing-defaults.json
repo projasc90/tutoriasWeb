@@ -1,0 +1,355 @@
+{
+  "chrome": {
+    "nav": {
+      "brandLetter": "T",
+      "brandName": "TutHoras",
+      "items": [
+        { "label": "Buscar Tutores", "href": "/tutores" },
+        { "label": "Cómo Funciona", "href": "#como-funciona" },
+        { "label": "Materias Populares", "href": "#disciplinas" },
+        { "label": "Conviértete en Tutor", "href": "/postular" }
+      ],
+      "loginLabel": "Iniciar Sesión",
+      "panelLabel": "Mi Panel",
+      "logoutLabel": "Cerrar sesión",
+      "ctaLabel": "Reservar un Tutor"
+    },
+    "footer": {
+      "brandLetter": "T",
+      "brandName": "TutHoras",
+      "description": "La primera red de tutorías para colegio y universidad con verificación de credenciales y pago instantáneo en colones costarricenses.",
+      "badges": [
+        { "icon": "payments", "text": "SINPE Móvil · Colones (₡)" },
+        { "icon": "location_on", "text": "San Pedro, Montes de Oca · Costa Rica" }
+      ],
+      "columns": [
+        {
+          "title": "Plataforma",
+          "links": [
+            { "label": "Buscar Tutores", "href": "/tutores" },
+            { "label": "Materias Populares", "href": "/#disciplinas" },
+            { "label": "Calendarios en Vivo", "href": null },
+            { "label": "Centro de Ayuda", "href": null },
+            { "label": "Estado del Sistema", "href": null }
+          ]
+        },
+        {
+          "title": "Para Educadores",
+          "links": [
+            { "label": "Publicar tu Perfil", "href": "/postular" },
+            { "label": "Política de Precios", "href": null },
+            { "label": "Comisiones y Pagos", "href": null },
+            { "label": "Foro de Mentores", "href": null }
+          ]
+        },
+        {
+          "title": "Soporte y Legal",
+          "links": [
+            { "label": "Términos y Condiciones", "href": null },
+            { "label": "Política de Privacidad", "href": null },
+            { "label": "Política de Cookies", "href": null },
+            { "label": "Tratamiento de Datos", "href": null }
+          ]
+        }
+      ],
+      "copyright": "© {year} TutHoras, S.A. · Todos los derechos reservados.",
+      "footnote": "Hecho en Costa Rica con ☕ y mucho café."
+    }
+  },
+  "sections": [
+    { "key": "hero", "enabled": true },
+    { "key": "trust", "enabled": true },
+    { "key": "rigor", "enabled": true },
+    { "key": "disciplines", "enabled": true },
+    { "key": "mentors", "enabled": true },
+    { "key": "steps", "enabled": true },
+    { "key": "testimonials", "enabled": true },
+    { "key": "tutorCta", "enabled": true },
+    { "key": "faq", "enabled": true },
+    { "key": "finalCta", "enabled": true }
+  ],
+  "hero": {
+    "eyebrow": "La red #1 de tutorías verificadas para colegio y universidad",
+    "titleLead": "Domina tus materias más difíciles con",
+    "titleHighlight": "profesores de élite",
+    "titleTail": ".",
+    "subtitle": "Tutorías personalizadas 1-a-1 online para colegio y universidad, con docentes certificados, pizarra digital sincronizada y pago seguro en colones (SINPE Móvil) o dólares.",
+    "badges": [
+      { "icon": "verified_user", "text": "Docentes con título revisado" },
+      { "icon": "lock_reset", "text": "Garantía de reembolso 100%" }
+    ],
+    "search": {
+      "subjectLabel": "Materia o Tema",
+      "subjectPlaceholder": "Ej. Cálculo Diferencial, Termodinámica...",
+      "subjectDefault": "Cálculo Diferencial",
+      "levelLabel": "Nivel Académico",
+      "levelOptions": [
+        "Universidad (Grado)",
+        "Bachillerato Internacional (IB)",
+        "Examen de Admisión (PAA)",
+        "Posgrado / Maestría"
+      ],
+      "availabilityLabel": "Disponibilidad",
+      "availabilityOptions": ["Hoy mismo", "Esta semana", "Fines de semana"],
+      "frequentLabel": "Frecuentes:",
+      "frequentTags": [
+        "Cálculo Diferencial",
+        "Python",
+        "Física General",
+        "Bioquímica"
+      ],
+      "submitLabel": "Encontrar Tutor Ideal",
+      "submitHref": "/tutores"
+    },
+    "showcase": {
+      "liveLabel": "En Vivo",
+      "sessionEyebrow": "Sesión en Curso",
+      "sessionTitle": "Cálculo Multivariable",
+      "sessionInitials": "CS",
+      "ratingValue": "4.98 / 5.0",
+      "ratingCaption": "1,200+ evaluaciones",
+      "instantTitle": "Confirmación Instantánea",
+      "instantSubtitle": "Sin esperas de aprobación"
+    }
+  },
+  "trustStrip": {
+    "eyebrow": "Aprobación Comprobada",
+    "title": "Estudiantes de colegios y universidades de todo el país aprenden con nosotros:",
+    "institutions": [
+      { "acronym": "UCR", "name": "Univ. de\nCosta Rica", "tone": "primary", "icon": null },
+      { "acronym": "TEC", "name": "Tecnológico\nde Costa Rica", "tone": "primaryContainer", "icon": null },
+      { "acronym": "UNA", "name": "Universidad\nNacional", "tone": "tertiary", "icon": null },
+      { "acronym": "LEAD", "name": "University\nCR", "tone": "onSurface", "icon": null },
+      { "acronym": "IB", "name": "Bachillerato\nInternacional", "tone": "secondary", "icon": null },
+      { "acronym": "MEP", "name": "Colegios\nPúblicos", "tone": "tertiary", "icon": null }
+    ]
+  },
+  "rigor": {
+    "eyebrow": "Excelencia Académica",
+    "title": "Diseñado para resultados de alto calibre",
+    "subtitle": "Un entorno estructurado y sin fricción donde cada detalle maximiza tu comprensión y optimiza tus horas de estudio.",
+    "pillars": [
+      {
+        "icon": "verified",
+        "title": "Docencia Rigurosa",
+        "badge": "Top 8%",
+        "description": "Solo admitimos al 8% de los postulantes. Verificamos títulos de grado, posgrados y trayectoria pedagógica en instituciones reconocidas.",
+        "footerLabel": "Filtro de acreditación",
+        "footerIcon": "check_circle"
+      },
+      {
+        "icon": "draw",
+        "title": "Pizarra y Video HD",
+        "badge": null,
+        "description": "Trabaja con fórmulas complejas en tiempo real. Al terminar, descarga automáticamente el archivo PDF con todas las anotaciones y el video de la clase.",
+        "footerLabel": "Grabaciones de por vida",
+        "footerIcon": "cloud_download"
+      },
+      {
+        "icon": "payments",
+        "title": "Pago con SINPE Móvil",
+        "badge": null,
+        "description": "Paga en colones exactos mediante SINPE Móvil. Retención segura hasta concluida tu clase exitosamente.",
+        "footerLabel": "Comprobante instantáneo",
+        "footerIcon": "receipt_long"
+      },
+      {
+        "icon": "shield",
+        "title": "Garantía Primeros 15'",
+        "badge": null,
+        "description": "Si en los primeros 15 minutos sientes que el enfoque del docente no encaja con tu objetivo, pausamos la sesión y te reasignamos o reembolsamos.",
+        "footerLabel": "Satisfacción asegurada",
+        "footerIcon": "verified"
+      }
+    ]
+  },
+  "disciplines": {
+    "eyebrow": "Catálogo Académico",
+    "title": "Explora por disciplina especializada",
+    "linkLabel": "Ver todas las 140+ materias",
+    "linkHref": "/tutores",
+    "cards": [
+      {
+        "icon": "functions",
+        "countLabel": "42 Tutores",
+        "title": "Ciencias Exactas & Matemáticas",
+        "description": "Cálculo I, II y III, Álgebra Lineal, Ecuaciones Diferenciales, Variable Compleja y Estadística Matemática.",
+        "tags": ["Cálculo Diferencial", "Álgebra Lineal", "Probabilidad"],
+        "variant": "default",
+        "footerLabel": null,
+        "footerIcon": null
+      },
+      {
+        "icon": "terminal",
+        "countLabel": "35 Tutores",
+        "title": "Ingeniería & Ciencias de la Computación",
+        "description": "Programación en Python, C++, Estructuras de Datos, Arquitectura de Redes y Circuitos Eléctricos.",
+        "tags": ["Python Avanzado", "Estructuras", "Circuitos"],
+        "variant": "default",
+        "footerLabel": null,
+        "footerIcon": null
+      },
+      {
+        "icon": "science",
+        "countLabel": "28 Tutores",
+        "title": "Física, Química & Salud",
+        "description": "Física Mecánica, Electromagnetismo, Química Orgánica, Bioquímica Médica y Farmacología.",
+        "tags": ["Física II", "Química Orgánica", "Termodinámica"],
+        "variant": "default",
+        "footerLabel": null,
+        "footerIcon": null
+      },
+      {
+        "icon": "finance_mode",
+        "countLabel": "19 Tutores",
+        "title": "Economía, Finanzas & Negocios",
+        "description": "Microeconomía Intermedia, Econometría, Contabilidad de Costos y Finanzas Corporativas.",
+        "tags": ["Econometría", "Microeconomía", "Finanzas"],
+        "variant": "default",
+        "footerLabel": null,
+        "footerIcon": null
+      },
+      {
+        "icon": "translate",
+        "countLabel": "24 Tutores",
+        "title": "Idiomas & Redacción Académica",
+        "description": "Preparación intensiva para TOEFL iBT, IELTS Académico, redacción de artículos científicos y tesis.",
+        "tags": ["TOEFL iBT", "IELTS 7.5+", "Paper Writing"],
+        "variant": "default",
+        "footerLabel": null,
+        "footerIcon": null
+      },
+      {
+        "icon": "school",
+        "countLabel": "Alto Rendimiento",
+        "title": "Colegio, PAA & Admisión Universitaria",
+        "description": "Refuerzo de materias de secundaria y estrategias de razonamiento lógico-matemático y verbal para la PAA y el ingreso a UCR, TEC o UNA.",
+        "tags": [],
+        "variant": "featured",
+        "footerLabel": "Ver programa de preparación",
+        "footerIcon": "arrow_forward"
+      }
+    ]
+  },
+  "mentors": {
+    "eyebrow": "Docentes Destacados",
+    "title": "Conoce a algunos de nuestros mentores líderes",
+    "countTemplate": "{count} tutores verificados en Centroamérica",
+    "fallbackCountLabel": "Tutores verificados en Centroamérica",
+    "emptyText": "Aún no hay tutores publicados. Vuelve pronto.",
+    "errorText": "No pudimos cargar los tutores destacados.",
+    "errorCtaLabel": "Ver el catálogo completo",
+    "cardCtaLabel": "Ver Perfil",
+    "nextSlotLabel": "Próximo cupo libre:",
+    "nextSlotFallback": "Consultar"
+  },
+  "steps": {
+    "eyebrow": "Paso a Paso",
+    "title": "Tu tutoría en 3 sencillos pasos",
+    "subtitle": "Diseñado para que dediques tu tiempo a aprender, no a coordinar mensajes interminables.",
+    "items": [
+      {
+        "title": "Filtra y Selecciona",
+        "description": "Busca según tu materia específica, nivel académico e institución. Consulta opiniones reales de otros estudiantes, credenciales verificadas y tarifas por hora.",
+        "icon": "tune",
+        "footnote": "Perfiles detallados y muestras de video"
+      },
+      {
+        "title": "Reserva en 1 Clic",
+        "description": "Elige el horario exacto en el calendario sincronizado del profesor. Paga de forma segura mediante SINPE Móvil, sin recargos ocultos.",
+        "icon": "credit_card",
+        "footnote": "Confirmación instantánea"
+      },
+      {
+        "title": "Conéctate y Aprueba",
+        "description": "Ingresa a la sala interactiva con pizarra digital. Al terminar, descarga los apuntes en PDF y accede a la grabación completa de la sesión para repasar antes del examen.",
+        "icon": "smart_display",
+        "footnote": "Acceso ilimitado a repeticiones"
+      }
+    ]
+  },
+  "testimonials": {
+    "eyebrow": "Historias de Éxito",
+    "title": "Estudiantes que lograron su meta",
+    "subtitle": "De la frustración a calificaciones sobresalientes en parciales decisivos.",
+    "items": [
+      {
+        "quote": "Llevaba Cálculo II en el TEC y no lograba pasar del 50 en las prácticas. Con tres semanas de sesiones con el Dr. Carlos logré un 92 en el parcial final. Poder pagar con SINPE en 30 segundos hace todo súper práctico.",
+        "name": "Andrés Lobo",
+        "context": "Ingeniería en Computadores · TEC",
+        "initials": "AL",
+        "tone": "primaryFixed"
+      },
+      {
+        "quote": "La calidad de la pizarra digital y que todo te quede en PDF sin tener que estar copiando a las carreras es una ventaja enorme. Mi tutora de Bioquímica me explicó temas que el profesor de la facultad daba por sentado.",
+        "name": "Mariana Salas",
+        "context": "Medicina y Cirugía · UCR",
+        "initials": "MS",
+        "tone": "surfaceContainer"
+      },
+      {
+        "quote": "Me preparé para el examen de admisión PAA con simulacros semanales. Obtuve 742 puntos y logré entrar a la carrera que quería en primera opción. 100% recomendados.",
+        "name": "Felipe Esquivel",
+        "context": "Bachillerato Internacional (IB)",
+        "initials": "FE",
+        "tone": "secondaryFixed"
+      },
+      {
+        "quote": "Estaba en décimo año y las clases de Química del colegio no me alcanzaban. Con dos sesiones por semana subí de 65 a 91 en el trimestre. Mis papás pagaron con SINPE sin enredos.",
+        "name": "Valeria Jiménez",
+        "context": "Colegio Científico · Décimo año",
+        "initials": "VJ",
+        "tone": "tertiaryFixed"
+      }
+    ]
+  },
+  "tutorCta": {
+    "badge": "Conviértete en Mentor TutHoras",
+    "title": "¿Eres docente de colegio, universitario o profesional destacado? Comparte tu conocimiento y monetiza tus horas libres.",
+    "description": "Únete a la red académica más prestigiosa de Centroamérica. Te brindamos la infraestructura tecnológica, gestión de cobros y estudiantes listos para aprender.",
+    "pros": [
+      "Fija tus propias tarifas por hora sin techos",
+      "Pagos directos a tu cuenta vía SINPE Móvil",
+      "Gestión de agenda automatizada"
+    ],
+    "primaryLabel": "Postular como Docente",
+    "primaryHref": "/postular",
+    "secondaryLabel": "Conocer Requisitos",
+    "secondaryHref": null,
+    "statLabel": "Ingresos promedio estimados",
+    "statValue": "₡380,000",
+    "statNote": "al mes impartiendo 6 horas semanales",
+    "approvalTitle": "Aprobación en 48h",
+    "approvalNote": "Revisión ágil de atestados y títulos"
+  },
+  "faq": {
+    "eyebrow": "Preguntas Frecuentes",
+    "title": "Resolvemos tus dudas sobre el servicio",
+    "items": [
+      {
+        "question": "¿Cómo funciona el pago mediante SINPE Móvil?",
+        "answer": "Al seleccionar tu clase, la plataforma genera un número de confirmación y el teléfono oficial de recepción de fondos. Transfieres desde la app de tu banco y el sistema valida la acreditación en segundos sin comisiones adicionales."
+      },
+      {
+        "question": "¿Qué ocurre si necesito reprogramar o cancelar una sesión?",
+        "answer": "Puedes reprogramar sin penalización alguna con hasta 12 horas de anticipación directamente desde tu panel de estudiante. Si cancelas con tiempo, el saldo queda acreditado en tu monedero o devuelto a tu método original."
+      },
+      {
+        "question": "¿Las clases quedan grabadas y puedo descargarlas?",
+        "answer": "Sí. Todo el video en alta definición y los apuntes generados en la pizarra digital se guardan en tu repositorio personal con acceso ilimitado de por vida, ideal para tus repasos finales antes de los exámenes parciales."
+      },
+      {
+        "question": "¿Cómo aseguran la calidad y preparación del tutor?",
+        "answer": "Nuestro equipo revisa formalmente atestados ante el colegio profesional respectivo y valida el título en el registro de su institución, sea colegio o universidad. Además, contamos con la garantía de satisfacción durante los primeros 15 minutos de tutoría."
+      }
+    ]
+  },
+  "finalCta": {
+    "title": "Comienza a dominar tus cursos hoy mismo",
+    "description": "Elige a tu docente, selecciona la hora y asegura tu cupo en menos de 2 minutos.",
+    "primaryLabel": "Buscar Mi Tutor Ahora",
+    "primaryHref": "/tutores",
+    "secondaryLabel": "Explorar Paquetes para Exámenes",
+    "secondaryHref": "#disciplinas"
+  }
+}

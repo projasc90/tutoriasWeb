@@ -6,54 +6,56 @@ import { useState } from "react";
 
 import { MaterialIcon } from "@/components/material-icon";
 import { useAuth } from "@/hooks/use-auth";
+import { useLandingContent } from "@/hooks/use-landing-content";
+import type { LandingNav } from "@/lib/types/landing";
 
 /**
- * Ítems del header. `hash` apunta a secciones de la landing; `href` a rutas
- * reales. Separarlos evita anchors muertos cuando el header se reutiliza fuera
- * de la portada (paneles, /tutores, checkout) y enlaza "Buscar Tutores" al
- * directorio real en lugar del grid de destacados (que no siempre se renderiza).
+ * Header del producto. Los textos y enlaces del menú vienen de `chrome.nav`
+ * (configurables desde /admin/landing); se usa en ~16 páginas, así que cuando no
+ * se pasan por prop se leen del hook con los defaults embebidos — sin spinner ni
+ * layout shift.
+ *
+ * Los enlaces se separan por tipo: `#ancla` navega a una sección de la portada
+ * (desde otra ruta vuelve a `/` con el hash) y el resto son rutas reales.
  */
-const NAV_ITEMS: { label: string; href?: string; hash?: string }[] = [
-  { label: "Buscar Tutores", href: "/tutores" },
-  { label: "Cómo Funciona", hash: "como-funciona" },
-  { label: "Materias Populares", hash: "disciplinas" },
-  { label: "Conviértete en Tutor", href: "/postular" },
-];
 
 /**
  * Filtra el CTA de postulación para quienes ya no son audiencia del wizard:
  * tutores y admins logueados (el rol viene de la sesión, no del JWT crudo).
  */
-function visibleNavItems(role: string | null) {
+function visibleNavItems(nav: LandingNav, role: string | null) {
   if (role === "Tutor" || role === "Admin") {
-    return NAV_ITEMS.filter((item) => item.href !== "/postular");
+    return nav.items.filter((item) => item.href !== "/postular");
   }
-  return NAV_ITEMS;
+  return nav.items;
 }
 
-export function SiteHeader() {
+export function SiteHeader({ chrome }: { chrome?: LandingNav }) {
   const { state, logout } = useAuth();
+  const { content } = useLandingContent();
   const [panelOpen, setPanelOpen] = useState(false);
   const pathname = usePathname();
+  const nav = chrome ?? content.chrome.nav;
   const role = state.status === "authenticated" ? state.session.role : null;
-  const navItems = visibleNavItems(role);
+  const navItems = visibleNavItems(nav, role);
   const onHome = pathname === "/";
 
   /** Ancla en la portada; desde otra ruta vuelve a la landing con el hash. */
-  const hashHref = (hash: string) => (onHome ? `#${hash}` : `/#${hash}`);
+  const resolveHref = (href: string) =>
+    href.startsWith("#") ? (onHome ? href : `/${href}`) : href;
 
   return (
     <header className="sticky top-0 z-50 w-full border-b border-outline-variant/60 bg-background/80 backdrop-blur-md">
       <div className="mx-auto flex max-w-[1400px] items-center justify-between gap-6 px-6 py-4 lg:px-12">
-        <Logo />
+        <Logo brandLetter={nav.brandLetter} brandName={nav.brandName} />
         <nav
           aria-label="Navegación principal"
           className="hidden items-center gap-6 xl:flex"
         >
-          {navItems.map((item) => (
+          {navItems.map((item, index) => (
             <Link
-              key={item.label}
-              href={item.href ?? hashHref(item.hash!)}
+              key={`${item.label}-${index}`}
+              href={resolveHref(item.href ?? "#")}
               className="whitespace-nowrap text-on-surface-variant hover:text-on-surface transition-colors text-sm font-semibold tracking-tight"
             >
               {item.label}
@@ -63,13 +65,17 @@ export function SiteHeader() {
         <div className="flex items-center gap-3">
           {state.status === "authenticated" ? (
             <>
-              <PanelMenu open={panelOpen} onToggle={() => setPanelOpen((v) => !v)} />
+              <PanelMenu
+                open={panelOpen}
+                onToggle={() => setPanelOpen((v) => !v)}
+                panelLabel={nav.panelLabel}
+              />
               <button
                 type="button"
                 onClick={logout}
                 className="hidden whitespace-nowrap sm:inline-flex items-center px-4 py-2 text-on-surface-variant hover:text-on-surface transition-colors text-sm font-semibold"
               >
-                Cerrar sesión
+                {nav.logoutLabel}
               </button>
             </>
           ) : state.status === "anonymous" ? (
@@ -77,14 +83,14 @@ export function SiteHeader() {
               href="/login"
               className="hidden whitespace-nowrap sm:inline-flex items-center px-4 py-2 text-on-surface-variant hover:text-on-surface transition-colors text-sm font-semibold"
             >
-              Iniciar Sesión
+              {nav.loginLabel}
             </Link>
           ) : null}
           <Link
             href="/tutores"
             className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-primary px-4 py-2 text-on-primary text-sm font-semibold hover:bg-on-primary-fixed-variant transition-colors shadow-sm"
           >
-            Reservar un Tutor
+            {nav.ctaLabel}
           </Link>
         </div>
       </div>
@@ -92,24 +98,32 @@ export function SiteHeader() {
   );
 }
 
-function Logo() {
+function Logo({ brandLetter, brandName }: { brandLetter: string; brandName: string }) {
   return (
     <Link href="/" className="flex items-center gap-2.5">
       <span
         aria-hidden
         className="grid h-8 w-8 place-items-center rounded-md bg-gradient-to-br from-primary to-primary-container text-on-primary text-lg font-extrabold leading-none"
       >
-        T
+        {brandLetter}
       </span>
       <span className="text-headline-sm font-bold tracking-tight text-primary">
-        TutHoras
+        {brandName}
       </span>
     </Link>
   );
 }
 
 /** Rutas del panel según el rol del JWT (Estudiante | Tutor | Admin). */
-function PanelMenu({ open, onToggle }: { open: boolean; onToggle: () => void }) {
+function PanelMenu({
+  open,
+  onToggle,
+  panelLabel,
+}: {
+  open: boolean;
+  onToggle: () => void;
+  panelLabel: string;
+}) {
   const { state } = useAuth();
   const role = state.status === "authenticated" ? state.session.role : "Estudiante";
 
@@ -119,6 +133,7 @@ function PanelMenu({ open, onToggle }: { open: boolean; onToggle: () => void }) 
           { label: "Cola de pagos", href: "/admin/pagos", icon: "payments" },
           { label: "Aprobación de tutores", href: "/admin/tutores", icon: "verified" },
           { label: "Estudiantes", href: "/admin/estudiantes", icon: "groups" },
+          { label: "Contenido de inicio", href: "/admin/landing", icon: "web" },
           { label: "Reglas de reserva", href: "/admin/configuracion", icon: "tune" },
         ]
       : role === "Tutor"
@@ -143,7 +158,7 @@ function PanelMenu({ open, onToggle }: { open: boolean; onToggle: () => void }) 
         className="hidden sm:inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-surface-container-low px-3 py-2 text-on-surface text-sm font-semibold hover:bg-surface-container-high transition-colors"
       >
         <MaterialIcon name="dashboard" className="text-[20px] text-primary" />
-        Mi Panel
+        {panelLabel}
         <MaterialIcon name={open ? "arrow_drop_up" : "arrow_drop_down"} className="text-[18px]" />
       </button>
       {open && (

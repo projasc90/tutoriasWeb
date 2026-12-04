@@ -107,6 +107,10 @@ namespace AuraLearn.Infrastructure.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<Guid?>("BookingGroupId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("booking_group_id");
+
                     b.Property<DateTime?>("CancelledAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("cancelled_at");
@@ -189,9 +193,15 @@ namespace AuraLearn.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BookingGroupId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_reservations_group_confirmation")
+                        .HasFilter("booking_group_id IS NOT NULL AND confirmation_number IS NOT NULL");
+
                     b.HasIndex("ConfirmationNumber")
                         .IsUnique()
-                        .HasDatabaseName("ux_reservations_confirmation_number");
+                        .HasDatabaseName("ux_reservations_confirmation_number")
+                        .HasFilter("booking_group_id IS NULL");
 
                     b.HasIndex("IdempotencyKey")
                         .IsUnique()

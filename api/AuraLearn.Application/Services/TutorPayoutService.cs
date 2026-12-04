@@ -239,6 +239,31 @@ public class TutorPayoutService(
     }
 
     /// <summary>
+    /// Comprobante de un giro <b>limitado a su dueño</b>: el tutor autenticado solo
+    /// puede descargar los comprobantes de sus propias liquidaciones.
+    ///
+    /// Devuelve null tanto si el lote no existe como si pertenece a otro tutor: el
+    /// llamador debe responder 404 en ambos casos, para no revelar si un id ajeno
+    /// existe. No se reutiliza <see cref="GetComprobanteAsync"/> porque ese método
+    /// es para el Admin y no filtra por dueño.
+    /// </summary>
+    /// <param name="batchId">Lote solicitado.</param>
+    /// <param name="tutorUserId">Usuario del JWT (dueño del monedero del tutor).</param>
+    public async Task<PayoutProofInfo?> GetComprobanteForUserAsync(
+        Guid batchId, Guid tutorUserId, CancellationToken ct)
+    {
+        var detail = await payouts.GetBatchAsync(batchId, ct);
+        if (detail is null) return null;
+        if (detail.Batch.TutorUserId != tutorUserId) return null;
+        if (detail.Batch.ComprobanteStoragePath is null) return null;
+
+        return new PayoutProofInfo(
+            detail.Batch.ComprobanteStoragePath,
+            detail.Batch.ComprobanteContentType ?? "application/octet-stream",
+            detail.Batch.ComprobanteFileName ?? "comprobante");
+    }
+
+    /// <summary>
     /// Ganancias del tutor autenticado: pendiente de girar, total girado, saldo y
     /// sus giros. Cierra el P1 «el tutor no ve sus ingresos».
     /// </summary>

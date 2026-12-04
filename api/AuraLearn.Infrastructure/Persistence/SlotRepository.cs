@@ -1,6 +1,7 @@
 using AuraLearn.Application.Interfaces;
 using AuraLearn.Application.Services;
 using AuraLearn.Domain.Entities;
+using AuraLearn.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 
 namespace AuraLearn.Infrastructure.Persistence;
@@ -183,13 +184,36 @@ public class SlotRepository : ISlotRepository
         return final.OrderBy(s => s.StartAt).ToList();
     }
 
+    /// <summary>
+    /// «Próximo cupo» del catálogo: primera hora futura <b>sin reserva que bloquee</b>.
+    /// Antes solo filtraba por tiempo, así que podía anunciar una hora ya tomada.
+    /// </summary>
     public async Task<DateTime?> GetNextAvailableStartAsync(
         Guid tutorId, DateTime nowUtc, CancellationToken ct)
     {
         return await _db.Slots
             .Where(s => s.TutorId == tutorId && s.StartAt > nowUtc)
+            .Where(s => !_db.Reservations.Any(r =>
+                r.SlotId == s.Id &&
+                (r.Status == ReservationStatus.PendingPayment ||
+                 r.Status == ReservationStatus.Confirmed)))
             .OrderBy(s => s.StartAt)
             .Select(s => (DateTime?)s.StartAt)
             .FirstOrDefaultAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<Guid>> GetUnavailableSlotIdsAsync(
+        IReadOnlyList<Guid> slotIds, CancellationToken ct)
+    {
+        if (slotIds.Count == 0) return [];
+
+        return await _db.Reservations
+            .AsNoTracking()
+            .Where(r => slotIds.Contains(r.SlotId) &&
+                        (r.Status == ReservationStatus.PendingPayment ||
+                         r.Status == ReservationStatus.Confirmed))
+            .Select(r => r.SlotId)
+            .Distinct()
+            .ToListAsync(ct);
     }
 }

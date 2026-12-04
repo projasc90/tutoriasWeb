@@ -65,6 +65,46 @@ GET   /api/reviews/tutor/{tutorId}         → reseñas públicas paginadas
 
 **Reprogramación = cancelar + crear nueva** (decisión 2026-10-01): NO existe PATCH reschedule. La UI de /mis-tutorias ofrece "Reprogramar" que cancela (acreditando monedero si aplica) y navega al perfil del tutor para elegir nuevo horario. Razón: un reschedule in-place desincroniza el comprobante pagado (el nº de confirmación apunta a la reserva vieja).
 
+### Bloques de horas continuas (ADR-021)
+
+Reservar varias horas seguidas del mismo tutor con **un solo comprobante**:
+
+```
+POST /api/reservations/block
+  { slotIds: [a, b, c], idempotencyKey, useWalletBalance }
+  → 201 { group: { groupId, reservationIds, startAt, endAt, sessionCount, totalCrc } }
+  → 409 BLOCK_SLOT_ALREADY_RESERVED   (alguna hora tomada: no se crea NINGUNA)
+  → 422 BLOCK_NOT_CONTIGUOUS | BLOCK_MIXED_TUTORS | BLOCK_INVALID_COUNT
+```
+
+Reglas:
+- **Consecutivas obligatorias**: `ordered[i].EndAt == ordered[i+1].StartAt`. Sin
+  huecos ni solapes, y un solo tutor (es una tutoría extendida, no un carrito).
+- **Máximo 4** (`BookingBlockLimits.MaxSessions`, espejo `MAX_BLOCK_SESSIONS` en el motor).
+- **Persistencia atómica** (`TryAddRangeAsync` en transacción): el índice único
+  parcial `ux_reservations_active_slot` sigue decidiendo. Si otra reserva gana una
+  hora entre la validación y el guardado, se revierte todo y se compensa el débito.
+- **Un comprobante por bloque**: `confirmation_number` es único **por grupo**
+  (`ux_reservations_group_confirmation`) y solo único global para reservas sueltas.
+  El monto del comprobante se valida contra el **total**, no contra una sesión.
+- **Todo o nada también al decidir**: `DecideAsync` aprueba o rechaza el grupo entero.
+
+### El selector debe leer la disponibilidad real
+
+Nunca ofrecer una hora que el POST vaya a rechazar. La cadena de lectura debe cruzar
+con `reservations` (estados `PendingPayment`/`Confirmed`) **en el servidor**:
+
+```csharp
+// SlotAvailabilityService
+var all = await EnsureAheadAsync(...);
+var taken = await slots.GetUnavailableSlotIdsAsync(all.Select(s => s.Id).ToList(), ct);
+return all.Where(s => !taken.Contains(s.Id)).ToList();
+```
+
+Los estados terminales (`Expired`, `Cancelled`, `Rejected`, `Completed`) **no**
+bloquean: la hora vuelve a ofrecerse. Ojo también con `NextSlotAt` del catálogo:
+si no filtra por reservas, anuncia horas tomadas.
+
 ## Anti-patrones
 - Chequear disponibilidad solo en el frontend o con `SELECT` + `INSERT` sin constraint único.
 - Doble-booking por reintentos del cliente (idempotencia obligatoria por request ID).
@@ -83,4 +123,6 @@ GET   /api/reviews/tutor/{tutorId}         → reseñas públicas paginadas
 - [ ] Idempotencia por request
 - [ ] UTC en BD; zona en presentación
 - [ ] Reglas de 12h y cancelación con tests
+- [ ] El listado de slots filtra en el servidor las horas con reserva activa
+- [ ] Si hay bloques: consecutividad validada, 1..4 sesiones, persistencia atómica y un comprobante por grupo
 - [ ] `dotnet build && dotnet test` verde

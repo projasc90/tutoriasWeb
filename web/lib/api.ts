@@ -98,6 +98,10 @@ export type Reservation = {
   meetLink: string | null;
   /** Diagnóstico del último intento de crear el enlace (Admin y tutor dueño). */
   meetSyncError?: string | null;
+  /** Bloque de sesiones continuas al que pertenece (null si es suelta). */
+  bookingGroupId?: string | null;
+  /** Resumen del bloque: todas sus sesiones y el monto total a pagar. */
+  group?: BookingGroup | null;
   /** Solo presente en la respuesta 201 de creación. */
   paymentInfo?: PaymentInfo;
 };
@@ -919,13 +923,18 @@ export async function createPayout(
  *
  * El endpoint exige `Authorization: Bearer`, así que un `<a href>` plano
  * recibiría 401: se descarga el blob con el token y se abre vía object URL.
+ *
+ * `scope` decide la ruta: el Admin usa `/api/admin/payouts/...` y el tutor
+ * `/api/tutors/me/payouts/...` (que además filtra por dueño en el servidor).
  */
 export async function openPayoutComprobante(
   token: string,
   batchId: string,
+  scope: "admin" | "tutor" = "admin",
 ): Promise<{ ok: true } | { ok: false; error: string }> {
+  const base = scope === "admin" ? "/api/admin/payouts" : "/api/tutors/me/payouts";
   try {
-    const res = await fetch(`${BASE_URL}/api/admin/payouts/${batchId}/comprobante`, {
+    const res = await fetch(`${BASE_URL}${base}/${batchId}/comprobante`, {
       headers: { Authorization: `Bearer ${token}` },
     });
     if (res.status === 404) {
@@ -1422,6 +1431,80 @@ export async function fetchTutorSlots(
 
 export type CreateReservationPayload = { slotId: string; idempotencyKey: string; useWalletBalance?: boolean };
 export type SubmitComprobantePayload = { confirmationNumber: string; amountCrc: number; phone?: string | null };
+
+/**
+ * Bloque de sesiones continuas pagado con un solo comprobante SINPE.
+ * `totalCrc` es lo que debe transferir el estudiante; el backend lo recalcula
+ * sumando los precios de las sesiones del grupo.
+ */
+export type BookingGroup = {
+  groupId: string;
+  reservationIds: string[];
+  /** ISO UTC. */
+  startAt: string;
+  /** ISO UTC. */
+  endAt: string;
+  sessionCount: number;
+  totalCrc: number;
+};
+
+export type CreateBookingBlockPayload = {
+  /** Horas consecutivas (cualquier orden; el servidor las ordena). */
+  slotIds: string[];
+  idempotencyKey: string;
+  useWalletBalance?: boolean;
+};
+
+/**
+ * POST /api/reservations/block — reserva 1..4 horas continuas de un tutor con
+ * un solo pago. Todo o nada: si una hora está tomada, devuelve 409 y no crea nada.
+ */
+export async function createBookingBlock(
+  token: string,
+  payload: CreateBookingBlockPayload,
+): Promise<ApiResult<Reservation>> {
+  try {
+    const res = await fetch(`${BASE_URL}/api/reservations/block`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(payload),
+    });
+
+    if (res.status === 409) {
+      return {
+        ok: false,
+        error: "Alguna de las horas ya fue reservada. Actualiza los horarios e inténtalo de nuevo.",
+      };
+    }
+    if (res.status === 422) {
+      const body = (await res.json().catch(() => null)) as { error?: string } | null;
+      switch (body?.error) {
+        case "BLOCK_NOT_CONTIGUOUS":
+          return { ok: false, error: "Las sesiones deben ser horas consecutivas sin huecos." };
+        case "BLOCK_MIXED_TUTORS":
+          return { ok: false, error: "Todas las sesiones deben ser del mismo tutor." };
+        case "BLOCK_INVALID_COUNT":
+          return { ok: false, error: "Puedes reservar entre 1 y 4 sesiones continuas." };
+        default:
+          return { ok: false, error: "El bloque seleccionado ya no está disponible." };
+      }
+    }
+    if (res.status === 401) {
+      return { ok: false, error: "Tu sesión expiró. Vuelve a iniciar sesión." };
+    }
+    if (!res.ok) {
+      return { ok: false, error: "No se pudo crear la reserva. Inténtalo de nuevo." };
+    }
+
+    const data = (await res.json()) as Reservation;
+    return { ok: true, data };
+  } catch {
+    return { ok: false, error: "No se pudo conectar con el servidor" };
+  }
+}
 
 /** POST /api/reservations — crea reserva idempotente; devuelve 201 con PaymentInfo. */
 export async function createReservation(

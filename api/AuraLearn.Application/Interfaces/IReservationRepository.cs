@@ -42,4 +42,33 @@ public interface IReservationRepository
     /// <param name="payout">Crédito a insertar (neto de comisión).</param>
     Task CompleteWithPayoutAsync(
         Reservation reservation, WalletEntry payout, CancellationToken ct);
+
+    /// <summary>
+    /// Reservas de un bloque de sesiones continuas, ordenadas por hora de inicio.
+    /// Las usa el checkout (resumen del grupo), el comprobante y la decisión del Admin.
+    /// </summary>
+    Task<IReadOnlyList<Reservation>> GetByBookingGroupAsync(Guid bookingGroupId, CancellationToken ct);
+
+    /// <summary>
+    /// Reserva por clave de idempotencia incluyendo su grupo: un reintento del
+    /// cliente sobre un bloque debe devolver el bloque entero, no una sola sesión.
+    /// </summary>
+    Task<Reservation?> GetByBookingGroupKeyAsync(string idempotencyKey, CancellationToken ct);
+
+    /// <summary>
+    /// Inserta las N reservas del bloque en <b>una sola transacción</b>: si una hora
+    /// ya fue tomada por otro estudiante (el índice único parcial lo detecta al
+    /// guardar), no se persiste ninguna. Devuelve false en ese caso.
+    /// </summary>
+    Task<bool> TryAddRangeAsync(IReadOnlyList<Reservation> reservations, CancellationToken ct);
+
+    /// <summary>
+    /// Aplica una mutación a todas las reservas del bloque en una sola transacción
+    /// (subir comprobante, aprobar o rechazar): el bloque nunca queda a medio pagar.
+    /// Devuelve la lista ya mutada, ordenada por hora.
+    /// </summary>
+    Task<IReadOnlyList<Reservation>> MutateGroupAsync(
+        Guid bookingGroupId,
+        Action<IReadOnlyList<Reservation>> mutate,
+        CancellationToken ct);
 }

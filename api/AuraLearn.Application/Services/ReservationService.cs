@@ -108,6 +108,167 @@ public class ReservationService(
     }
 
     /// <summary>
+    /// Crea un bloque de sesiones <b>continuas</b> del mismo tutor pagadas con un
+    /// solo comprobante (ADR-021).
+    ///
+    /// Reglas: 1..<see cref="BookingBlockLimits.MaxSessions"/> slots, mismo tutor y
+    /// horas encadenadas (<c>EndAt[i] == StartAt[i+1]</c>). Todo va en una
+    /// transacción: si una hora está tomada, no se persiste ninguna.
+    /// </summary>
+    /// <param name="studentId">Estudiante autenticado.</param>
+    /// <param name="request">Slots, clave de idempotencia y pago con monedero.</param>
+    public async Task<ReservationResult<ReservationDto>> CreateBlockAsync(
+        Guid studentId, CreateBookingBlockRequest request, CancellationToken ct)
+    {
+        // 1. Idempotencia: un reintento devuelve el bloque existente (200).
+        var replay = await reservations.GetByBookingGroupKeyAsync(request.IdempotencyKey, ct);
+        if (replay is not null)
+            return ReservationResult<ReservationDto>.Found(
+                ToDto(replay, replay.Slot?.Tutor?.Name ?? "",
+                    replay.Slot?.StartAt ?? DateTime.MinValue,
+                    replay.Slot?.EndAt ?? DateTime.MinValue));
+
+        var requestedIds = request.SlotIds?.Distinct().ToList() ?? [];
+        if (requestedIds.Count < 1 || requestedIds.Count > BookingBlockLimits.MaxSessions)
+            return ReservationResult<ReservationDto>.Invalid();
+
+        // 2. Resolver slots y ordenarlos por hora.
+        var loaded = new List<Slot>();
+        foreach (var slotId in requestedIds)
+        {
+            var slot = await slots.GetByIdAsync(slotId, ct);
+            if (slot is null) return ReservationResult<ReservationDto>.NotFound();
+            loaded.Add(slot);
+        }
+        var ordered = loaded.OrderBy(s => s.StartAt).ToList();
+
+        // 3. Mismo tutor: un bloque es una sola sesión de tutoría extendida.
+        if (ordered.Select(s => s.TutorId).Distinct().Count() != 1)
+            return ReservationResult<ReservationDto>.Invalid();
+
+        // 4. Consecutividad: sin huecos ni solapes.
+        for (var i = 0; i < ordered.Count - 1; i++)
+        {
+            if (ordered[i].EndAt != ordered[i + 1].StartAt)
+                return ReservationResult<ReservationDto>.Invalid();
+        }
+
+        // 5. Todas las horas futuras (un bloque no puede empezar en el pasado).
+        var now = DateTime.UtcNow;
+        if (ordered[0].StartAt <= now)
+            return ReservationResult<ReservationDto>.Invalid();
+
+        var tutorUserId = ordered[0].Tutor.UserId;
+        if (tutorUserId == studentId)
+            return ReservationResult<ReservationDto>.Invalid();
+
+        // 6. Expiración perezosa de las horas que pudieran estar ocupadas, para no
+        //    rechazar un bloque por una reserva que ya debía haber expirado.
+        foreach (var slot in ordered)
+        {
+            var active = await reservations.GetActiveBySlotAsync(slot.Id, ct);
+            if (active is not null && await TryExpireIfDueAsync(active, ct))
+                active = null;
+            if (active is not null)
+                return ReservationResult<ReservationDto>.Conflict();
+        }
+
+        var paymentWindow = TimeSpan.FromMinutes(
+            (await bookingRules.GetAsync(ct))?.PaymentWindowMinutes
+                ?? BookingRulesDefaults.PaymentWindowMinutes);
+
+        var groupId = Guid.NewGuid();
+        var groupReservations = ordered.Select(slot => new Reservation
+        {
+            Id = Guid.NewGuid(),
+            SlotId = slot.Id,
+            StudentId = studentId,
+            Status = ReservationStatus.PendingPayment,
+            PriceCrc = slot.Tutor.PriceCrc,
+            IdempotencyKey = request.IdempotencyKey,
+            BookingGroupId = groupId,
+            ExpiresAt = now.Add(paymentWindow),
+            CreatedAt = now,
+        }).ToList();
+
+        var total = groupReservations.Sum(r => r.PriceCrc);
+
+        // 7. Pago con monedero: solo si el saldo cubre el TOTAL del bloque. No se
+        //    hace un pago parcial (parte monedero, parte SINPE) para no dejar el
+        //    bloque con dos comprobantes distintos.
+        var paidWithWallet = false;
+        if (request.UseWalletBalance && total > 0)
+        {
+            // El débito se ancla a la primera reserva del grupo (el ledger exige una).
+            paidWithWallet = await wallet.TryDebitAsync(studentId, total, groupReservations[0].Id, ct);
+            if (paidWithWallet)
+            {
+                foreach (var r in groupReservations)
+                {
+                    r.Status = ReservationStatus.Confirmed;
+                    r.ConfirmedAt = now;
+                }
+            }
+        }
+
+        // 8. Persistencia atómica: el índice único parcial decide si hay conflicto.
+        if (!await reservations.TryAddRangeAsync(groupReservations, ct))
+        {
+            // El débito (si lo hubo) quedó registrado con un reservation_id que no
+            // existe: se compensa devolviendo el importe al monedero.
+            if (paidWithWallet)
+            {
+                await wallet.AddAsync(new WalletEntry
+                {
+                    Id = Guid.NewGuid(),
+                    UserId = studentId,
+                    AmountCrc = total,
+                    Reason = WalletEntryReason.CancellationCredit,
+                    ReservationId = groupReservations[0].Id,
+                    CreatedAt = DateTime.UtcNow,
+                }, ct);
+            }
+            return ReservationResult<ReservationDto>.Conflict();
+        }
+
+        // 9. Meet por cada sesión confirmada (best-effort, nunca tumba la reserva).
+        if (paidWithWallet)
+        {
+            foreach (var r in groupReservations)
+            {
+                var slot = ordered.First(s => s.Id == r.SlotId);
+                await meetCoordinator.TryEnsureAsync(r, ct, slot);
+            }
+        }
+
+        var first = ordered[0];
+        var groupDto = new BookingGroupDto(
+            groupId,
+            groupReservations.Select(r => r.Id).ToList(),
+            first.StartAt,
+            ordered[^1].EndAt,
+            ordered.Count,
+            total);
+
+        if (paidWithWallet)
+        {
+            var paidDto = ToDto(groupReservations[0], first.Tutor.Name, first.StartAt, first.EndAt)
+                with { Group = groupDto };
+            return ReservationResult<ReservationDto>.Created(paidDto);
+        }
+
+        var paymentInfo = new PaymentInfoDto(
+            ReceptorPhone: sinpe.ReceptorPhone,
+            AmountCrc: total,
+            Currency: "CRC",
+            ExpiresAt: groupReservations[0].ExpiresAt);
+
+        var dto = ToDto(groupReservations[0], first.Tutor.Name, first.StartAt, first.EndAt, paymentInfo)
+            with { Group = groupDto };
+        return ReservationResult<ReservationDto>.Created(dto);
+    }
+
+    /// <summary>
     /// El estudiante sube un comprobante SINPE. Se valida monto/receptor/ventana
     /// automáticamente; la aprobación/rechazo lo decide el Admin después (cola de pagos).
     /// </summary>
@@ -124,6 +285,15 @@ public class ReservationService(
         if (!ReservationStateMachine.CanSubmitComprobante(reservation.Status))
             return ReservationResult<ReservationDto>.Conflict();
 
+        // En un bloque el comprobante cubre el TOTAL de sus sesiones; el monto
+        // esperado deja de ser el precio de esta reserva concreta.
+        var groupSessions = reservation.BookingGroupId is { } gid
+            ? await reservations.GetByBookingGroupAsync(gid, ct)
+            : null;
+        var expectedAmount = groupSessions is { Count: > 0 }
+            ? groupSessions.Sum(r => r.PriceCrc)
+            : reservation.PriceCrc;
+
         // ¿Comprobante ya usado en otra reserva? (idempotencia del nº de confirmación)
         var existingByConf = await reservations.GetByConfirmationNumberAsync(request.ConfirmationNumber, ct);
         if (existingByConf is not null && existingByConf.Id != reservationId)
@@ -138,13 +308,34 @@ public class ReservationService(
             ReservationPhone: sinpe.ReceptorPhone,
             WindowStart: reservation.CreatedAt,
             WindowEnd: reservation.ExpiresAt,
-            PriceCrc: reservation.PriceCrc,
+            PriceCrc: expectedAmount,
             ComprobanteSubmittedAt: DateTime.UtcNow,
             Phone: request.Phone);
 
         var validation = comprobanteValidator.Validate(dto);
         if (!validation.IsValid)
             return ReservationResult<ReservationDto>.Invalid();
+
+        // Un bloque comparte un único comprobante por el TOTAL de sus sesiones:
+        // se escribe en todas en una sola transacción para que no quede a medias.
+        if (reservation.BookingGroupId is { } groupId)
+        {
+            var group = await reservations.MutateGroupAsync(groupId, g =>
+            {
+                foreach (var r in g)
+                {
+                    r.ConfirmationNumber = request.ConfirmationNumber;
+                    r.ComprobanteAmountCrc = request.AmountCrc;
+                    r.ComprobantePhone = request.Phone;
+                    r.ComprobanteSubmittedAt = DateTime.UtcNow;
+                }
+            }, ct);
+
+            var head = group.FirstOrDefault(x => x.Id == reservationId) ?? group[0];
+            return ReservationResult<ReservationDto>.Found(
+                ToDto(head, slot?.Tutor.Name ?? "", slot?.StartAt ?? DateTime.MinValue,
+                    slot?.EndAt ?? DateTime.MinValue));
+        }
 
         reservation.ConfirmationNumber = request.ConfirmationNumber;
         reservation.ComprobanteAmountCrc = request.AmountCrc;
@@ -176,6 +367,45 @@ public class ReservationService(
 
         if (decision == "reject" && string.IsNullOrWhiteSpace(reason))
             return ReservationResult<ReservationDto>.Invalid();
+
+        // Un bloque se aprueba o rechaza entero: dejarlo a medias haría que el
+        // estudiante pagara sesiones que el Admin no liberó (o al revés).
+        if (reservation.BookingGroupId is { } groupId)
+        {
+            var group = await reservations.MutateGroupAsync(groupId, g =>
+            {
+                foreach (var r in g)
+                {
+                    if (!ReservationStateMachine.CanDecide(r.Status)) continue;
+
+                    if (decision == "approve")
+                    {
+                        r.Status = ReservationStatus.Confirmed;
+                        r.ConfirmedAt = DateTime.UtcNow;
+                    }
+                    else
+                    {
+                        r.Status = ReservationStatus.Rejected;
+                        r.DecisionReason = reason;
+                    }
+                }
+            }, ct);
+
+            foreach (var r in group)
+            {
+                if (decision == "approve")
+                    await meetCoordinator.TryEnsureAsync(r, ct);
+                else
+                    await meetCoordinator.TryDeleteAsync(r, ct);
+            }
+
+            var groupHead = group.FirstOrDefault(x => x.Id == reservationId) ?? group[0];
+            var headSlot = await slots.GetByIdAsync(groupHead.SlotId, ct);
+            return ReservationResult<ReservationDto>.Decided(
+                ToDto(groupHead, headSlot?.Tutor.Name ?? "",
+                    headSlot?.StartAt ?? DateTime.MinValue,
+                    headSlot?.EndAt ?? DateTime.MinValue));
+        }
 
         if (decision == "approve")
         {
@@ -290,8 +520,29 @@ public class ReservationService(
         await TryExpireIfDueAsync(reservation, ct);
 
         var slot = await slots.GetByIdAsync(reservation.SlotId, ct);
-        return ReservationResult<ReservationDto>.Found(
-            ToDto(reservation, slot?.Tutor.Name ?? "", slot?.StartAt ?? DateTime.MinValue, slot?.EndAt ?? DateTime.MinValue));
+        var dto = ToDto(reservation, slot?.Tutor.Name ?? "", slot?.StartAt ?? DateTime.MinValue, slot?.EndAt ?? DateTime.MinValue);
+
+        // Checkout de un bloque: el estudiante debe ver todas las sesiones y el
+        // monto total que tiene que transferir en un único comprobante.
+        if (reservation.BookingGroupId is { } groupId)
+        {
+            var group = await reservations.GetByBookingGroupAsync(groupId, ct);
+            if (group.Count > 0)
+            {
+                dto = dto with
+                {
+                    Group = new BookingGroupDto(
+                        groupId,
+                        group.Select(g => g.Id).ToList(),
+                        group[0].Slot.StartAt,
+                        group[^1].Slot.EndAt,
+                        group.Count,
+                        group.Sum(g => g.PriceCrc)),
+                };
+            }
+        }
+
+        return ReservationResult<ReservationDto>.Found(dto);
     }
 
     /// <summary>Saldo del monedero del estudiante.</summary>
@@ -451,5 +702,9 @@ public class ReservationService(
             r.Student?.FullName ?? "", startAt, endAt,
             r.Status, r.PriceCrc, r.ExpiresAt, r.ConfirmationNumber,
             r.DecisionReason, r.CreatedAt, r.MeetLink)
-        { PaymentInfo = paymentInfo, MeetSyncError = r.MeetSyncError };
+        {
+            PaymentInfo = paymentInfo,
+            MeetSyncError = r.MeetSyncError,
+            BookingGroupId = r.BookingGroupId,
+        };
 }

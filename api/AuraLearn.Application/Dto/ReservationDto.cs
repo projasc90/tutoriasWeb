@@ -36,7 +36,31 @@ public record ReservationDto(
     /// Solo se rellena para Admin y tutor dueño; el estudiante no lo necesita.
     /// </summary>
     public string? MeetSyncError { get; init; }
+
+    /// <summary>
+    /// Bloque de sesiones continuas al que pertenece la reserva (null si es suelta).
+    /// Todas las reservas de un bloque comparten comprobante y se confirman juntas.
+    /// </summary>
+    public Guid? BookingGroupId { get; init; }
+
+    /// <summary>
+    /// Resumen del bloque para el checkout: todas sus reservas y el monto total a
+    /// transferir. Solo se rellena cuando <see cref="BookingGroupId"/> no es null.
+    /// </summary>
+    public BookingGroupDto? Group { get; init; }
 }
+
+/// <summary>Bloque de sesiones continuas visto desde el checkout.</summary>
+/// <param name="ReservationIds">Todas las reservas del bloque, en orden de hora.</param>
+/// <param name="TotalCrc">Monto que debe cubrir el único comprobante SINPE.</param>
+/// <param name="SessionCount">Número de sesiones del bloque.</param>
+public record BookingGroupDto(
+    Guid GroupId,
+    IReadOnlyList<Guid> ReservationIds,
+    DateTime StartAt,
+    DateTime EndAt,
+    int SessionCount,
+    int TotalCrc);
 
 /// <summary>
 /// Solicitud de creación de reserva (idempotente por clave).
@@ -44,6 +68,46 @@ public record ReservationDto(
 /// si no alcanza, cae automáticamente al flujo SINPE normal.
 /// </summary>
 public record CreateReservationRequest(Guid SlotId, string IdempotencyKey, bool UseWalletBalance = false);
+
+/// <summary>
+/// Solicitud de un bloque de sesiones <b>continuas</b> del mismo tutor, pagadas
+/// con un solo comprobante SINPE (ADR-021).
+/// </summary>
+/// <param name="SlotIds">Horas consecutivas, en cualquier orden; el servidor las ordena.</param>
+/// <param name="IdempotencyKey">Reintentos del cliente con la misma clave devuelven el bloque.</param>
+/// <param name="UseWalletBalance">
+/// Si el saldo cubre el <b>total</b> del bloque se paga entero del monedero; si no,
+/// cae a SINPE del total (nunca a un pago parcial).
+/// </param>
+public record CreateBookingBlockRequest(
+    IReadOnlyList<Guid> SlotIds,
+    string IdempotencyKey,
+    bool UseWalletBalance = false);
+
+/// <summary>Códigos de error de los bloques de sesiones continuas.</summary>
+public static class BookingBlockErrors
+{
+    /// <summary>Sin slots o más de los permitidos.</summary>
+    public const string InvalidCount = "BLOCK_INVALID_COUNT";
+
+    /// <summary>Las horas no son consecutivas (hay un hueco entre dos sesiones).</summary>
+    public const string NotContiguous = "BLOCK_NOT_CONTIGUOUS";
+
+    /// <summary>Los slots pertenecen a tutores distintos.</summary>
+    public const string MixedTutors = "BLOCK_MIXED_TUTORS";
+
+    /// <summary>Alguna de las horas ya tiene una reserva activa.</summary>
+    public const string SlotAlreadyReserved = "BLOCK_SLOT_ALREADY_RESERVED";
+
+    /// <summary>Alguna de las horas ya pasó.</summary>
+    public const string SlotInPast = "BLOCK_SLOT_IN_PAST";
+}
+
+/// <summary>Máximo de sesiones continuas por bloque (fijado en código).</summary>
+public static class BookingBlockLimits
+{
+    public const int MaxSessions = 4;
+}
 
 /// <summary>Solicitud de comprobante SINPE.</summary>
 public record SubmitComprobanteRequest(string ConfirmationNumber, int AmountCrc, string? Phone);

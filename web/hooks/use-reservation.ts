@@ -10,9 +10,11 @@
 import { useEffect, useState, useCallback } from "react";
 import {
   cancelReservation,
+  createBookingBlock,
   createReservation,
   fetchReservation,
   submitComprobante,
+  type CreateBookingBlockPayload,
   type CreateReservationPayload,
   type Reservation,
   type SubmitComprobantePayload,
@@ -37,6 +39,16 @@ export function useReservation() {
     return result;
   }, []);
 
+  /** Bloque de horas consecutivas (1..4) pagadas con un solo comprobante. */
+  const createBlock = useCallback(async (token: string, payload: CreateBookingBlockPayload) => {
+    setState({ status: "loading" });
+    const result = await createBookingBlock(token, payload);
+    setState(result.ok
+      ? { status: "success", data: result.data }
+      : { status: "error", error: result.error });
+    return result;
+  }, []);
+
   const submitComprobante_ = useCallback(async (token: string, reservationId: string, payload: SubmitComprobantePayload) => {
     setState({ status: "loading" });
     const result = await submitComprobante(token, reservationId, payload);
@@ -55,7 +67,7 @@ export function useReservation() {
     return result;
   }, []);
 
-  return { state, reset, create, submitComprobante: submitComprobante_, cancel };
+  return { state, reset, create, createBlock, submitComprobante: submitComprobante_, cancel };
 }
 
 /**

@@ -25,4 +25,15 @@ public interface ISlotRepository
 
     /// <summary>Primer slot futuro disponible de un tutor (para NextSlotAt del catálogo).</summary>
     Task<DateTime?> GetNextAvailableStartAsync(Guid tutorId, DateTime nowUtc, CancellationToken ct);
+
+    /// <summary>
+    /// Ids de los slots que ya <b>no</b> se pueden reservar porque tienen una
+    /// reserva que bloquea el horario (<c>PendingPayment</c> o <c>Confirmed</c>:
+    /// la misma condición del índice único parcial <c>ux_reservations_active_slot</c>).
+    ///
+    /// Se consulta con la lista de slots a mostrar y el resultado se resta en el
+    /// servicio: así el selector no ofrece horas que el POST rechazaría con 409.
+    /// </summary>
+    Task<IReadOnlyList<Guid>> GetUnavailableSlotIdsAsync(
+        IReadOnlyList<Guid> slotIds, CancellationToken ct);
 }

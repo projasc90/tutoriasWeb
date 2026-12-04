@@ -38,7 +38,7 @@ export default function TutorDetailPage() {
   const reservation = useReservation();
 
   const [selectedSubject, setSelectedSubject] = useState<string | null>(null);
-  const [selectedSlotId, setSelectedSlotId] = useState<string | null>(null);
+  const [selectedSlotIds, setSelectedSlotIds] = useState<string[]>([]);
   const [wallet, setWallet] = useState<number | null>(null);
   const [payWithWallet, setPayWithWallet] = useState(false);
   // Slot pendiente de preseleccionar tras volver del login (?slot=...)
@@ -78,7 +78,7 @@ export default function TutorDetailPage() {
     void (async () => {
       await Promise.resolve();
       if (!cancelled) {
-        setSelectedSlotId(pendingSlotId);
+        setSelectedSlotIds([pendingSlotId]);
         setPendingSlotId(null);
       }
     })();
@@ -88,6 +88,14 @@ export default function TutorDetailPage() {
   }, [pendingSlotId, slotsState]);
 
   const slots: Slot[] = slotsState.status === "success" ? slotsState.data : [];
+
+  // Alterna una hora. El motor deshabilita las que romperían la continuidad, así
+  // que aquí basta con marcar/desmarcar.
+  const onToggleSlot = (id: string) => {
+    setSelectedSlotIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
+    );
+  };
 
   const initials = useMemo(() => {
     if (!tutor) return "";
@@ -101,15 +109,18 @@ export default function TutorDetailPage() {
   }, [tutor]);
 
   const onReserve = async () => {
-    if (!selectedSlotId || !token || !userId) return;
-    const idempotencyKey = `slot-${selectedSlotId}-student-${userId}-${Date.now()}`;
-    const result = await reservation.create(token, {
-      slotId: selectedSlotId,
+    if (selectedSlotIds.length === 0 || !token || !userId) return;
+
+    // Una sola hora también va por el endpoint de bloque: así hay un único
+    // camino de creación (y de pago) en el cliente.
+    const idempotencyKey = `block-${selectedSlotIds.join("-")}-student-${userId}-${Date.now()}`;
+    const result = await reservation.createBlock(token, {
+      slotIds: selectedSlotIds,
       idempotencyKey,
       useWalletBalance: payWithWallet || undefined,
     });
     if (result.ok) {
-      // Pagado con saldo: la reserva nace Confirmed → directo al panel
+      // Pagado con saldo: las reservas nacen Confirmed → directo al panel
       if (result.data.status === "Confirmed") {
         router.push("/estudiante/reservas");
       } else {
@@ -345,8 +356,8 @@ export default function TutorDetailPage() {
               <BookingEngine
                 tutorName={tutor.name}
                 slots={slots}
-                selectedSlotId={selectedSlotId}
-                onSelectSlot={setSelectedSlotId}
+                selectedSlotIds={selectedSlotIds}
+                onToggleSlot={onToggleSlot}
                 priceCrc={tutor.priceCrc}
                 wallet={wallet}
                 payWithWallet={payWithWallet}
@@ -358,7 +369,7 @@ export default function TutorDetailPage() {
                 loginHref={
                   isAnonymous
                     ? `/login?redirect=${encodeURIComponent(`/tutores/${tutorId}`)}` +
-                      (selectedSlotId ?? pendingSlotId ? `&slot=${selectedSlotId ?? pendingSlotId}` : "")
+                      (selectedSlotIds[0] ?? pendingSlotId ? `&slot=${selectedSlotIds[0] ?? pendingSlotId}` : "")
                     : null
                 }
               />

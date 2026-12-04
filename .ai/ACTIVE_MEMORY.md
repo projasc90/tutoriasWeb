@@ -9,59 +9,38 @@ maxLines: 120
 
 > Máximo 5 entradas. La más reciente arriba con detalle; las anteriores en tabla compacta.
 
-## Sprint actual — Panel Admin + liquidación al tutor (0.23.0)
+## Sprint actual — Bloques de sesiones continuas + comprobantes del tutor (0.24.0)
 
-**Periodo:** 2026-12-03 · **frontend 0.23.0** · **ADR-019 / ADR-020** · `docs/plans/2026-12-03-admin-panel-payouts/`
+**Periodo:** 2026-12-03 · **frontend 0.24.0** · **ADR-021** · `docs/plans/2026-12-03-booking-blocks-tutor-proofs/`
 
 ### Hecho
-- **Menú del Admin en dos grupos:** «Administración» (Pagos · Tutores · Usuarios ·
-  Liquidaciones · Contenido · Reglas) y «Mi panel de tutor», este **solo si el Admin tiene
-  fila `Tutor`** (sonda `useHasTutorProfile`, cacheada por token). `app/admin/layout.tsx`
-  + `AdminSubnav` centralizan el chrome.
-- **Admin como tutor funciona de verdad:** `AvailabilityController` es `"Tutor,Admin"`,
-  `GetTutorSessions`/`Complete` aceptan `IsInRole("Admin")` y el guard de
-  `/tutor/disponibilidad` también. La propiedad se sigue validando con `Slot.Tutor.UserId`.
-- **Cuentas desactivables:** `users.is_active` (default true) + `deactivated_at` +
-  `deactivation_reason`. Desactivar → **403 `ACCOUNT_DISABLED`** al loguear (la contraseña
-  se verifica **antes** del estado para no revelar cuentas), **JWT revocado** en
-  `OnTokenValidated` con caché de **30 s** (`AccountStatusCache`), tutor fuera del catálogo
-  y `/tutores/{id}` → 404. Reactivable. Invariantes: `USER_CANNOT_DEACTIVATE_SELF`,
-  `USER_LAST_ADMIN_ACTIVE_REQUIRED`.
-- **Edición:** `/admin/usuarios` (con `/admin/estudiantes` → redirect) edita nombre y rol,
-  y abre `TutorEditDialog` para el perfil profesional. **El email no se toca** (llave de
-  Google). Endpoints nuevos: `PATCH /api/admin/users/{id}`, `GET|PUT /api/admin/tutors`.
-- **Comisión:** `booking_rules.platform_commission_percent` (0-50, default **10 %**),
-  editable en `/admin/configuracion`; se aplica al completar y **no se recalcula** en
-  sesiones ya completadas.
-- **Bug crítico corregido:** `CompleteAsync` acreditaba el **100 %** en **dos
-  `SaveChanges` sin transacción**. Ahora `CalculateNetPayout` + `CompleteWithPayoutAsync`
-  (una transacción) y el índice único parcial `ux_wallet_entries_tutor_payout_reservation`
-  como guardián real contra el doble pago.
-- **Liquidación por lotes:** `tutor_payout_batches` (nº de confirmación **único**, monto,
-  teléfono, comprobante, notas, admin) + `tutor_payout_items` (una reserva por lote) +
-  `wallet_entries.payout_batch_id` + `WalletEntryReason.PayoutTransfer = 4`.
-  `TutorPayoutService` recalcula el total **del ledger**, valida el comprobante con
-  `GetInfoAsync`, exige `AmountCrc == total` (`expectedAmountCrc`) y ejecuta lote + líneas
-  + débito en una transacción con `FOR UPDATE`.
-- **UI:** `/admin/liquidaciones` (tabs, agrupación por tutor, selección múltiple, total
-  reactivo, `PayoutDialog` con adjunto obligatorio, historial con descarga autenticada) y
-  tarjeta de **Ganancias** en `/tutor/sesiones` (`GET /api/tutors/me/payouts`).
+- **Tutor ve sus comprobantes:** `GET /api/tutors/me/payouts/{id}/comprobante` con
+  verificación de propiedad (`GetComprobanteForUserAsync`). Sección «Liquidaciones
+  recibidas» en `/tutor/sesiones` — los datos llegaban al cliente y nunca se pintaban.
+- **Cards rellenas:** Pendiente `bg-primary`, Girado `bg-success`, Saldo
+  `bg-inverse-surface`. Nuevo token **`--success #146c2e`** (el tema MD3 no tenía verde).
+- **Slots libres reales:** la lectura nunca cruzaba con `reservations`; ahora
+  `GetUnavailableSlotIdsAsync` + `GetBookableAsync` descartan `PendingPayment`/`Confirmed`.
+  También se corrigió `GetNextAvailableStartAsync` (anunciaba horas tomadas en el catálogo).
+- **Pack 4 Sesiones eliminado** (era una card muerta sin backend).
+- **Bloques continuos:** 1-4 horas consecutivas del mismo tutor con **un solo comprobante**.
+  `reservations.booking_group_id`; único de `confirmation_number` **parcial por grupo**.
+  `POST /api/reservations/block`, persistencia atómica y `DecideAsync` sobre el grupo.
 
 ### Decidido
-- El botón del header **no cambia**: ya muestra nombre + rol.
-- Sin recálculo retroactivo de la comisión; sin cancelación automática de reservas al
-  desactivar un tutor; el archivo del comprobante **sí** es obligatorio en el giro.
+- Un comprobante cubre el bloque entero; el monedero solo paga si cubre el **total**.
+- Máximo 4 horas, en código (`BookingBlockLimits` / `MAX_BLOCK_SESSIONS`).
+- Una sola hora también pasa por `/block`: un único camino de creación.
 
 ### Pendiente
-- Smoke manual con API+BD: desactivar → 403 + revocación ≤30 s; girar 2 sesiones → el
-  monedero baja el total y el segundo intento da 422.
-- Deuda: el comprobante **del estudiante** sigue sin subida de archivo; no hay worker que
-  cierre sesiones (el tutor debe pulsar «Completar» para que haya algo que girar).
+- Cancelar una sola sesión de un bloque no está contemplado.
+- La compensación de una carrera usa `CancellationCredit` como motivo prestado.
 
 ## Entradas anteriores
 
 | Versión | Tema | ADR / plan |
 |---|---|---|
+| 0.23.0 | Panel Admin: cuentas desactivables, comisión y liquidación al tutor | ADR-019/020 · `2026-12-03-admin-panel-payouts/` |
 | 0.22.1 | CORS multi-origen (`www` es origen distinto; preflight en el edge) | ADR-009 · `2026-12-03-cors-multiorigen/` |
 | 0.22.0 | Foto de Google en `users.photo_url` + `UserMenu` + rejilla de sesiones | ADR-018 · `2026-12-03-header-auth-sessions-grid/` |
 | 0.21.0 | Google Meet por reserva (cuenta de plataforma, al confirmar pago) | ADR-017 · `2026-12-02-google-meet-sessions/` |

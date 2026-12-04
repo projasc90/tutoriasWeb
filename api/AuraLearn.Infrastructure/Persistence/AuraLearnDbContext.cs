@@ -150,6 +150,7 @@ public class AuraLearnDbContext(DbContextOptions<AuraLearnDbContext> options) : 
             entity.Property(r => r.IdempotencyKey).HasColumnName("idempotency_key").HasMaxLength(100).IsRequired();
             entity.Property(r => r.ExpiresAt).HasColumnName("expires_at");
             entity.Property(r => r.ConfirmationNumber).HasColumnName("confirmation_number").HasMaxLength(100);
+            entity.Property(r => r.BookingGroupId).HasColumnName("booking_group_id");
             entity.Property(r => r.ComprobanteAmountCrc).HasColumnName("comprobante_amount_crc");
             entity.Property(r => r.ComprobantePhone).HasColumnName("comprobante_phone").HasMaxLength(20);
             entity.Property(r => r.ComprobanteSubmittedAt).HasColumnName("comprobante_submitted_at");
@@ -165,8 +166,24 @@ public class AuraLearnDbContext(DbContextOptions<AuraLearnDbContext> options) : 
             entity.Property(r => r.MeetCreatedAt).HasColumnName("meet_created_at");
             entity.Property(r => r.MeetSyncError).HasColumnName("meet_sync_error").HasMaxLength(500);
 
-            // Invariante: un nº de confirmación SINPE es irrepetible (idempotencia de acreditación)
-            entity.HasIndex(r => r.ConfirmationNumber).IsUnique().HasDatabaseName("ux_reservations_confirmation_number");
+            // Invariante: un nº de confirmación SINPE es irrepetible **por pago**.
+            // Una reserva suelta sigue teniendo el nº único de siempre; un bloque de
+            // sesiones continuas comparte un único comprobante entre sus N reservas,
+            // así que el nº solo es único dentro del grupo (ver índice por grupo).
+            entity.HasIndex(r => r.ConfirmationNumber)
+                .IsUnique()
+                .HasDatabaseName("ux_reservations_confirmation_number")
+                .HasFilter("booking_group_id IS NULL");
+
+            // Un bloque = un comprobante: el nº no puede repetirse dentro del grupo.
+            // Índice único parcial (solo filas de bloque ya pagadas). Nota: EF fusiona
+            // dos HasIndex sobre la misma propiedad, así que este único índice cumple
+            // también las consultas «todas las reservas del grupo» (búsqueda por
+            // booking_group_id) y no hace falta un índice no único adicional.
+            entity.HasIndex(r => r.BookingGroupId)
+                .IsUnique()
+                .HasDatabaseName("ux_reservations_group_confirmation")
+                .HasFilter("booking_group_id IS NOT NULL AND confirmation_number IS NOT NULL");
 
             // Invariante: idempotencia de creación por request del cliente
             entity.HasIndex(r => r.IdempotencyKey).IsUnique().HasDatabaseName("ux_reservations_idempotency_key");

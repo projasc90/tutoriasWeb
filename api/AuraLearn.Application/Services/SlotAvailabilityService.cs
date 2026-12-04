@@ -29,4 +29,29 @@ public class SlotAvailabilityService(ISlotRepository slots)
 
         return await slots.EnsureAheadInRangeAsync(tutorIds, from, toUtc, ct);
     }
+
+    /// <summary>
+    /// Slots del rango que un estudiante puede reservar de verdad: ensure-ahead +
+    /// descarte de las horas con reserva que bloquea el slot.
+    ///
+    /// Antes el selector pintaba todos los slots y el conflicto aparecía al enviar
+    /// (409). El descarte va aquí y no en el cliente para que el conteo «libres»
+    /// sea real y para no exponer horarios que las reglas de exclusividad van a
+    /// rechazar. Los estados terminales (<c>Expired</c>, <c>Cancelled</c>,
+    /// <c>Rejected</c>, <c>Completed</c>) no bloquean: esas horas vuelven a ofrecerse.
+    /// </summary>
+    public async Task<IReadOnlyList<Slot>> GetBookableAsync(
+        IReadOnlyList<Guid> tutorIds, DateTime fromUtc, DateTime toUtc, CancellationToken ct)
+    {
+        var all = await EnsureAheadAsync(tutorIds, fromUtc, toUtc, ct);
+        if (all.Count == 0)
+            return all;
+
+        var taken = await slots.GetUnavailableSlotIdsAsync(all.Select(s => s.Id).ToList(), ct);
+        if (taken.Count == 0)
+            return all;
+
+        var takenSet = taken.ToHashSet();
+        return all.Where(s => !takenSet.Contains(s.Id)).ToList();
+    }
 }

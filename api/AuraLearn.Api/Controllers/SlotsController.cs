@@ -16,11 +16,15 @@ public class SlotsController(
     IBookingRulesRepository bookingRules) : ControllerBase
 {
     /// <summary>
-    /// Slots disponibles de un tutor en un rango [from, to) UTC.
+    /// Slots <b>reservables</b> de un tutor en un rango [from, to) UTC.
     /// Ensure-ahead (ADR-005): antes de responder, genera y persiste
     /// idempotentemente los slots faltantes del tutor en el rango.
     /// Sin rango explícito, el horizonte usa la ventana máxima definida por el
     /// Admin (default 14 días).
+    ///
+    /// Las horas con reserva que bloquea el slot (PendingPayment / Confirmed) se
+    /// excluyen aquí: el selector no debe ofrecer un horario que el POST
+    /// rechazaría con 409.
     /// </summary>
     [HttpGet]
     [AllowAnonymous] // el catálogo es público; la reserva requiere auth
@@ -36,7 +40,7 @@ public class SlotsController(
             ?? BookingRulesDefaults.BookingHorizonDays;
         var toUtc = to ?? now.AddDays(horizonDays);
 
-        var slots = await availability.EnsureAheadAsync([tutorId], fromUtc, toUtc, ct);
+        var slots = await availability.GetBookableAsync([tutorId], fromUtc, toUtc, ct);
         return Ok(SlotQueryService.ToDtos(slots));
     }
 }

@@ -56,6 +56,10 @@
   --color-on-tertiary-fixed: var(--on-tertiary-fixed);
   --color-on-tertiary-fixed-variant: var(--on-tertiary-fixed-variant);
 
+  /* success — estado confirmado/girado (no existía en la paleta MD3 base) */
+  --color-success: var(--success);
+  --color-on-success: var(--on-success);
+
   /* outlines */
   --color-outline: var(--outline);
   --color-outline-variant: var(--outline-variant);
@@ -194,6 +198,15 @@
   --on-error: #ffffff;
   --error-container: #ffdad6;
   --on-error-container: #93000a;
+
+  /*
+   * Éxito (verde). El tema MD3 de base-nova no trae un par «success», pero la UI
+   * necesita comunicar estados consumados (pago acreditado, giro realizado) sin
+   * reutilizar `tertiary`, que aquí es marrón y no los representa. Contraste
+   * blanco sobre #146c2e = 5.1:1 (AA).
+   */
+  --success: #146c2e;
+  --on-success: #ffffff;
 
   /* shadcn slot tokens */
   --foreground: var(--on-surface);

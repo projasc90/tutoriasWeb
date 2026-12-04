@@ -83,8 +83,44 @@ public class ReservationsController : ControllerBase
         return CreatedAtAction(nameof(GetById), new { id = result.Value!.Id }, result.Value);
     }
 
-    /// <summary>Estudiante sube el comprobante SINPE (queda en cola del Admin). Solo Estudiante.</summary>
-    [HttpPost("{id:guid}/comprobante")]
+    /// <summary>
+    /// Crea un bloque de 1..4 sesiones <b>continuas</b> del mismo tutor pagadas con
+    /// un solo comprobante SINPE (ADR-021). Solo Estudiante.
+    ///
+    /// Todo o nada: si una de las horas ya está tomada, no se crea ninguna.
+    /// </summary>
+    [HttpPost("block")]
+    [Authorize(Roles = "Estudiante")]
+    [ProducesResponseType(typeof(ReservationDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ReservationDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(object), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(object), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<ActionResult<ReservationDto>> CreateBlock(
+        [FromBody] CreateBookingBlockRequest request,
+        CancellationToken ct)
+    {
+        var result = await _service.CreateBlockAsync(GetUserId(), request, ct);
+
+        if (result.IsNotFound) return NotFound();
+        if (result.IsConflict)
+            return Conflict(new { error = BookingBlockErrors.SlotAlreadyReserved });
+        if (result.IsInvalid)
+        {
+            var ids = request.SlotIds?.Distinct().ToList() ?? [];
+            var code = ids.Count is < 1 or > BookingBlockLimits.MaxSessions
+                ? BookingBlockErrors.InvalidCount
+                : BookingBlockErrors.NotContiguous;
+            return UnprocessableEntity(new { error = code });
+        }
+
+        if (result.IsFound)
+            return Ok(result.Value); // replay idempotente → 200
+
+        return CreatedAtAction(nameof(GetById), new { id = result.Value!.Id }, result.Value);
+    }
+
+    /// <summary>Estudiante sube el comprobante SINPE (queda en cola del Admin). Solo Estudiante.</summary>    [HttpPost("{id:guid}/comprobante")]
     [Authorize(Roles = "Estudiante")]
     public async Task<ActionResult<ReservationDto>> SubmitComprobante(
         Guid id,

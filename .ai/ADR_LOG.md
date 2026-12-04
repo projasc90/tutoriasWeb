@@ -538,3 +538,43 @@ incluía las rutas del tutor, aunque un administrador puede ser también tutor d
 el TTL de 30 s, no la vida del token. Desactivar a un tutor **no** cancela sus reservas futuras
 (queda como deuda explícita). El caché en memoria implica que reiniciar el API no tiene efecto
 sobre el estado (se relee de BD).
+
+## ADR-021
+
+**Título:** Bloque de sesiones continuas con un solo comprobante SINPE
+**Estado:** Vigente · **Fecha:** 2026-12-03
+
+**Contexto:** el estudiante solo podía reservar **una hora** por compra
+(`CreateReservationRequest` tiene un único `SlotId`, un `Reservation` un único
+`Slot`) y la UI ofrecía un «Pack 4 Sesiones» deshabilitado que no existía en el
+backend. Para una tutoría larga había que repetir el checkout N veces, con N
+comprobantes y N aprobaciones del Admin. El obstáculo real era
+`reservations.confirmation_number`: su índice único era **global**, así que dos
+reservas no podían compartir el número de un mismo SINPE.
+
+**Decisión:**
+
+- **Grupo de reserva** (`reservations.booking_group_id`) compartido por las N
+ sesiones de una compra. Null = reserva suelta, que conserva el comportamiento
+  anterior.
+- El único de `confirmation_number` pasa a **parcial** (`WHERE booking_group_id IS
+  NULL`) y nace `ux_reservations_group_confirmation` (un bloque, un comprobante).
+- **Horas consecutivas obligatorias** (`EndAt[i] == StartAt[i+1]`), mismo tutor y
+  1..4 sesiones. Un bloque es una tutoría extendida, no un carrito de horas sueltas:
+  por eso no se permiten huecos ni tutores mezclados.
+- **Todo o nada al persistir** (`TryAddRangeAsync` en transacción). El índice
+  único parcial `ux_reservations_active_slot` sigue siendo el guardián real; si
+  otra reserva gana una hora entre la validación y el guardado, no se crea ninguna
+  y se responde 409. Si ya se había debitado el monedero, se **compensa**.
+- **Un comprobante por bloque**: `SubmitComprobanteAsync` valida el monto contra el
+  **total** del grupo y escribe número/monto/teléfono en todas las reservas en una
+  transacción. `DecideAsync` aprueba o rechaza el bloque entero.
+- **Monedero como pago total, no parcial**: si el saldo cubre la suma se paga todo
+  del monedero; si no, cae a SINPE del total. Nunca «parte y parte», que dejaría el
+  bloque con dos comprobantes.
+
+**Consecuencias:** el checkout muestra todas las sesiones y el monto total; una sola
+hora también pasa por `/block` para tener un único camino de creación. Quedan dos
+deudas explícitas: cancelar una sola sesión de un bloque no está contemplado (se
+cancela sesión a sesión, generando créditos separados) y la compensación de una
+carrera usa `CancellationCredit` como motivo prestado.

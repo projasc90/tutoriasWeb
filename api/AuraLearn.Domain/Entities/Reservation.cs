@@ -24,6 +24,13 @@ public class Reservation
     /// <summary>Clave de idempotencia del request de creación (reintentos del cliente).</summary>
     public string IdempotencyKey { get; set; } = string.Empty;
 
+    /// <summary>
+    /// Bloque de sesiones continuas reservadas en una sola compra. Null en una
+    /// reserva suelta. Las N reservas del bloque comparten comprobante SINPE, se
+    /// confirman juntas y se rechazan juntas: no debe quedar un bloque a medio pagar.
+    /// </summary>
+    public Guid? BookingGroupId { get; set; }
+
     /// <summary>Límite para subir comprobante; al vencer, la reserva expira y el slot se libera.</summary>
     public DateTime ExpiresAt { get; set; }
 

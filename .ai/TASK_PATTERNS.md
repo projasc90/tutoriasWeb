@@ -214,3 +214,47 @@ Formato: **Contexto → Error observado → Causa → Solución → Aprendido en
   duplicados (`GROUP BY reservation_id HAVING COUNT(*) > 1`) para deduplicar antes de
   reaplicar. En un índice único nuevo, documentar siempre cómo detectar el dato conflictivo.
 - **Aprendido en:** 2026-12-03 (plan `2026-12-03-admin-panel-payouts`; ADR-019).
+
+## GOTCHA-031 — Un índice único «global» bloquea cualquier agrupación posterior
+
+- **Contexto:** varias reservas de una misma compra debían compartir el número de
+  comprobante SINPE.
+- **Error:** `ux_reservations_confirmation_number` era único **global**, así que la
+  segunda reserva del grupo chocaba al guardar el mismo número.
+- **Solución:** añadir la columna de agrupación (`booking_group_id`) y convertir el
+  índice en **parcial** (`WHERE booking_group_id IS NULL`), con un índice nuevo para
+  el grupo. Al cambiar un único a parcial, revisar siempre quién más depende del
+  invariante original.
+- **Aprendido en:** 2026-12-03 (plan `2026-12-03-booking-blocks-tutor-proofs`; ADR-021).
+
+## GOTCHA-032 — EF fusiona dos `HasIndex` sobre la misma propiedad
+
+- **Contexto:** se querían dos índices sobre `booking_group_id` (uno único para el
+  comprobante y otro normal para consultar el grupo).
+- **Error:** EF genera **un solo** índice: el segundo `HasIndex` sobrescribe al
+  primero, y la migración sale con un único índice mal filtrado (o como `RenameIndex`).
+- **Solución:** no declarar dos índices sobre la misma propiedad. Si se necesita
+  consultar por grupo, el índice único parcial ya sirve (el planificador lo usa con
+  el mismo predicado cuando aplica).
+- **Aprendido en:** 2026-12-03 (plan `2026-12-03-booking-blocks-tutor-proofs`).
+
+## GOTCHA-033 — `dotnet ef migrations remove` no siempre restaura el snapshot
+
+- **Contexto:** tras generar una migración con índices incorrectos se descartó con
+  `migrations remove` y se regeneró.
+- **Error:** el snapshot conservó restos del intento anterior y la nueva migración
+  salió como un `RenameIndex` de un índice inexistente.
+- **Solución:** verificar `git status` sobre `AuraLearnDbContextModelSnapshot.cs` y,
+  si el snapshot arrastra cambios, `git checkout --` del archivo y borrar a mano el
+  `.cs` + `.Designer.cs` sobrantes antes de regenerar.
+- **Aprendido en:** 2026-12-03 (plan `2026-12-03-booking-blocks-tutor-proofs`).
+
+## GOTCHA-034 — Endpoint de descarga con `Role` ampliado = fuga de datos ajenos
+
+- **Contexto:** el tutor debía ver sus comprobantes y el endpoint era `[Authorize(Roles="Admin")]`.
+- **Riesgo:** cambiar a `"Tutor,Admin"` sin más habría dejado a cualquier tutor
+  descargar el comprobante de otro, porque el servicio resolvía el lote solo por id.
+- **Solución:** un método con la propiedad dentro del filtro
+  (`GetComprobanteForUserAsync(batchId, tutorUserId)`) y **404** para el ajeno, no 403
+  (no revelar existencia). Ampliar un rol nunca es solo cambiar el atributo.
+- **Aprendido en:** 2026-12-03 (plan `2026-12-03-booking-blocks-tutor-proofs`).

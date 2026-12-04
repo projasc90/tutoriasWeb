@@ -10,6 +10,17 @@ maxLines: 70
 Changelog por versión. Clasificación permitida: `feat`, `fix`, `refactor`, `db`, `test`, `docs`.
 > Solo las **4 versiones más recientes**; el histórico (≤ v0.17.0) vive en `.ai/archive/version-changes-historico.md`.
 
+## v0.24.0 — 2026-12-03
+
+- **feat(booking):** comprobantes de liquidación para el tutor, cards rellenas, slots libres reales y bloques de sesiones continuas (ADR-021, `docs/plans/2026-12-03-booking-blocks-tutor-proofs/`).
+  - **feat(tutor):** `GET /api/tutors/me/payouts/{id}/comprobante` con **verificación de propiedad** (`GetComprobanteForUserAsync`, 404 si el lote es ajeno). Sección «Liquidaciones recibidas» en `/tutor/sesiones`: los datos ya llegaban al cliente (`earnings.payouts`) y **nunca se pintaban**.
+  - **fix(seguridad):** `GetComprobanteAsync` no comprobaba dueño; solo lo salvaba el `[Authorize(Roles="Admin")]` del controller.
+  - **ui:** `EarningsCard` pasa a rellena con letras blancas: Pendiente `bg-primary`, Girado `bg-success`, Saldo `bg-inverse-surface`. Se añade el token **`--success` `#146c2e`** al tema (MD3 no traía verde; `tertiary` es marrón).
+  - **fix(slots):** el selector ofrecía horas **ya reservadas** — la cadena de lectura nunca cruzaba con `reservations`, así que el 409 aparecía solo al enviar y el contador «N libres» mentía. Nuevo `GetUnavailableSlotIdsAsync` + `SlotAvailabilityService.GetBookableAsync` descartan `PendingPayment`/`Confirmed`. **También** se corrigió `GetNextAvailableStartAsync` (el «próximo cupo» del catálogo anunciaba horas tomadas).
+  - **feat(booking blocks):** se elimina el **«Pack 4 Sesiones»** (card muerta, sin rastro en backend) y en su lugar se pueden marcar 1-4 horas **consecutivas** pagadas con un solo comprobante. Nuevo `reservations.booking_group_id` (migración `AddReservationBookingGroup` con `// ROLLBACK MANUAL`): el único de `confirmation_number` pasa a **parcial** por grupo. `POST /api/reservations/block` valida consecutividad (`EndAt[i] == StartAt[i+1]`), mismo tutor y persiste en **una transacción** (todo o nada, con compensación del monedero si hay carrera). `SubmitComprobanteAsync` valida contra el **total** y `DecideAsync` resuelve el bloque entero.
+  - Testing gate: `dotnet build` 0 warnings, `dotnet test` **353/353** (14 nuevos), `npm run lint` 0 errores, `tsc` limpio, `npm run build` OK, migración aplicada.
+  - **Deuda:** cancelar una sola sesión de un bloque no está contemplado; la compensación de una carrera usa `CancellationCredit` como motivo prestado.
+
 ## v0.23.0 — 2026-12-03
 
 - **feat(admin/payouts):** panel Admin completo y liquidación al tutor por SINPE (ADR-019, ADR-020, `docs/plans/2026-12-03-admin-panel-payouts/`).

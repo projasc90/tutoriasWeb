@@ -120,4 +120,74 @@ public class ReservationRepository : IReservationRepository
         await _db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
     }
+
+    public async Task<IReadOnlyList<Reservation>> GetByBookingGroupAsync(
+        Guid bookingGroupId, CancellationToken ct)
+    {
+        return await _db.Reservations
+            .Include(r => r.Slot).ThenInclude(s => s.Tutor)
+            .Include(r => r.Student)
+            .Where(r => r.BookingGroupId == bookingGroupId)
+            .OrderBy(r => r.Slot.StartAt)
+            .ToListAsync(ct);
+    }
+
+    public async Task<Reservation?> GetByBookingGroupKeyAsync(
+        string idempotencyKey, CancellationToken ct)
+    {
+        // Una sola clave cubre todo el bloque: basta con encontrar una reserva y
+        // devolver el grupo entero, para que un reintento no cree solo la primera.
+        return await _db.Reservations
+            .Include(r => r.Slot).ThenInclude(s => s.Tutor)
+            .FirstOrDefaultAsync(r => r.IdempotencyKey == idempotencyKey
+                                   && r.BookingGroupId != null, ct);
+    }
+
+    /// <summary>
+    /// Inserta el bloque completo o nada. El índice único parcial
+    /// <c>ux_reservations_active_slot</c> es el guardián real contra el doble
+    /// booking; si alguien tomó una de las horas entre la validación y el guardado,
+    /// el SaveChanges lanza y se revierte la transacción entera.
+    /// </summary>
+    public async Task<bool> TryAddRangeAsync(
+        IReadOnlyList<Reservation> reservations, CancellationToken ct)
+    {
+        if (reservations.Count == 0) return true;
+
+        await using var tx = await _db.Database.BeginTransactionAsync(ct);
+        try
+        {
+            _db.Reservations.AddRange(reservations);
+            await _db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+            return true;
+        }
+        catch (DbUpdateException)
+        {
+            // Colisión del índice parcial: otra reserva ganó una de las horas.
+            await tx.RollbackAsync(ct);
+            _db.ChangeTracker.Clear();
+            return false;
+        }
+    }
+
+    public async Task<IReadOnlyList<Reservation>> MutateGroupAsync(
+        Guid bookingGroupId,
+        Action<IReadOnlyList<Reservation>> mutate,
+        CancellationToken ct)
+    {
+        await using var tx = await _db.Database.BeginTransactionAsync(ct);
+
+        var group = await _db.Reservations
+            .Include(r => r.Slot).ThenInclude(s => s.Tutor)
+            .Where(r => r.BookingGroupId == bookingGroupId)
+            .OrderBy(r => r.Slot.StartAt)
+            .ToListAsync(ct);
+
+        mutate(group);
+        await _db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+
+        return group;
+    }
 }

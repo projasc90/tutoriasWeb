@@ -2,17 +2,21 @@
 
 /**
  * Motor de reserva sticky (Stitch 02, columna derecha):
- * 1. Modalidad (individual 60 min — packs/express en la UI con nota de próximamente)
- * 2. Tira horizontal de días (solo los que tienen slots)
- * 3. Horarios agrupados Mañana / Tarde / Noche (hora CR)
- * 4. Cita seleccionada + subtotal + CTA "Continuar al Pago/Checkout"
- * 5. Garantía + métodos de pago aceptados
+ * 1. Modalidad: siempre 1-a-1 (no hay packs)
+ * 2. Tira horizontal de días (solo los que tienen horas libres)
+ * 3. Horarios agrupados Mañana / Tarde / Noche (hora CR), solo horas libres
+ * 4. Selección de una hora o de un bloque de horas CONSECUTIVAS (un solo pago)
+ * 5. Cita(s) seleccionada(s) + subtotal + CTA "Continuar al Pago/Checkout"
+ * 6. Garantía + métodos de pago aceptados
  */
 
 import Link from "next/link";
 import { MaterialIcon } from "@/components/material-icon";
 import { formatCrc, formatHourEsCr } from "@/lib/time";
 import type { Slot } from "@/lib/api";
+
+/** Máximo de horas continuas por reserva (espejo de BookingBlockLimits del backend). */
+export const MAX_BLOCK_SESSIONS = 4;
 
 function franjaDe(horaLocal: number): "Mañana" | "Tarde" | "Noche" {
   if (horaLocal < 12) return "Mañana";
@@ -23,8 +27,9 @@ function franjaDe(horaLocal: number): "Mañana" | "Tarde" | "Noche" {
 export function BookingEngine(props: {
   tutorName: string;
   slots: Slot[];
-  selectedSlotId: string | null;
-  onSelectSlot: (id: string) => void;
+  /** Horas seleccionadas (vacío = ninguna). Puede ser un bloque continuo. */
+  selectedSlotIds: string[];
+  onToggleSlot: (id: string) => void;
   priceCrc: number;
   wallet: number | null;
   payWithWallet: boolean;
@@ -38,7 +43,7 @@ export function BookingEngine(props: {
   loginHref: string | null;
 }) {
   const {
-    slots, selectedSlotId, onSelectSlot,
+    slots, selectedSlotIds, onToggleSlot,
     priceCrc,
     wallet, payWithWallet, onPayWithWalletChange,
     disabled, loading, onSubmit,
@@ -66,15 +71,23 @@ export function BookingEngine(props: {
   }
   const days = [...byDay.entries()].sort(([, a], [, b]) => a.sortKey.localeCompare(b.sortKey));
 
-  const selected = slots.find((s) => s.id === selectedSlotId) ?? null;
-  // Día seleccionado: el del slot elegido; sin slot elegido, el primero con slots
-  const selectedDayKey = selected ? dayKeyOf(selected) : days[0]?.[0] ?? null;
-  const walletOk = wallet !== null && wallet >= priceCrc;
+  // Selección ordenada por hora: define el bloque y el subtotal.
+  const selectedSlots = slots
+    .filter((s) => selectedSlotIds.includes(s.id))
+    .sort((a, b) => a.startAt.localeCompare(b.startAt));
+  const sessionCount = selectedSlots.length;
+  const total = priceCrc * Math.max(sessionCount, 1);
+  const walletOk = wallet !== null && wallet >= total;
 
-  // Selecciona día: auto-elega el primer slot del día recién activado
+  const first = selectedSlots[0] ?? null;
+  const last = selectedSlots[selectedSlots.length - 1] ?? null;
+  const selectedDayKey = first ? dayKeyOf(first) : days[0]?.[0] ?? null;
+
+  // Selecciona día: auto-elige la primera hora libre del día.
   const handleSelectDay = (key: string) => {
     if (selectedDayKey === key) return;
-    onSelectSlot(byDay.get(key)?.slots[0]?.id ?? "");
+    const firstOfDay = byDay.get(key)?.slots[0]?.id;
+    if (firstOfDay) onToggleSlot(firstOfDay);
   };
 
   return (
@@ -91,38 +104,26 @@ export function BookingEngine(props: {
           </span>
         </div>
 
-        {/* 1. Modalidad */}
+        {/* 1. Modalidad: siempre 1-a-1 (el pack de 4 sesiones ya no existe) */}
         <div className="space-y-2 pt-2">
           <label className="block text-label-md font-semibold text-on-surface">
             1. Modalidad y Duración de la Sesión
           </label>
-          <div className="flex cursor-pointer items-center justify-between rounded-xl bg-primary-fixed/30 p-3 transition-all">
+          <div className="flex items-center justify-between rounded-xl bg-primary-fixed/30 p-3">
             <div className="flex items-center gap-3">
               <div className="flex h-5 w-5 items-center justify-center rounded-full bg-primary text-on-primary">
                 <MaterialIcon name="done" className="text-[14px]" />
               </div>
               <div>
                 <h4 className="text-title-md text-on-surface">Clase Individual 1-a-1</h4>
-                <p className="text-label-sm text-on-surface-variant">60 minutos intensivos</p>
+                <p className="text-label-sm text-on-surface-variant">
+                  60 minutos · puedes reservar hasta {MAX_BLOCK_SESSIONS} horas seguidas
+                </p>
               </div>
             </div>
             <div className="text-right">
               <span className="font-bold text-primary">{formatCrc(priceCrc)}</span>
             </div>
-          </div>
-          <div className="flex cursor-not-allowed items-center justify-between rounded-xl bg-surface-container-low p-3 opacity-60">
-            <div className="flex items-center gap-3">
-              <div className="flex h-5 w-5 items-center justify-center rounded-full bg-surface-container-highest text-transparent">
-                <MaterialIcon name="done" className="text-[14px]" />
-              </div>
-              <div>
-                <h4 className="text-title-md text-on-surface">Pack 4 Sesiones</h4>
-                <p className="text-label-sm text-on-surface-variant">Acompañamiento a parcial</p>
-              </div>
-            </div>
-            <span className="rounded bg-tertiary-fixed px-1.5 py-0.5 text-[10px] font-bold text-on-tertiary-fixed">
-              -10% OFF · próximamente
-            </span>
           </div>
         </div>
 
@@ -133,7 +134,7 @@ export function BookingEngine(props: {
           </label>
           {days.length === 0 ? (
             <p className="rounded-lg bg-surface-container-low p-3 text-body-md text-on-surface-variant">
-              Sin horarios publicados en los próximos 14 días.
+              Sin horarios disponibles en los próximos 14 días.
             </p>
           ) : (
             <div className="grid grid-cols-6 gap-1.5 overflow-x-auto text-center">
@@ -161,7 +162,7 @@ export function BookingEngine(props: {
           )}
         </div>
 
-        {/* 3. Horarios del día seleccionado */}
+        {/* 3. Horarios libres del día seleccionado */}
         <div className="space-y-3 pt-4">
           <div className="flex items-center justify-between">
             <label className="text-label-md font-semibold text-on-surface">
@@ -172,56 +173,74 @@ export function BookingEngine(props: {
               {slotsOfSelectedDay().length} libres
             </span>
           </div>
-          {(["Mañana", "Tarde", "Noche"] as const).map((franja) => {
-            const slotsFranja = slotsOfSelectedDay().filter(
-              (s) => franjaDe(localHour(s.startAt)) === franja
-            );
-            if (slotsFranja.length === 0) return null;
-            return (
-              <div key={franja}>
-                <span className="mb-1.5 flex items-center gap-1 text-label-sm uppercase tracking-wider text-secondary">
-                  <MaterialIcon
-                    name={franja === "Mañana" ? "wb_sunny" : franja === "Tarde" ? "wb_twilight" : "nightlight"}
-                    className="text-[14px]"
-                  />{" "}
-                  {franja}
-                </span>
-                <div className="grid grid-cols-3 gap-2">
-                  {slotsFranja.map((s) => {
-                    const isSel = s.id === selectedSlotId;
-                    return (
-                      <button
-                        key={s.id}
-                        type="button"
-                        onClick={() => onSelectSlot(s.id)}
-                        className={`rounded-lg py-2 px-1 transition-colors ${
-                          isSel
-                            ? "bg-primary font-bold text-on-primary shadow-sm"
-                            : "bg-surface-container-low text-on-surface hover:bg-primary-fixed/40"
-                        }`}
-                      >
-                        {formatHourEsCr(s.startAt)}
-                      </button>
-                    );
-                  })}
+          {slotsOfSelectedDay().length === 0 ? (
+            <p className="rounded-lg bg-surface-container-low p-3 text-body-md text-on-surface-variant">
+              Este día ya no tiene horas libres. Elige otro día.
+            </p>
+          ) : (
+            (["Mañana", "Tarde", "Noche"] as const).map((franja) => {
+              const slotsFranja = slotsOfSelectedDay()
+                .filter((s) => franjaDe(localHour(s.startAt)) === franja)
+                .sort((a, b) => a.startAt.localeCompare(b.startAt));
+              if (slotsFranja.length === 0) return null;
+              return (
+                <div key={franja}>
+                  <span className="mb-1.5 flex items-center gap-1 text-label-sm uppercase tracking-wider text-secondary">
+                    <MaterialIcon
+                      name={franja === "Mañana" ? "wb_sunny" : franja === "Tarde" ? "wb_twilight" : "nightlight"}
+                      className="text-[14px]"
+                    />{" "}
+                    {franja}
+                  </span>
+                  <div className="grid grid-cols-3 gap-2">
+                    {slotsFranja.map((s) => {
+                      const isSel = selectedSlotIds.includes(s.id);
+                      // Una hora que dejaría un hueco entre dos seleccionadas no se
+                      // puede marcar: el bloque debe ser continuo.
+                      const wouldGap = !isSel && breaksContiguity(s, selectedSlots, slotsFranja);
+                      return (
+                        <button
+                          key={s.id}
+                          type="button"
+                          onClick={() => onToggleSlot(s.id)}
+                          disabled={wouldGap || (sessionCount >= MAX_BLOCK_SESSIONS && !isSel)}
+                          aria-pressed={isSel}
+                          className={`rounded-lg py-2 px-1 transition-colors ${
+                            isSel
+                              ? "bg-primary font-bold text-on-primary shadow-sm"
+                              : wouldGap || sessionCount >= MAX_BLOCK_SESSIONS
+                                ? "cursor-not-allowed bg-surface-container-low/50 text-on-surface-variant/40 line-through"
+                                : "bg-surface-container-low text-on-surface hover:bg-primary-fixed/40"
+                          }`}
+                        >
+                          {formatHourEsCr(s.startAt)}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
-            );
-          })}
+              );
+            })
+          )}
+          <p className="text-label-sm text-on-surface-variant">
+            Puedes marcar horas seguidas para reservarlas en un solo pago (máx. {MAX_BLOCK_SESSIONS}).
+          </p>
         </div>
 
-        {/* Cita seleccionada */}
+        {/* Cita(s) seleccionada(s) */}
         <div className="mt-4 space-y-1 rounded-xl bg-surface-container-low p-3">
           <div className="flex items-center gap-1.5 text-label-md font-bold text-primary">
             <MaterialIcon name="event" className="text-[18px]" />
-            <span>Cita Seleccionada:</span>
+            <span>{sessionCount > 1 ? "Sesiones seleccionadas:" : "Cita seleccionada:"}</span>
           </div>
           <p className="pl-6 text-body-md font-semibold text-on-surface">
-            {selected
-              ? `${dayLabelOf(selected)}, ${formatHourEsCr(selected.startAt)} (Hora de Costa Rica / UTC-6)`
-              : selectedDayKey
+            {sessionCount === 0
+              ? selectedDayKey
                 ? `Día elegido: ${byDay.get(selectedDayKey)?.label}. Falta el horario`
-                : "Elige día y horario"}
+                : "Elige día y horario"
+              : sessionCount === 1
+                ? `${dayLabelOf(first!)}, ${formatHourEsCr(first!.startAt)} (Hora de Costa Rica / UTC-6)`
+                : `${dayLabelOf(first!)} · ${formatHourEsCr(first!.startAt)} – ${endHourOf(last!)} · ${sessionCount} sesiones`}
           </p>
         </div>
 
@@ -245,9 +264,16 @@ export function BookingEngine(props: {
         {/* Precio + CTA */}
         <div className="mt-4 space-y-2 pt-2">
           <div className="flex items-baseline justify-between">
-            <span className="text-body-md text-on-surface-variant">Subtotal de la sesión:</span>
-            <span className="text-headline-md font-extrabold text-on-surface">{formatCrc(priceCrc)}</span>
+            <span className="text-body-md text-on-surface-variant">
+              {sessionCount > 1 ? `Subtotal (${sessionCount} sesiones):` : "Subtotal de la sesión:"}
+            </span>
+            <span className="text-headline-md font-extrabold text-on-surface">{formatCrc(total)}</span>
           </div>
+          {sessionCount > 1 && (
+            <p className="text-label-sm text-on-surface-variant">
+              Se pagan juntas: un solo comprobante SINPE para las {sessionCount} sesiones.
+            </p>
+          )}
           {wallet !== null && (
             <label className={`flex items-center gap-2 rounded-lg p-2 text-label-md ${
               walletOk ? "bg-surface-container-low text-on-surface" : "bg-surface-container-low text-on-surface-variant"
@@ -277,7 +303,7 @@ export function BookingEngine(props: {
             <button
               type="button"
               onClick={onSubmit}
-              disabled={disabled || loading || (!payWithWallet && !selected)}
+              disabled={disabled || loading || (!payWithWallet && sessionCount === 0)}
               className="group mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-6 py-3.5 text-title-md font-bold text-on-primary shadow-lg transition-all hover:scale-[1.01] disabled:opacity-50"
             >
               <span>{loading ? "Creando reserva…" : payWithWallet ? "Reservar con mi saldo" : "Continuar al Pago / Checkout"}</span>
@@ -337,6 +363,40 @@ export function BookingEngine(props: {
 
 // ── Helpers locales ──
 
+/**
+ * ¿Marcar `candidate` dejaría un hueco dentro de la selección?
+ *
+ * El bloque debe ser continuo: si el candidato cae entre dos horas ya
+ * seleccionadas sin ser adyacente a ambas, marcarlo rompería la continuidad.
+ * Solo se evalúa dentro del mismo día (el bloque no cruza días).
+ */
+function breaksContiguity(
+  candidate: Slot,
+  selected: Slot[],
+  sameDaySlots: Slot[],
+): boolean {
+  if (selected.length === 0) return false;
+
+  // Todas las horas del día ordenadas: la continuidad se mide por adyacencia.
+  const indexOf = (s: Slot) => sameDaySlots.findIndex((x) => x.id === s.id);
+  const candidateIndex = indexOf(candidate);
+  if (candidateIndex < 0) return false;
+
+  const selectedIndexes = selected
+    .map(indexOf)
+    .filter((i) => i >= 0)
+    .sort((a, b) => a - b);
+
+  if (selectedIndexes.length === 0) return false;
+
+  // El bloque actual debe seguir siendo un rango contiguo; si el candidato
+  // queda dentro del rango ya está seleccionado (no aplica) y si queda fuera,
+  // solo es válido si es adyacente a un extremo.
+  const min = selectedIndexes[0];
+  const max = selectedIndexes[selectedIndexes.length - 1];
+  return candidateIndex !== min - 1 && candidateIndex !== max + 1;
+}
+
 function localHour(isoUtc: string): number {
   const v = new Intl.DateTimeFormat("es-CR", {
     timeZone: "America/Costa_Rica",
@@ -364,4 +424,14 @@ function dayLabelOf(slot: Slot): string {
     day: "2-digit",
     month: "long",
   }).format(new Date(slot.startAt));
+}
+
+/** Hora de fin del último slot del bloque (p. ej. "13:00"). */
+function endHourOf(slot: Slot): string {
+  return new Intl.DateTimeFormat("es-CR", {
+    timeZone: "America/Costa_Rica",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(new Date(slot.endAt));
 }

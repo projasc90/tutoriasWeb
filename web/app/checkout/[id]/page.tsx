@@ -83,7 +83,10 @@ export default function CheckoutPage() {
       now={now}
       submitState={reservationApi.state}
       submit={async () => reservationApi.submitComprobante(token, reservation.id, {
-        confirmationNumber, amountCrc: reservation.priceCrc, phone: phone || null,
+        confirmationNumber,
+        // El comprobante es único para todo el bloque: se declara el monto total.
+        amountCrc: reservation.paymentInfo?.amountCrc ?? reservation.group?.totalCrc ?? reservation.priceCrc,
+        phone: phone || null,
       })}
       onSubmitted={() => setConfirmationNumber("")}
     />
@@ -144,7 +147,10 @@ function CheckoutForm(props: CheckoutFormProps) {
 
   const payment = reservation.paymentInfo;
   const receptorPhone = payment?.receptorPhone ?? "88888888";
-  const expectedAmount = payment?.amountCrc ?? reservation.priceCrc;
+  // En un bloque, el comprobante cubre la suma de todas las sesiones (PaymentInfo
+  // ya trae ese total en la respuesta de creación; Group lo repite al recargar).
+  const group = reservation.group ?? null;
+  const expectedAmount = payment?.amountCrc ?? group?.totalCrc ?? reservation.priceCrc;
   const expiresAt = payment?.expiresAt ?? reservation.expiresAt;
   const submitted = !!reservation.confirmationNumber;
   const minutesLeft = Math.max(0, Math.floor((new Date(expiresAt).getTime() - now) / 60000));
@@ -184,8 +190,9 @@ function CheckoutForm(props: CheckoutFormProps) {
               <BookingDetails
                 tutorName={reservation.tutorName}
                 subject={tutor?.subjects[0] ?? "Tutoría 1-a-1"}
-                startAt={reservation.startAt}
-                endAt={reservation.endAt}
+                startAt={group?.startAt ?? reservation.startAt}
+                endAt={group?.endAt ?? reservation.endAt}
+                group={group}
               />
 
               <form id="checkout-form" onSubmit={onFormSubmit}>

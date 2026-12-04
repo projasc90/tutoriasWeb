@@ -217,11 +217,6 @@ namespace AuraLearn.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("BookingGroupId")
-                        .IsUnique()
-                        .HasDatabaseName("ux_reservations_group_confirmation")
-                        .HasFilter("booking_group_id IS NOT NULL AND confirmation_number IS NOT NULL");
-
                     b.HasIndex("ConfirmationNumber")
                         .IsUnique()
                         .HasDatabaseName("ux_reservations_confirmation_number")

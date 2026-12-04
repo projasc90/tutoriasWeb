@@ -302,3 +302,186 @@ public class BookingValidationTests
         Assert.True(result.IsInvalid);
     }
 }
+
+/// <summary>
+/// Regresión del 500 en `POST /api/reservations/{id}/comprobante` (2026-12-04).
+///
+/// Causa: el índice único `ux_reservations_group_confirmation` sobre
+/// `booking_group_id` impedía que dos reservas del MISMO bloque tuvieran el mismo
+/// número de comprobante — exactamente lo que hace el flujo, porque un bloque es
+/// un solo pago. La primera fila lo ocupaba y la segunda violaba el índice.
+/// </summary>
+public class BookingGroupProofRegressionTests
+{
+    private readonly IReservationRepository _reservations = Substitute.For<IReservationRepository>();
+    private readonly ISlotRepository _slots = Substitute.For<ISlotRepository>();
+    private readonly IWalletRepository _wallet = Substitute.For<IWalletRepository>();
+    private readonly IFileStorage _storage = Substitute.For<IFileStorage>();
+    private readonly ReservationService _sut;
+
+    private static readonly DateTime Base = DateTime.UtcNow.AddDays(3);
+
+    public BookingGroupProofRegressionTests()
+    {
+        _sut = new ReservationService(
+            _reservations,
+            _slots,
+            _wallet,
+            new SinpeConfig("88888888"),
+            new SinpeComprobanteValidator(),
+            Substitute.For<IBookingRulesRepository>(),
+            TestMeetCoordinator.Disabled(_reservations),
+            _storage);
+    }
+
+    private static Tutor MakeTutor() => new()
+    {
+        Id = Guid.NewGuid(),
+        UserId = Guid.NewGuid(),
+        Name = "M.Sc. Tutor",
+        Credentials = "M.Sc.",
+        Institution = "UCR",
+        Bio = "Bio de prueba suficientemente larga.",
+        Subjects = ["Cálculo I"],
+        PriceCrc = 14500,
+        PriceUsd = 25,
+        VerificationStatus = VerificationStatus.Verified,
+        CreatedAt = DateTime.UtcNow,
+    };
+
+    [Fact]
+    public async Task El_bloque_puede_escribir_el_mismo_comprobante_en_todas_sus_reservas()
+    {
+        var studentId = Guid.NewGuid();
+        var groupId = Guid.NewGuid();
+        var tutor = MakeTutor();
+
+        var s1 = new Slot { Id = Guid.NewGuid(), TutorId = tutor.Id, StartAt = Base, EndAt = Base.AddHours(1), Tutor = tutor };
+        var s2 = new Slot { Id = Guid.NewGuid(), TutorId = tutor.Id, StartAt = Base.AddHours(1), EndAt = Base.AddHours(2), Tutor = tutor };
+
+        var r1 = new Reservation
+        {
+            Id = Guid.NewGuid(), SlotId = s1.Id, StudentId = studentId,
+            Status = ReservationStatus.PendingPayment, PriceCrc = 14500,
+            IdempotencyKey = "k1", BookingGroupId = groupId,
+            ExpiresAt = DateTime.UtcNow.AddMinutes(60), CreatedAt = DateTime.UtcNow,
+            Slot = s1,
+        };
+        var r2 = new Reservation
+        {
+            Id = Guid.NewGuid(), SlotId = s2.Id, StudentId = studentId,
+            Status = ReservationStatus.PendingPayment, PriceCrc = 14500,
+            IdempotencyKey = "k2", BookingGroupId = groupId,
+            ExpiresAt = DateTime.UtcNow.AddMinutes(60), CreatedAt = DateTime.UtcNow,
+            Slot = s2,
+        };
+
+        _reservations.GetByIdAsync(r1.Id, Arg.Any<CancellationToken>()).Returns(r1);
+        _reservations.GetByBookingGroupAsync(groupId, Arg.Any<CancellationToken>())
+            .Returns([r1, r2]);
+        _slots.GetByIdAsync(s1.Id, Arg.Any<CancellationToken>()).Returns(s1);
+        _storage.GetInfoAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(new StoredFileInfo(1024, "image/png"));
+
+        // La BD acepta escribir el número en las dos filas del grupo.
+        _reservations.MutateGroupAsync(groupId, Arg.Any<Action<IReadOnlyList<Reservation>>>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                var mutate = call.Arg<Action<IReadOnlyList<Reservation>>>();
+                IReadOnlyList<Reservation> group = new[] { r1, r2 };
+                mutate(group);
+                return group;
+            });
+
+        var result = await _sut.SubmitComprobanteAsync(
+            r1.Id,
+            new SubmitComprobanteRequest(
+                "202612049999", 29000, "88880000",
+                new ComprobanteAttachmentRequest($"{studentId:N}/comprobante/x.png", "x.png", "image/png", 1024)),
+            default);
+
+        Assert.True(result.IsFound);
+        // El mismo número queda en TODAS las sesiones del bloque (un solo pago).
+        Assert.Equal("202612049999", r1.ConfirmationNumber);
+        Assert.Equal("202612049999", r2.ConfirmationNumber);
+    }
+
+    [Fact]
+    public async Task Reenviar_el_comprobante_del_mismo_bloque_no_se_confunde_con_otro_pago()
+    {
+        var studentId = Guid.NewGuid();
+        var groupId = Guid.NewGuid();
+        var tutor = MakeTutor();
+        var slot = new Slot { Id = Guid.NewGuid(), TutorId = tutor.Id, StartAt = Base, EndAt = Base.AddHours(1), Tutor = tutor };
+
+        var mine = new Reservation
+        {
+            Id = Guid.NewGuid(), SlotId = slot.Id, StudentId = studentId,
+            Status = ReservationStatus.PendingPayment, PriceCrc = 14500,
+            IdempotencyKey = "k", BookingGroupId = groupId,
+            ConfirmationNumber = "202612049999", // ya escrito por el propio bloque
+            ExpiresAt = DateTime.UtcNow.AddMinutes(60), CreatedAt = DateTime.UtcNow,
+            Slot = slot,
+        };
+
+        _reservations.GetByIdAsync(mine.Id, Arg.Any<CancellationToken>()).Returns(mine);
+        _slots.GetByIdAsync(slot.Id, Arg.Any<CancellationToken>()).Returns(slot);
+        // El número aparece en OTRA reserva, pero del mismo grupo.
+        _reservations.GetByConfirmationNumberAsync("202612049999", Arg.Any<CancellationToken>())
+            .Returns(new Reservation { Id = Guid.NewGuid(), BookingGroupId = groupId });
+        _storage.GetInfoAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(new StoredFileInfo(1024, "image/png"));
+
+        _reservations.MutateGroupAsync(groupId, Arg.Any<Action<IReadOnlyList<Reservation>>>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                var mutate = call.Arg<Action<IReadOnlyList<Reservation>>>();
+                IReadOnlyList<Reservation> group = new[] { mine };
+                mutate(group);
+                return group;
+            });
+
+        var result = await _sut.SubmitComprobanteAsync(
+            mine.Id,
+            new SubmitComprobanteRequest(
+                "202612049999", 14500, "88880000",
+                new ComprobanteAttachmentRequest($"{studentId:N}/comprobante/x.png", "x.png", "image/png", 1024)),
+            default);
+
+        // Reenviar dentro del mismo bloque es legítimo: NO debe dar 409.
+        Assert.True(result.IsFound);
+    }
+
+    [Fact]
+    public async Task Un_comprobante_de_otro_pago_si_se_rechaza()
+    {
+        var studentId = Guid.NewGuid();
+        var groupId = Guid.NewGuid();
+        var tutor = MakeTutor();
+        var slot = new Slot { Id = Guid.NewGuid(), TutorId = tutor.Id, StartAt = Base, EndAt = Base.AddHours(1), Tutor = tutor };
+
+        var mine = new Reservation
+        {
+            Id = Guid.NewGuid(), SlotId = slot.Id, StudentId = studentId,
+            Status = ReservationStatus.PendingPayment, PriceCrc = 14500,
+            IdempotencyKey = "k", BookingGroupId = groupId,
+            ExpiresAt = DateTime.UtcNow.AddMinutes(60), CreatedAt = DateTime.UtcNow,
+            Slot = slot,
+        };
+
+        _reservations.GetByIdAsync(mine.Id, Arg.Any<CancellationToken>()).Returns(mine);
+        _slots.GetByIdAsync(slot.Id, Arg.Any<CancellationToken>()).Returns(slot);
+        // El número pertenece a un pago DISTINTO (otro grupo, o una reserva suelta).
+        _reservations.GetByConfirmationNumberAsync("202612049999", Arg.Any<CancellationToken>())
+            .Returns(new Reservation { Id = Guid.NewGuid(), BookingGroupId = Guid.NewGuid() });
+
+        var result = await _sut.SubmitComprobanteAsync(
+            mine.Id,
+            new SubmitComprobanteRequest(
+                "202612049999", 14500, "88880000",
+                new ComprobanteAttachmentRequest($"{studentId:N}/comprobante/x.png", "x.png", "image/png", 1024)),
+            default);
+
+        Assert.True(result.IsConflict);
+    }
+}

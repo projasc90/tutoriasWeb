@@ -185,8 +185,22 @@ public class ReservationRepository : IReservationRepository
             .ToListAsync(ct);
 
         mutate(group);
-        await _db.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
+
+        try
+        {
+            await _db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+        }
+        catch (DbUpdateException ex)
+        {
+            // Un fallo de constraint en el bloque NO debe llegar al usuario como un
+            // 500 opaco. Se revierte y se devuelve una lista vacía para que el
+            // llamador responda 409/422 con un mensaje entendible.
+            await tx.RollbackAsync(ct);
+            _db.ChangeTracker.Clear();
+            Console.Error.WriteLine($"[auralearn] MutateGroupAsync rechazado por la BD: {ex.InnerException?.Message ?? ex.Message}");
+            return [];
+        }
 
         return group;
     }

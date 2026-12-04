@@ -334,10 +334,21 @@ public class ReservationService(
             ? groupSessions.Sum(r => r.PriceCrc)
             : reservation.PriceCrc;
 
-        // ¿Comprobante ya usado en otra reserva? (idempotencia del nº de confirmación)
+        // ¿Comprobante ya usado en otro pago? (idempotencia del nº de confirmación)
+        //
+        // Ojo con los bloques: el nº se escribe en TODAS las reservas del grupo, así
+        // que al reenviar solo cambia el id encontrado, no el pago. Se considera
+        // «el mismo pago» únicamente cuando **ambos** comparten un `booking_group_id`
+        // no nulo e igual: dos reservas sueltas (group = null) son pagos distintos.
         var existingByConf = await reservations.GetByConfirmationNumberAsync(request.ConfirmationNumber, ct);
         if (existingByConf is not null && existingByConf.Id != reservationId)
-            return ReservationResult<ReservationDto>.Conflict();
+        {
+            var sameGroup = reservation.BookingGroupId is { } mine
+                          && existingByConf.BookingGroupId == mine;
+
+            if (!sameGroup)
+                return ReservationResult<ReservationDto>.Conflict();
+        }
 
         // Validación automática del comprobante
         var slot = await slots.GetByIdAsync(reservation.SlotId, ct);
@@ -397,6 +408,11 @@ public class ReservationService(
                     r.ComprobanteSizeBytes = info.SizeBytes;
                 }
             }, ct);
+
+            // Lista vacía = la BD rechazó la escritura (constraint). Se responde
+            // conflicto en vez de dejar escapar una excepción como 500.
+            if (group.Count == 0)
+                return ReservationResult<ReservationDto>.Conflict();
 
             var head = group.FirstOrDefault(x => x.Id == reservationId) ?? group[0];
             return ReservationResult<ReservationDto>.Found(
@@ -461,6 +477,11 @@ public class ReservationService(
                     }
                 }
             }, ct);
+
+            // Lista vacía = la BD rechazó la escritura: se responde conflicto en
+            // lugar de dejar escapar una excepción como 500.
+            if (group.Count == 0)
+                return ReservationResult<ReservationDto>.Conflict();
 
             foreach (var r in group)
             {

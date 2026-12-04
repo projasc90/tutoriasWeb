@@ -183,15 +183,13 @@ public class AuraLearnDbContext(DbContextOptions<AuraLearnDbContext> options) : 
                 .HasDatabaseName("ux_reservations_confirmation_number")
                 .HasFilter("booking_group_id IS NULL");
 
-            // Un bloque = un comprobante: el nº no puede repetirse dentro del grupo.
-            // Índice único parcial (solo filas de bloque ya pagadas). Nota: EF fusiona
-            // dos HasIndex sobre la misma propiedad, así que este único índice cumple
-            // también las consultas «todas las reservas del grupo» (búsqueda por
-            // booking_group_id) y no hace falta un índice no único adicional.
-            entity.HasIndex(r => r.BookingGroupId)
-                .IsUnique()
-                .HasDatabaseName("ux_reservations_group_confirmation")
-                .HasFilter("booking_group_id IS NOT NULL AND confirmation_number IS NOT NULL");
+            // Un bloque = un comprobante, y ese comprobante se escribe en **todas**
+            // sus reservas (el estudiante ve la misma referencia en cada sesión).
+            // Por eso aquí NO va un índice único sobre booking_group_id: sería único
+            // por fila y rechazaría la segunda reserva del bloque (era el 500 del
+            // 2026-12-04). La unicidad del nº de confirmación entre pagos distintos
+            // la garantiza `SubmitComprobanteAsync` (busca el nº en cualquier
+            // reserva antes de escribir) más el único parcial de las sueltas.
 
             // Invariante: idempotencia de creación por request del cliente.
             // Parcial: las N reservas de un bloque comparten la misma clave (un

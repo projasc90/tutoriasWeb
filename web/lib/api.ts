@@ -211,14 +211,17 @@ export type AuthResponse = {
   fullName: string;
   role: string;
   token: string;
+  /** Foto del proveedor externo (Google). Opcional: sesiones antiguas no la traen. */
+  photoUrl?: string | null;
 };
 
-/** Datos de /api/auth/me (el claim email no se mapea en backend — deuda menor). */
+/** Datos de /api/auth/me (se leen de la base, no de los claims del JWT). */
 export type MeResponse = {
   id: string;
-  email: string | null;
+  email: string;
   role: string;
   fullName: string;
+  photoUrl: string | null;
 };
 
 /** POST /api/auth/register — crea la cuenta (rol Estudiante) y devuelve el JWT. */

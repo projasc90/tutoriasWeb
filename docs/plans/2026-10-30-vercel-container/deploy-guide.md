@@ -70,7 +70,7 @@ los archivos no pueden vivir en disco.
 | `ASPNETCORE_ENVIRONMENT` | `Production` |
 | `Jwt__Key` | `openssl rand -base64 48` (mínimo 32 caracteres) |
 | `Jwt__Issuer` | `AuraLearn.Api` ← si no la defines aplica este default; **nunca la dejes vacía** |
-| `Cors__Origins` | `https://<proyecto-web>.vercel.app` (separar con `;` si hay más) |
+| `Cors__Origins` | `https://tuthoras.study;https://www.tuthoras.study;https://<proyecto-web>.vercel.app` (separar con `;`, **sin barra final**) |
 | `BLOB_STORE_ID` | id del store del paso 1 (conectar el store lo inyecta solo) |
 | `BLOB_READ_WRITE_TOKEN` | token del paso 1 |
 | `Storage__Provider` | `VercelBlob` (opcional; sin él se infiere del token) |
@@ -127,16 +127,27 @@ los archivos no pueden vivir en disco.
 > ambos proyectos apuntan a él. Sin el token, `/api/blob/upload` responde `501` y
 > el navegador cae al multipart clásico (solo válido en local).
 
-4. Deploy. Copiar el dominio final y **añadirlo en dos sitios** del proyecto
-   `api`, luego redeploy de la API:
-   - la variable `Cors__Origins` (CORS en runtime de ASP.NET);
-   - `api/vercel.json` → `Access-Control-Allow-Origin` **y** la lista
-     `Access-Control-Allow-Headers`. **Esto es obligatorio**: Vercel responde
-     todos los `OPTIONS` en el edge y no los reenvía al contenedor, así que el
-     `AllowAnyHeader()` de `Program.cs` no llega a aplicarse en producción. Si
-     falta `Authorization` en esa lista, el navegador bloquea cualquier llamada
-     autenticada con `Request header field authorization is not allowed`
-     (ver ERR-BE-010).
+4. Deploy y apuntar el dominio. **Un dominio nuevo se sincroniza en tres
+   sitios**, y los tres son obligatorios:
+
+   | # | Dónde | Qué poner |
+   |---|---|---|
+   | 1 | `api/AuraLearn.Api/Program.cs` ← vía variable `Cors__Origins` del proyecto `api` | lista separada por `;`, sin barra final |
+   | 2 | `api/vercel.json` | **una regla `headers` por origen** (`has` con `origin` + `eq`) con su `Access-Control-Allow-Origin` exacto |
+   | 3 | Firebase Console → *Authentication → Settings → Authorized domains* | el host sin esquema (`tuthoras.study`, `www.tuthoras.study`) |
+
+   El motivo del punto 2: Vercel responde **todos los `OPTIONS` en el edge** y no
+   los reenvía al contenedor, así que `Access-Control-Allow-Origin` solo admite un
+   valor por respuesta y el `AllowAnyHeader()` de `Program.cs` no se aplica en
+   producción. Cada origen necesita su propia regla condicional; si falta, el
+   navegador bloquea las llamadas con *No 'Access-Control-Allow-Origin' header*.
+   Si además falta `Authorization` en `Access-Control-Allow-Headers`, el error es
+   `Request header field authorization is not allowed` (ver ERR-BE-010 / GOTCHA-017).
+
+   Sin el punto 3, el login con Google falla con `auth/unauthorized-domain`.
+
+   Cambiar cualquiera de los tres exige **redeploy** de la API (los `headers` de
+   `vercel.json` se evalúan por despliegue, no en runtime).
 
 ## Paso 4 — Migraciones
 

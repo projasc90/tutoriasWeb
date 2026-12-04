@@ -30,7 +30,6 @@ export function ChromeEditor({
           <TextField label="Botón de inicio de sesión" value={chrome.nav.loginLabel} maxLength={120} onChange={(loginLabel) => setNav({ loginLabel })} />
           <TextField label="Etiqueta del menú de panel" value={chrome.nav.panelLabel} maxLength={120} onChange={(panelLabel) => setNav({ panelLabel })} />
           <TextField label="Botón de cerrar sesión" value={chrome.nav.logoutLabel} maxLength={120} onChange={(logoutLabel) => setNav({ logoutLabel })} />
-          <TextField label="Botón principal" value={chrome.nav.ctaLabel} maxLength={120} onChange={(ctaLabel) => setNav({ ctaLabel })} />
         </div>
 
         <ItemList

@@ -1,4 +1,5 @@
 using AuraLearn.Application.Dto;
+using AuraLearn.Application.Interfaces;
 using AuraLearn.Application.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -8,7 +9,7 @@ namespace AuraLearn.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-public class AuthController(AuthService authService) : ControllerBase
+public class AuthController(AuthService authService, IUserRepository users) : ControllerBase
 {
     /// <summary>Registra un usuario (rol Estudiante) y devuelve su JWT.</summary>
     [HttpPost("register")]
@@ -68,20 +69,32 @@ public class AuthController(AuthService authService) : ControllerBase
         return Ok(result.Value);
     }
 
-    /// <summary>Datos del usuario autenticado (requiere Bearer token).</summary>
+    /// <summary>
+    /// Datos del usuario autenticado (requiere Bearer token). Se leen de la base
+    /// y no de los claims: el JWT no transporta la foto ni todos los datos, y
+    /// así el perfil refleja cambios posteriores al login sin exigir re-login.
+    /// </summary>
     [HttpGet("me")]
     [Authorize]
     [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    public IActionResult Me()
+    public async Task<IActionResult> Me(CancellationToken ct)
     {
-        var claims = User.Claims.Select(c => new { c.Type, c.Value });
+        var rawId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+        if (!Guid.TryParse(rawId, out var userId))
+            return Unauthorized();
+
+        var user = await users.GetByIdAsync(userId, ct);
+        if (user is null)
+            return Unauthorized();
+
         return Ok(new
         {
-            Id = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub"),
-            Email = User.FindFirstValue("email"),
-            Role = User.FindFirstValue(ClaimTypes.Role),
-            FullName = User.FindFirstValue("name"),
+            Id = user.Id,
+            Email = user.Email,
+            Role = user.Role.ToString(),
+            FullName = user.FullName,
+            PhotoUrl = user.PhotoUrl,
         });
     }
 }

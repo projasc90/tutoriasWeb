@@ -35,6 +35,7 @@ public class FirebaseIdTokenValidatorTests
         string? email = "ana@gmail.com",
         bool? emailVerified = true,
         string? name = "Ana Estudiante",
+        string? picture = null,
         DateTime? expires = null,
         RsaSecurityKey? key = null)
     {
@@ -45,6 +46,7 @@ public class FirebaseIdTokenValidatorTests
         if (email is not null) claims["email"] = email;
         if (emailVerified is not null) claims["email_verified"] = emailVerified;
         if (name is not null) claims["name"] = name;
+        if (picture is not null) claims["picture"] = picture;
 
         var credentials = new SigningCredentials(key ?? SigningKey, SecurityAlgorithms.RsaSha256);
         var handler = new JsonWebTokenHandler();
@@ -137,6 +139,54 @@ public class FirebaseIdTokenValidatorTests
     {
         Assert.False((await FirebaseIdTokenValidator.ValidateAsync("", Parameters())).IsValid);
         Assert.False((await FirebaseIdTokenValidator.ValidateAsync("no.es.un.jwt", Parameters())).IsValid);
+    }
+
+    // ── Foto de perfil (claim `picture`) ─────────────────────────────
+
+    [Fact]
+    public async Task Token_con_picture_expone_la_foto_en_la_identidad()
+    {
+        var token = Token(picture: "https://lh3.googleusercontent.com/a/ana.jpg");
+
+        var result = await FirebaseIdTokenValidator.ValidateAsync(token, Parameters());
+
+        Assert.True(result.IsValid);
+        Assert.Equal("https://lh3.googleusercontent.com/a/ana.jpg", result.Identity!.PhotoUrl);
+    }
+
+    [Fact]
+    public async Task Token_sin_picture_deja_la_foto_en_null()
+    {
+        var result = await FirebaseIdTokenValidator.ValidateAsync(Token(), Parameters());
+
+        Assert.True(result.IsValid);
+        Assert.Null(result.Identity!.PhotoUrl);
+    }
+
+    [Theory]
+    [InlineData("javascript:alert(1)")]
+    [InlineData("data:image/png;base64,AAAA")]
+    [InlineData("/api/tutors/123/photo")]
+    [InlineData("   ")]
+    public async Task Picture_con_esquema_no_http_se_descarta(string picture)
+    {
+        var token = Token(picture: picture);
+
+        var result = await FirebaseIdTokenValidator.ValidateAsync(token, Parameters());
+
+        Assert.True(result.IsValid);
+        Assert.Null(result.Identity!.PhotoUrl);
+    }
+
+    [Fact]
+    public async Task Picture_demasiado_larga_se_descarta()
+    {
+        var token = Token(picture: "https://lh3.googleusercontent.com/" + new string('a', 600));
+
+        var result = await FirebaseIdTokenValidator.ValidateAsync(token, Parameters());
+
+        Assert.True(result.IsValid);
+        Assert.Null(result.Identity!.PhotoUrl);
     }
 
     /// <summary>

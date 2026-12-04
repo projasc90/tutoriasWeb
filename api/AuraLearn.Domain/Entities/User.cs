@@ -37,5 +37,12 @@ public class User
     /// </summary>
     public string? ExternalSubject { get; set; }
 
+    /// <summary>
+    /// URL de la foto de perfil del proveedor externo (claim <c>picture</c> del
+    /// ID token ya verificado). Null en cuentas locales o cuando Google no
+    /// publica foto: la UI cae a las iniciales.
+    /// </summary>
+    public string? PhotoUrl { get; set; }
+
     public DateTime CreatedAt { get; set; }
 }

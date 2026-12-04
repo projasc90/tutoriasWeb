@@ -13,6 +13,7 @@ import { useRouter } from "next/navigation";
 import { MaterialIcon } from "@/components/material-icon";
 import { useAuth } from "@/hooks/use-auth";
 import { useTutorProfile } from "@/hooks/use-tutor-profile";
+import { tutorPhotoUrl } from "@/lib/api";
 import { ProfileForm } from "@/components/tutor/profile/profile-form";
 import { ProfilePhotoCard } from "@/components/tutor/profile/profile-photo-card";
 import { ProfileStatusCard } from "@/components/tutor/profile/profile-status-card";
@@ -86,7 +87,15 @@ export default function PerfilTutorPage() {
               onSave={(payload) => void save(payload)}
             />
           </div>
-          <ProfileStatusCard profile={profile} />
+          <div className="flex flex-col gap-6">
+            <ProfilePhotoCard
+              tutorId={profile.id}
+              name={profile.name}
+              initialPhotoUrl={profile.photoUrl ? tutorPhotoUrl(profile.id) : null}
+              token={token!}
+            />
+            <ProfileStatusCard profile={profile} />
+          </div>
         </div>
         {/* Barra de persistencia al ancho de la página (mismo componente que disponibilidad) */}
         <SaveActionBar

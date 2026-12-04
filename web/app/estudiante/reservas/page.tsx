@@ -82,7 +82,7 @@ export default function StudentReservasPage() {
   if (authState.status === "loading" || authState.status === "anonymous") {
     return (
       <main className="flex flex-1 flex-col bg-background min-h-screen">
-        <div className="mx-auto max-w-4xl px-6 py-12">
+        <div className="mx-auto max-w-7xl px-6 py-12">
           <p className="text-body-lg text-on-surface-variant">Cargando…</p>
         </div>
       </main>
@@ -128,7 +128,7 @@ export default function StudentReservasPage() {
   return (
     <main className="flex flex-1 flex-col bg-background min-h-screen">
       <section className="bg-surface-container-low border-b border-outline-variant/40">
-        <div className="mx-auto max-w-4xl px-6 py-10 lg:px-12">
+        <div className="mx-auto max-w-7xl px-6 py-10 lg:px-12">
           <h1 className="text-headline-lg font-bold text-on-surface">Mis reservas</h1>
           <p className="mt-1 text-body-md text-on-surface-variant">
             Gestiona tus reservas y completa pagos pendientes. Tu saldo vive en{" "}
@@ -140,7 +140,7 @@ export default function StudentReservasPage() {
         </div>
       </section>
 
-      <section className="mx-auto max-w-4xl px-6 py-10 lg:px-12">
+      <section className="mx-auto w-full max-w-7xl px-6 py-10 lg:px-12">
         {state.status === "loading" ? (
           <p className="text-body-lg text-on-surface-variant">Cargando reservas…</p>
         ) : state.status === "error" ? (
@@ -154,7 +154,7 @@ export default function StudentReservasPage() {
             </Link>
           </div>
         ) : state.status === "success" ? (
-          <div className="flex flex-col gap-4">
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
             {state.data.map((r) => {
               const hrs = hoursUntil(r.startAt);
               const canCancel = (r.status === "PendingPayment" || r.status === "Confirmed") && hrs > 0;
@@ -172,7 +172,7 @@ export default function StudentReservasPage() {
                       ? `Cancelación con <${noticeHoras} h: el tutor ya reservó su tiempo, no hay reembolso.`
                       : "La sesión ya pasó.";
               return (
-                <article key={r.id} className="rounded-xl bg-surface-container-lowest p-5 shadow-sm">
+                <article key={r.id} className="flex h-full flex-col rounded-xl bg-surface-container-lowest p-5 shadow-sm">
                   <div className="flex flex-wrap items-center gap-3">
                     <h3 className="text-title-md font-bold text-on-surface">{r.tutorName}</h3>
                     <span className={`rounded-full px-2.5 py-0.5 text-label-sm font-semibold ${STATUS_TONE[r.status]}`}>
@@ -193,7 +193,7 @@ export default function StudentReservasPage() {
                       <JoinSession reservation={r} />
                     </div>
                   )}
-                  <div className="mt-4 flex flex-wrap gap-2">
+                  <div className="mt-auto flex flex-wrap gap-2 pt-4">
                     {r.status === "PendingPayment" && (
                       <Link href={`/checkout/${r.id}`} className="rounded-lg bg-primary px-4 py-2 text-on-primary text-label-md font-bold hover:bg-on-primary-fixed-variant">
                         Completar pago

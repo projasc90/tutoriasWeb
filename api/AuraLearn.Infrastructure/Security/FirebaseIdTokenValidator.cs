@@ -16,6 +16,14 @@ public static class FirebaseIdTokenValidator
     private const string EmailClaim = "email";
     private const string EmailVerifiedClaim = "email_verified";
     private const string NameClaim = "name";
+    private const string PictureClaim = "picture";
+
+    /// <summary>
+    /// Longitud máxima admitida para la foto de Google: coincide con
+    /// <c>users.photo_url</c>. Las URLs de Google son cortas; un valor mayor
+    /// indica un token manipulado o un proveedor inesperado.
+    /// </summary>
+    private const int MaxPhotoUrlLength = 500;
 
     /// <summary>
     /// Parámetros con los que se acepta un token de este proyecto. Se exige
@@ -111,7 +119,30 @@ public static class FirebaseIdTokenValidator
         if (string.IsNullOrWhiteSpace(fullName))
             fullName = email.Split('@')[0];
 
-        return new ExternalIdentity(subject, email, fullName.Trim());
+        return new ExternalIdentity(
+            subject,
+            email,
+            fullName.Trim(),
+            SanitizePhotoUrl(identity.FindFirst(PictureClaim)?.Value));
+    }
+
+    /// <summary>
+    /// Solo se persisten URLs absolutas http/https de longitud razonable: el
+    /// claim viaja en un token verificado, pero se defiende de valores raros
+    /// (<c>data:</c>, <c>javascript:</c>, vacíos o gigantes) que la UI acabaría
+    /// inyectando en un <c>src</c>.
+    /// </summary>
+    private static string? SanitizePhotoUrl(string? picture)
+    {
+        if (string.IsNullOrWhiteSpace(picture)) return null;
+
+        var trimmed = picture.Trim();
+        if (trimmed.Length > MaxPhotoUrlLength) return null;
+
+        return Uri.TryCreate(trimmed, UriKind.Absolute, out var uri)
+            && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps)
+                ? trimmed
+                : null;
     }
 }
 

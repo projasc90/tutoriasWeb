@@ -10,6 +10,25 @@ maxLines: 70
 Changelog por versión. Clasificación permitida: `feat`, `fix`, `refactor`, `db`, `test`, `docs`.
 > Solo las **4 versiones más recientes**; el histórico (≤ v0.17.0) vive en `.ai/archive/version-changes-historico.md`.
 
+## v0.22.1 — 2026-12-03
+
+- **fix(cors):** el API acepta los tres orígenes del producto — `https://tuthoras.study`, `https://www.tuthoras.study` y `https://tutorias-web.vercel.app` (`docs/plans/2026-12-03-cors-multiorigen/`).
+  - **Causa:** `www` es un origen distinto para CORS y `api/vercel.json` declaraba un único `Access-Control-Allow-Origin`; el preflight lo responde el **edge** de Vercel, así que `Cors__Origins` sola no cambiaba nada (ERR-BE-010 / GOTCHA-017).
+  - **edge:** `api/vercel.json` pasa a **una entrada `headers` por origen** (`has` → `origin` con `eq`), ACAO exacto + `Vary: Origin`; se retira `Access-Control-Allow-Credentials` (la sesión usa `Authorization`, no cookies).
+  - **backend:** nueva `Infrastructure/Configuration/CorsSettings.cs` (normaliza trim/`/` final/dedupe y falla al arrancar con un origen no absoluto `http`/`https` sin ruta); `Program.cs` loguea `[auralearn] CORS N origen(es): …` y avisa si queda vacía fuera de Development. Sin variable: `http://localhost:3000` en Development, vacío en Production.
+  - **docs:** `deploy-guide.md` documenta que un dominio nuevo se sincroniza en **tres** sitios (`Cors__Origins`, `api/vercel.json`, Firebase *Authorized domains*); `infra.instructions.md`, ERR-BE-010 y GOTCHA-017 ampliados.
+  - Testing gate: `dotnet build` 0 warnings, `dotnet test` **308/308** (14 nuevos), `jq . api/vercel.json` válido.
+
+## v0.22.0 — 2026-12-03
+
+- **feat(auth/ui):** identidad visible en el header y paneles con sesiones en rejilla (ADR-018, `docs/plans/2026-12-03-header-auth-sessions-grid/`).
+  - **db:** `users` suma `photo_url` (`varchar(500)`, nullable) con la migración `AddUserPhotoUrl` (solo la columna + rollback manual; se descartaron 24 `UpdateData` de `tutors.subjects` que propuso el scaffolder, mismo drift de ADR-012).
+  - **backend:** el claim `picture` del ID token de Firebase viaja en `ExternalIdentity.PhotoUrl`, saneado en `FirebaseIdTokenValidator` (solo `http`/`https`, ≤500 chars); `AuthService` la persiste en el alta, en la vinculación por email y la refresca si cambió, **sin borrarla** cuando el token no la trae. `AuthResponse.PhotoUrl`; `GET /api/auth/me` pasa a leer de BD (devuelve `email`, `fullName` y `photoUrl` reales).
+  - **frontend:** el header pierde la CTA «Reservar un Tutor» (y `chrome.nav.ctaLabel` sale de `landing-defaults.json`, del seed generado, de `LandingNavDto`, del validador, de `lib/types/landing.ts` y del editor `/admin/landing`). Sin sesión queda un botón **primario** «Iniciar sesión» visible en móvil; con sesión, `UserMenu` (avatar + nombre, rutas por rol y «Cerrar sesión» al final) con cierre por Escape/clic fuera/navegación. Nuevo `use-user-avatar` con prioridad **foto de tutor → foto de Google → iniciales** usando el `Avatar` de base-nova (antes sin uso).
+  - **layout:** `/estudiante/reservas`, `/tutor/sesiones` y `/admin/pagos` pasan de lista vertical a `grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3` con tarjetas `h-full` y acciones al pie; contenedores a `max-w-7xl` alineados con los subnavs. La tarjeta de pagos reorganiza metadatos a 2 columnas y botones en fila.
+  - **fix:** `ProfilePhotoCard` estaba importado pero no renderizado en `/tutor/perfil`: la foto de perfil del tutor no se podía subir desde la UI. Ahora aparece junto a la tarjeta de verificación.
+  - Testing gate: `dotnet build` 0 warnings, `dotnet test` **294/294** (9 nuevos), `npm run lint` 0 errores (8 warnings preexistentes), `tsc --noEmit` limpio, `npm run build` 23 rutas.
+
 ## v0.21.0 — 2026-12-02
 
 - **feat(sessions):** cada reserva confirmada obtiene su **reunion de Google Meet**, visible para estudiante y tutor (ADR-017, `docs/plans/2026-12-02-google-meet-sessions/`).

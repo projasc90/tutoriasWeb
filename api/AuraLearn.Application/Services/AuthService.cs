@@ -122,8 +122,16 @@ public class AuthService(
             {
                 user.ExternalProvider = GoogleProvider;
                 user.ExternalSubject = identity.Subject;
+                user.PhotoUrl = NormalizePhotoUrl(identity.PhotoUrl) ?? user.PhotoUrl;
                 await users.UpdateAsync(user, ct);
             }
+        }
+        else if (ShouldRefreshPhoto(user, identity.PhotoUrl))
+        {
+            // La cuenta ya estaba vinculada: Google puede haber cambiado la foto
+            // (o el usuario no tenía ninguna). Solo se escribe si hay diferencia.
+            user.PhotoUrl = NormalizePhotoUrl(identity.PhotoUrl);
+            await users.UpdateAsync(user, ct);
         }
 
         if (user is null)
@@ -136,6 +144,7 @@ public class AuthService(
                 Role = Domain.Enums.Role.Estudiante,
                 ExternalProvider = GoogleProvider,
                 ExternalSubject = identity.Subject,
+                PhotoUrl = NormalizePhotoUrl(identity.PhotoUrl),
                 CreatedAt = DateTime.UtcNow,
                 PasswordHash = null, // sin contraseña local: la identidad vive en Google
             };
@@ -145,6 +154,20 @@ public class AuthService(
         return AuthResult<AuthResponse>.Ok(ToResponse(user));
     }
 
+    /// <summary>Normaliza la foto del proveedor: vacío o espacios → sin foto.</summary>
+    private static string? NormalizePhotoUrl(string? photoUrl) =>
+        string.IsNullOrWhiteSpace(photoUrl) ? null : photoUrl.Trim();
+
+    /// <summary>
+    /// Decide si hay que reescribir la foto de una cuenta ya vinculada. Un token
+    /// sin claim <c>picture</c> no debe borrar la foto que ya se tenía.
+    /// </summary>
+    private static bool ShouldRefreshPhoto(User user, string? photoUrl)
+    {
+        var normalized = NormalizePhotoUrl(photoUrl);
+        return normalized is not null && !string.Equals(normalized, user.PhotoUrl, StringComparison.Ordinal);
+    }
+
     private AuthResponse ToResponse(User user) =>
-        new(user.Id, user.Email, user.FullName, user.Role.ToString(), tokens.GenerateToken(user));
+        new(user.Id, user.Email, user.FullName, user.Role.ToString(), tokens.GenerateToken(user), user.PhotoUrl);
 }

@@ -65,7 +65,6 @@ export type LandingNav = {
   loginLabel: string;
   panelLabel: string;
   logoutLabel: string;
-  ctaLabel: string;
 };
 
 export type LandingFooterColumn = { title: string; links: LandingLink[] };

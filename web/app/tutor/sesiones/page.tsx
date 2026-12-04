@@ -45,7 +45,7 @@ export default function TutorSessionsPage() {
   if (authState.status === "loading" || authState.status === "anonymous") {
     return (
       <main className="flex flex-1 flex-col bg-background min-h-screen">
-        <div className="mx-auto max-w-4xl px-6 py-12">
+        <div className="mx-auto max-w-7xl px-6 py-12">
           <p className="text-body-lg text-on-surface-variant">Cargando…</p>
         </div>
       </main>
@@ -86,7 +86,7 @@ export default function TutorSessionsPage() {
           }
         />
 
-        <section className="mx-auto max-w-4xl px-6 py-10 lg:px-12">
+        <section className="mx-auto w-full max-w-7xl px-6 py-10 lg:px-12">
           {state.status === "loading" ? (
             <p className="text-body-lg text-on-surface-variant">Cargando sesiones…</p>
           ) : state.status === "error" ? (
@@ -102,11 +102,11 @@ export default function TutorSessionsPage() {
               </Link>
             </div>
           ) : state.status === "success" ? (
-            <div className="flex flex-col gap-4">
+            <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
               {state.data.map((r) => {
                 const canComplete = r.status === "Confirmed" && hasEnded(r.endAt);
                 return (
-                  <article key={r.id} className="rounded-xl bg-surface-container-lowest p-5 shadow-sm">
+                  <article key={r.id} className="flex h-full flex-col rounded-xl bg-surface-container-lowest p-5 shadow-sm">
                     <div className="flex flex-wrap items-center gap-3">
                       <h3 className="text-title-md font-bold text-on-surface">{r.studentName}</h3>
                       <span className="rounded-full bg-surface-container-high px-3 py-1 text-label-sm text-on-surface-variant">
@@ -149,7 +149,7 @@ export default function TutorSessionsPage() {
                         type="button"
                         disabled={completingId === r.id}
                         onClick={() => onComplete(r)}
-                        className="mt-3 rounded-lg bg-primary px-4 py-2 text-on-primary text-label-md font-bold hover:bg-on-primary-fixed-variant disabled:opacity-50"
+                        className="mt-auto self-start rounded-lg bg-primary px-4 py-2 text-on-primary text-label-md font-bold hover:bg-on-primary-fixed-variant disabled:opacity-50"
                       >
                         {completingId === r.id ? "Completando…" : "Completar sesión"}
                       </button>

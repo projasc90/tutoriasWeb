@@ -13,4 +13,5 @@ public record LoginRequest(string Email, string Password);
 public record GoogleLoginRequest(string IdToken);
 
 /// <summary>Respuesta de autenticación (nunca expone el hash).</summary>
-public record AuthResponse(Guid Id, string Email, string FullName, string Role, string Token);
+/// <param name="PhotoUrl">Foto de perfil del proveedor externo, si existe.</param>
+public record AuthResponse(Guid Id, string Email, string FullName, string Role, string Token, string? PhotoUrl = null);

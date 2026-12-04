@@ -83,7 +83,7 @@ export default function AdminPaymentsPage() {
       <SiteHeader />
       <main className="flex flex-1 flex-col bg-background min-h-screen">
         <section className="bg-surface-container-low border-b border-outline-variant/40">
-          <div className="mx-auto max-w-5xl px-6 py-10 lg:px-12">
+          <div className="mx-auto max-w-7xl px-6 py-10 lg:px-12">
             <h1 className="text-headline-lg font-bold text-on-surface">Cola de pagos</h1>
             <p className="mt-1 text-body-md text-on-surface-variant">
               Aprueba o rechaza los comprobantes SINPE que los estudiantes subieron.
@@ -91,7 +91,7 @@ export default function AdminPaymentsPage() {
           </div>
         </section>
 
-        <section className="mx-auto max-w-5xl px-6 py-10 lg:px-12">
+        <section className="mx-auto w-full max-w-7xl px-6 py-10 lg:px-12">
           {state.status === "loading" ? (
             <p className="text-body-lg text-on-surface-variant">Cargando cola…</p>
           ) : state.status === "error" ? (
@@ -104,18 +104,18 @@ export default function AdminPaymentsPage() {
               </p>
             </div>
           ) : state.status === "success" && state.items ? (
-            <div className="flex flex-col gap-4">
+            <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
               {state.items.map((p: AdminPayment) => {
                 const isDeciding = deciding === p.reservationId;
                 return (
-                  <article key={p.reservationId} className="flex flex-col gap-4 rounded-xl bg-surface-container-lowest p-5 shadow-sm md:flex-row md:items-center md:justify-between">
+                  <article key={p.reservationId} className="flex h-full flex-col gap-4 rounded-xl bg-surface-container-lowest p-5 shadow-sm">
                     <div className="flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <h3 className="text-title-md font-bold text-on-surface">{p.tutorName}</h3>
                         <span className="text-label-md text-on-surface-variant">con</span>
                         <span className="text-title-md font-semibold text-on-surface">{p.studentName}</span>
                       </div>
-                      <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-label-md md:grid-cols-4">
+                      <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-label-md">
                         <div>
                           <dt className="text-on-surface-variant">Fecha</dt>
                           <dd className="font-semibold text-on-surface">{formatSlotEsCr(p.startAt)}</dd>
@@ -141,7 +141,7 @@ export default function AdminPaymentsPage() {
                         </p>
                       )}
                     </div>
-                    <div className="flex gap-2 md:flex-col">
+                    <div className="mt-auto flex gap-2">
                       <button
                         type="button"
                         disabled={isDeciding}

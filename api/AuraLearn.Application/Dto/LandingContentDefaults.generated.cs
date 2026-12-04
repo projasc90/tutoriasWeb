@@ -40,8 +40,7 @@ public static class LandingContentDefaults
       ],
       "loginLabel": "Iniciar Sesión",
       "panelLabel": "Mi Panel",
-      "logoutLabel": "Cerrar sesión",
-      "ctaLabel": "Reservar un Tutor"
+      "logoutLabel": "Cerrar sesión"
     },
     "footer": {
       "brandLetter": "T",

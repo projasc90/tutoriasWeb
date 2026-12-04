@@ -34,15 +34,14 @@ public record LandingSectionDto(string Key, bool Enabled);
 /// <summary>Chrome compartido: navegación del header y pie de página.</summary>
 public record LandingChromeDto(LandingNavDto Nav, LandingFooterDto Footer);
 
-/// <summary>Header: marca, enlaces y etiquetas de sesión/CTA.</summary>
+/// <summary>Header: marca, enlaces y etiquetas de sesión.</summary>
 public record LandingNavDto(
     string BrandLetter,
     string BrandName,
     IReadOnlyList<LandingNavItemDto> Items,
     string LoginLabel,
     string PanelLabel,
-    string LogoutLabel,
-    string CtaLabel);
+    string LogoutLabel);
 
 /// <summary>Enlace de navegación. <see cref="Href"/> null = no navegable (se pinta como texto).</summary>
 public record LandingNavItemDto(string Label, string? Href);

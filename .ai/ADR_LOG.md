@@ -25,6 +25,7 @@ maxLines: 80
 | [ADR-015](#adr-015) | Reseñas de tutores derivadas de sesiones finalizadas | Vigente | 2026-12-01 |
 | [ADR-016](#adr-016) | Contenido de la landing configurable desde el panel (fila única con documento JSON) | Vigente | 2026-12-02 |
 | [ADR-017](#adr-017) | Canal de sesión: evento de Google Calendar con Meet creado al confirmar el pago | Vigente | 2026-12-02 |
+| [ADR-018](#adr-018) | Foto de Google del usuario en `users.photo_url` y menú de cuenta en el header | Vigente | 2026-12-03 |
 
 ## ADRs supersedidas
 
@@ -165,8 +166,9 @@ Ninguna todavía.
 - **Degradación:** el frontend sondea `GET /api/blob/upload`; si no hay store (dev local) cae al multipart clásico contra `LocalFileStorage`.
 - **Sin webhook `onUploadCompleted`:** no se dispara en localhost y añadiría un segundo camino de escritura en BD; la confirmación explícita lo reemplaza.
 - **Migraciones:** Vercel no permite sobreescribir el comando de arranque, así que el modo one-shot (`ApplyMigrations=true`) corre en el job `migrate` de GitHub Actions contra Neon; el workflow `api-ci.yml` deja de publicar imágenes y de desplegar (Vercel construye desde Git).
+- **CORS (ampliado 2026-12-03):** dos capas que deben coincidir, porque en el proyecto `api` el **preflight lo responde el edge**, no el contenedor. La fuente de verdad en producción es `api/vercel.json`, con **una entrada `headers` por origen** (`has` → header `origin` con `eq`) y su `Access-Control-Allow-Origin` exacto, porque esa cabecera admite un solo valor por respuesta y `www` es un origen distinto del apex. La capa de runtime (`CorsSettings`, sobre `Cors__Origins` separado por `;`) normaliza y valida al arrancar, y solo aplica si el contenedor se expone directamente. Sin `Access-Control-Allow-Credentials`: la sesión viaja en `Authorization` (localStorage), no en cookies. Un dominio nuevo se sincroniza en tres sitios: la variable, su regla en `vercel.json` y las *authorized domains* de Firebase.
 
-**Consecuencias:** Container Runtime está en **Beta**. Scale-to-zero (5 min en producción): cold start .NET de ~1-3 s tras inactividad. Flujo con dos proyectos Vercel sobre el mismo repo. Hobby no permite conectar repos de organizaciones Git (el repo es personal: no aplica). Sin Secure Compute ni Static IPs con imágenes propias. Los documentos siguen fuera de la BD y del repo; `LocalFileStorage` queda solo para desarrollo. Railway/Azure Container Apps/VPS siguen siendo alternativas documentadas en `infra.instructions.md`.
+**Consecuencias:** Container Runtime está en **Beta**. Scale-to-zero (5 min en producción): cold start .NET de ~1-3 s tras inactividad. Flujo con dos proyectos Vercel sobre el mismo repo. Hobby no permite conectar repos de organizaciones Git (el repo es personal: no aplica). Sin Secure Compute ni Static IPs con imágenes propias. Los documentos siguen fuera de la BD y del repo; `LocalFileStorage` queda solo para desarrollo. Railway/Azure Container Apps/VPS siguen siendo alternativas documentadas en `infra.instructions.md`. CORS: añadir un dominio cuesta ~1 KB de JSON repetido por origen en `vercel.json` (se lee una vez por despliegue) y, si algún día se necesitan cookies, habrá que volver a `Allow-Credentials: true` con ACAO exacto y `credentials: "include"` explícito en `web/lib/api.ts`.
 
 ---
 
@@ -418,3 +420,38 @@ enlace por `POST /meet`). Riesgos declarados: (1) un refresh token de una app OA
 **inline** (~0.5-1.5 s) en el approve porque no hay worker; (3) los tutores del seed no tienen
 `UserId`: el evento se crea sin invitarlos por correo; (4) la ventana de «Unirse» (15 min antes / 30
 después) es solo UX en `web/lib/sessions.ts`, el enlace es válido fuera de ella.
+
+---
+
+## ADR-018
+
+**Título:** Foto de Google del usuario en `users.photo_url` y menú de cuenta en el header
+**Estado:** Vigente · **Fecha:** 2026-12-03
+
+**Contexto:** Con Google como único proveedor (ADR-013) el ID token ya trae el claim `picture`,
+pero el frontend descartaba `credential.user.photoURL` y el backend no leía el claim: el header
+solo podía mostrar el nombre. Además el header tenía una CTA fija «Reservar un Tutor» a `/tutores`
+duplicando el enlace «Buscar Tutores» del CMS, y el estado autenticado se reducía a un botón
+«Mi Panel» + «Cerrar sesión» sin indicar quién estaba dentro.
+
+**Decisión:**
+- **La foto se persiste desde el servidor, no desde el cliente.** El claim `picture` del ID token
+  **ya verificado** viaja en `ExternalIdentity.PhotoUrl`, se sanea en `FirebaseIdTokenValidator`
+  (solo `http`/`https`, ≤500 caracteres) y se guarda en `users.photo_url` al hacer login. Un token
+  sin `picture` **no borra** la foto existente ni provoca escrituras.
+- **El JWT no transporta la foto.** `AuthResponse` y `GET /api/auth/me` la devuelven; `/me` pasó a
+  leer de la base (de paso corrige que `email` no se mapeaba). Así una foto nueva no exige re-login
+  ni invalida tokens.
+- **Prioridad del avatar:** foto de perfil propia del tutor (`tutors.photo_path`) → foto de Google →
+  iniciales. La primera la gestiona el producto y es la que el estudiante ve en el directorio.
+- **El header no abre el popup de Firebase.** Sin sesión muestra un botón primario que navega a
+  `/login`, donde ya vive el manejo de `auth/unauthorized-domain` y los errores del popup.
+- **Se retira `chrome.nav.ctaLabel` del contrato del CMS.** Duplicaba «Buscar Tutores»; mantener el
+  campo tras quitar el botón dejaría un control del editor sin efecto. `panelLabel` se reutiliza como
+  `aria-label` del menú para no dejar otro campo huérfano.
+
+**Consecuencias:** la tabla `users` gana una columna nullable (migración `AddUserPhotoUrl`) sin
+backfill: las cuentas viejas caen a iniciales hasta su siguiente login con Google. Estudiantes y
+admins no pueden subir foto propia; si se necesita, se replica el patrón de `TutorPhotoService`.
+Los JSON de `landing_settings` ya guardados con `ctaLabel` siguen deserializando (se ignora) y se
+limpian al guardar desde el editor.

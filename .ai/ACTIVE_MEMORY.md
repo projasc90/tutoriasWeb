@@ -9,7 +9,79 @@ maxLines: 120
 
 > Máximo 5 entradas. La más reciente arriba con detalle completo; las anteriores resumen en tabla compacta.
 
-## Sprint actual — Canal de sesión con Google Meet (0.21.0)
+## Sprint actual — CORS multi-origen para `tuthoras.study` (0.22.1)
+
+**Periodo:** 2026-12-03 · **Versión:** backend .NET 10 · frontend 0.22.1 ·
+**ADR-009 ampliado** · `docs/plans/2026-12-03-cors-multiorigen/`
+
+### Hecho
+- **Orígenes vigentes:** `https://tuthoras.study`, `https://www.tuthoras.study` y
+  `https://tutorias-web.vercel.app`. `www` es un origen **distinto**: no basta con el apex.
+- **Dos capas que deben coincidir.** *Edge (manda en producción):* `api/vercel.json` lleva
+  **una entrada `headers` por origen** con `has: [{ type: "header", key: "origin",
+  value: { eq: "…" } }]`, su ACAO exacto y `Vary: Origin`. *Runtime:* `CorsSettings`
+  normaliza `Cors__Origins` y valida al arrancar.
+- **Sin `Access-Control-Allow-Credentials`:** la sesión viaja en `Authorization` (localStorage),
+  no hay cookies (`web/lib/api.ts` nunca usa `credentials: "include"`).
+- **`CorsSettings.Resolve(read, isDevelopment)`:** trim, sin `/` final, dedupe `OrdinalIgnoreCase`,
+  descarta vacíos; falla con un origen no absoluto `http`/`https` sin ruta ni credenciales.
+  Sin variable: `http://localhost:3000` en Development, **lista vacía** en Production.
+- **Diagnóstico:** `[auralearn] CORS N origen(es): …` al arrancar + `AVISO` si queda vacía
+  fuera de Development (mismo patrón que `JWT issuer`).
+- Tests **308/308** (14 nuevos), build 0 warnings, `jq . api/vercel.json` válido.
+
+### Gotchas de esta tarea
+- Tocar solo `Cors__Origins` **no arregla** un dominio nuevo: el preflight lo responde el edge
+  y `Access-Control-Allow-Origin` admite un valor por respuesta (ERR-BE-010 / GOTCHA-017).
+- Síntoma del dominio sin regla: *No 'Access-Control-Allow-Origin' header is present* — no el
+  clásico *authorization is not allowed*, que es cuando falta el header en la lista.
+- `has` no se evalúa en `vercel dev` (sí desplegado): validar con `curl` tras el redeploy.
+
+### Pendiente / siguiente
+- **Manual:** `Cors__Origins` en Vercel `api` + ambos dominios en el proyecto `web` y en
+  *Authorized domains* de Firebase; **redeploy** y curl por origen (`verification.md`).
+- Si el ACAO saliera duplicado (edge + middleware), desactivar `UseCors()` en Production.
+
+## Sprint anterior — Header con identidad visible + sesiones en rejilla (0.22.0)
+
+**Periodo:** 2026-12-03 · **Versión:** backend .NET 10 + migración `AddUserPhotoUrl` ·
+frontend 0.22.0 · **ADR-018** · `docs/plans/2026-12-03-header-auth-sessions-grid/`
+
+### Hecho
+- **Contrato CMS reducido:** `chrome.nav.ctaLabel` se elimina en **6 puntos** (JSON canónico →
+  seed generado → `LandingNavDto` → `LandingContentValidator` → `lib/types/landing.ts` → editor).
+  Los JSON ya guardados siguen deserializando (propiedad ignorada) y se limpian al guardar.
+  `panelLabel` sobrevive como `aria-label` del menú.
+- **Header:** sin sesión → botón primario «Iniciar sesión» (ya visible en móvil). Con sesión →
+  `components/auth/user-menu.tsx` con avatar + nombre; el desplegable lleva rutas por rol y
+  «Cerrar sesión» **al final**. Ya no hay CTA a `/tutores` (el ítem «Buscar Tutores» ya existía).
+- **Foto:** `users.photo_url` desde el claim `picture` del ID token **ya verificado** (saneado a
+  `http`/`https` y ≤500 chars). El JWT **no** la lleva: se resuelve por `AuthResponse`/`getMe`.
+  `/me` pasa a leer de BD y de paso corrige el `email` que no se mapeaba desde los claims.
+- **Prioridad del avatar:** foto de perfil del tutor (`tutors.photo_path`) → foto de Google →
+  iniciales. `use-user-avatar` reconsulta al montar (sin caché de módulo) para reflejar cambios.
+- **Rejilla:** `grid-cols-1 / md:2 / xl:3` en los tres paneles, tarjetas `h-full` con `mt-auto`,
+  contenedores a `max-w-7xl` (alineados con `StudentSubnav`/`TutorPageHeader`).
+- Tests **294/294** (9 nuevos), `dotnet build` 0 warnings, lint 0 errores, `tsc` limpio, build 23 rutas.
+
+### Gotchas de esta tarea
+- **ESLint react-hooks v6** rechaza `useEffect(() => setOpen(false), [pathname])`: se modela como
+  `openOn: string | null` comparado con `usePathname()` (cierre al navegar sin efecto).
+- El scaffolder de EF repite los **24 `UpdateData`** de `tutors.subjects`: hay que reescribir la
+  migración a mano (2ª vez; ver ADR-012 y GOTCHA de 0.21.0).
+- `dotnet build/test` **falla en el sandbox** de la terminal: NuGet crea un mutex en
+  `/tmp/.dotnet/shm` (EPERM). Hay que ejecutarlo fuera del sandbox y con `DOTNET_CLI_HOME=api/cli-home`.
+- `ProfilePhotoCard` estaba **importado y nunca renderizado** en `/tutor/perfil`: nadie podía subir
+  foto de tutor desde la UI. Se conectó en esta tarea.
+- `useUserAvatar` con caché de módulo NO sirve: el header se remonta al navegar y la URL de la foto
+  es estable, así que se versiona con `?v=<timestamp>` en cada consulta.
+
+### Pendiente / siguiente
+- **Manual:** `dotnet ef database update` (local y Neon) y `Firebase__ProjectId` para el smoke real.
+- Sin foto subible para estudiante/admin: si se necesita, replicar `TutorPhotoService`.
+- Si `/admin/pagos` se ve comprimido a 3 columnas en ~1280 px → `xl:grid-cols-2` solo ahí.
+
+## Sprint anterior (2) — Canal de sesión con Google Meet (0.21.0)
 
 **Periodo:** 2026-12-02 · **Versión:** backend .NET 10 + migración `AddReservationMeetLink` ·
 frontend 0.21.0 · **ADR-017** · `docs/plans/2026-12-02-google-meet-sessions/`
@@ -44,7 +116,7 @@ frontend 0.21.0 · **ADR-017** · `docs/plans/2026-12-02-google-meet-sessions/`
 - Definir `GoogleCalendar__*` en Vercel y publicar el consent screen (`deploy.md`).
 - El approve del Admin llama a Google **inline** (~0.5-1.5 s): no hay worker.
 
-## Sprint anterior — Contenido de la landing configurable (0.20.0)
+## Sprint anterior (3) — Contenido de la landing configurable (0.20.0)
 
 Fila única `landing_settings` (`…0002`, `content text`) + `LandingContentDto`/`Sections[]` +
 `LandingContentValidator` (10 claves, hero no ocultable, listas cerradas). `GET /api/landing`
@@ -58,6 +130,9 @@ Tests **267/267**. Gotcha: el scaffolder de EF añade `UpdateData` no-ops de `tu
 
 | Fecha | Tema | Versión | ADR |
 |-------|------|---------|-----|
+| 2026-12-03 | Header con identidad visible + rejilla de sesiones | 0.22.0 | ADR-018 |
+| 2026-12-02 | Canal de sesión con Google Meet | 0.21.0 | ADR-017 |
+| 2026-12-02 | Contenido de la landing configurable | 0.20.0 | ADR-016 |
 | 2026-12-01 | Reseñas post-sesión (modal, rating derivado, «Mariana C.») | 0.19.0 | ADR-015 |
 | 2026-12-01 | Mono-moneda ₡ CRC + SINPE Móvil como único método | 0.18.0 | ADR-014 |
 | 2026-12-01 | Login con Google (Firebase) como único proveedor | 0.17.0 | ADR-013 |
@@ -68,6 +143,7 @@ Tests **267/267**. Gotcha: el scaffolder de EF añade `UpdateData` no-ops de `tu
 
 | Fecha | Ámbito | Resumen |
 |-------|--------|---------|
+| 2026-12-03 | Infra | CORS multi-origen (0.22.1): `api/vercel.json` con una regla `has`→`origin` por dominio, `CorsSettings` valida al arrancar, sin `Allow-Credentials`. GOTCHA-017 ampliado |
 | 2026-12-01 | Backend | JWT sin audiencia (0.14.2): `JwtSettings` con `IsNullOrWhiteSpace` y validación de `Jwt:Key` al arrancar. ERR-BE-011 / GOTCHA-018 |
 | 2026-12-01 | Infra | CORS del API en Vercel (0.14.1): el preflight lo responde el edge desde `vercel.json` |
 | 2026-12-01 | Backend | Cambio de rol desde el panel (0.14.0): no quitar Admin al último admin (422). Rol va en el JWT → re-login |

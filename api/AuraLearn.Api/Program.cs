@@ -177,15 +177,31 @@ builder.Services
 builder.Services.AddAuthorization();
 
 // ── CORS (frontend local + dominios de prod por variable de entorno) ──
-// Cors__Origins = orígenes separados por ';' (p. ej. https://app.vercel.app;https://auralearn.com).
-// En Development el default es el frontend local.
-var corsOrigins = (builder.Configuration["Cors:Origins"]
-        ?? (builder.Environment.IsDevelopment() ? "http://localhost:3000" : string.Empty))
-    .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+// Cors__Origins = orígenes separados por ';'
+// (p. ej. https://tuthoras.study;https://www.tuthoras.study;https://tutorias-web.vercel.app).
+// En Development el default es el frontend local; en producción sin variable no
+// se permite ningún origen. CorsSettings valida y normaliza antes de llegar aquí.
+// OJO: en Vercel el preflight (OPTIONS) lo responde el edge con api/vercel.json,
+// así que este middleware solo aplica con el contenedor expuesto directamente.
+var corsSettings = CorsSettings.Resolve(
+    name => builder.Configuration[name],
+    builder.Environment.IsDevelopment());
+Console.WriteLine(
+    corsSettings.IsEmpty
+        ? "[auralearn] CORS sin orígenes permitidos (Cors__Origins no configurada)."
+        : $"[auralearn] CORS {corsSettings.Origins.Count} origen(es): " +
+          string.Join(", ", corsSettings.Origins));
+if (corsSettings.IsEmpty && !builder.Environment.IsDevelopment())
+{
+    Console.WriteLine(
+        "[auralearn] AVISO: Cors__Origins vacía fuera de Development. El navegador " +
+        "bloqueará las llamadas del frontend hasta definirla (p. ej. " +
+        "https://tuthoras.study;https://www.tuthoras.study).");
+}
 builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
 {
-    if (corsOrigins.Length > 0)
-        policy.WithOrigins(corsOrigins);
+    if (!corsSettings.IsEmpty)
+        policy.WithOrigins([.. corsSettings.Origins]);
     policy.AllowAnyHeader().AllowAnyMethod();
 }));
 

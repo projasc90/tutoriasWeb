@@ -3,15 +3,44 @@
   "headers": [
     {
       "source": "/(.*)",
+      "has": [{ "type": "header", "key": "origin", "value": { "eq": "https://tuthoras.study" } }],
       "headers": [
-        { "key": "Access-Control-Allow-Origin", "value": "https://tutorias-web.vercel.app" },
-        { "key": "Access-Control-Allow-Credentials", "value": "true" },
+        { "key": "Access-Control-Allow-Origin", "value": "https://tuthoras.study" },
         { "key": "Access-Control-Allow-Methods", "value": "GET,HEAD,OPTIONS,POST,PUT,PATCH,DELETE" },
         {
           "key": "Access-Control-Allow-Headers",
           "value": "Authorization,Content-Type,Accept,Accept-Version,Content-Length,Content-MD5,Date,X-Requested-With,X-Api-Version,X-CSRF-Token"
         },
-        { "key": "Access-Control-Max-Age", "value": "86400" }
+        { "key": "Access-Control-Max-Age", "value": "86400" },
+        { "key": "Vary", "value": "Origin" }
+      ]
+    },
+    {
+      "source": "/(.*)",
+      "has": [{ "type": "header", "key": "origin", "value": { "eq": "https://www.tuthoras.study" } }],
+      "headers": [
+        { "key": "Access-Control-Allow-Origin", "value": "https://www.tuthoras.study" },
+        { "key": "Access-Control-Allow-Methods", "value": "GET,HEAD,OPTIONS,POST,PUT,PATCH,DELETE" },
+        {
+          "key": "Access-Control-Allow-Headers",
+          "value": "Authorization,Content-Type,Accept,Accept-Version,Content-Length,Content-MD5,Date,X-Requested-With,X-Api-Version,X-CSRF-Token"
+        },
+        { "key": "Access-Control-Max-Age", "value": "86400" },
+        { "key": "Vary", "value": "Origin" }
+      ]
+    },
+    {
+      "source": "/(.*)",
+      "has": [{ "type": "header", "key": "origin", "value": { "eq": "https://tutorias-web.vercel.app" } }],
+      "headers": [
+        { "key": "Access-Control-Allow-Origin", "value": "https://tutorias-web.vercel.app" },
+        { "key": "Access-Control-Allow-Methods", "value": "GET,HEAD,OPTIONS,POST,PUT,PATCH,DELETE" },
+        {
+          "key": "Access-Control-Allow-Headers",
+          "value": "Authorization,Content-Type,Accept,Accept-Version,Content-Length,Content-MD5,Date,X-Requested-With,X-Api-Version,X-CSRF-Token"
+        },
+        { "key": "Access-Control-Max-Age", "value": "86400" },
+        { "key": "Vary", "value": "Origin" }
       ]
     }
   ]

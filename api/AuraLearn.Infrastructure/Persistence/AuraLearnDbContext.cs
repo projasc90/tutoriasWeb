@@ -40,6 +40,7 @@ public class AuraLearnDbContext(DbContextOptions<AuraLearnDbContext> options) : 
             entity.Property(u => u.Role).HasColumnName("role");
             entity.Property(u => u.ExternalProvider).HasColumnName("external_provider").HasMaxLength(32);
             entity.Property(u => u.ExternalSubject).HasColumnName("external_subject").HasMaxLength(128);
+            entity.Property(u => u.PhotoUrl).HasColumnName("photo_url").HasMaxLength(500);
             entity.Property(u => u.CreatedAt).HasColumnName("created_at");
 
             // Invariante: email único por usuario (índice unique)

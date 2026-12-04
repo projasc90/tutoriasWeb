@@ -365,7 +365,6 @@ public class LandingContentValidator : AbstractValidator<LandingContentDto>
         yield return ("chrome.nav.loginLabel", nav?.LoginLabel, MaxShort, true);
         yield return ("chrome.nav.panelLabel", nav?.PanelLabel, MaxShort, true);
         yield return ("chrome.nav.logoutLabel", nav?.LogoutLabel, MaxShort, true);
-        yield return ("chrome.nav.ctaLabel", nav?.CtaLabel, MaxShort, true);
         foreach (var (item, i) in (nav?.Items ?? []).Select((x, i) => (x, i)))
             yield return ($"chrome.nav.items[{i}].label", item.Label, MaxShort, true);
 

@@ -52,7 +52,8 @@ Formato: **Contexto → Error observado → Causa → Solución → Aprendido en
 - **Causa:** el preflight **no llega al contenedor**. Vercel lo intercepta en el edge y lo responde con las cabeceras de `vercel.json` (regla `headers`), así que el middleware CORS de la aplicación es código muerto en producción.
 - **Cómo confirmarlo:** pedir un path que no matchee la regla (`OPTIONS /health` → `200` del contenedor) y otro que sí (`OPTIONS /api/tutors` → cabeceras del JSON). Si el path inexistente `OPTIONS /nope` devuelve `204` **sin** `Access-Control-Allow-Origin`, el edge está cortando ahí.
 - **Solución:** declarar `Authorization` en `Access-Control-Allow-Headers` de `vercel.json` y usar `source: "/(.*)"` para cubrir todas las rutas (no solo `/api/`). Mantener `Access-Control-Allow-Origin` con el origen **exacto** si hay `Allow-Credentials: true` (con `*` el navegador rechaza). Cambiar el origen exige **redeploy**.
-- **Aprendido en:** 2026-12-01 (panel admin contra el API real; ERR-BE-010).
+- **Variante multi-dominio (2026-12-03):** `Access-Control-Allow-Origin` admite **un solo** valor por respuesta, así que una segunda regla no basta con repetir la misma entrada: se necesita **una entrada `headers` por origen** con `has: [{ type: "header", key: "origin", value: { eq: "<origen>" } }]`. Sin la regla, el dominio nuevo recibe la respuesta **sin** `Access-Control-Allow-Origin` (error del navegador: *No 'Access-Control-Allow-Origin' header is present*) aunque el `Cors__Origins` del contenedor ya lo incluya, porque el edge ni siquiera consulta el middleware. Si se abandona `Allow-Credentials` (este proyecto autentica con `Authorization`, no cookies) se puede añadir `Vary: Origin`; con `Allow-Credentials: true` y `*` el navegador rechaza sin más.
+- **Aprendido en:** 2026-12-01 (panel admin contra el API real; ERR-BE-010) · ampliado 2026-12-03 (dominios `tuthoras.study` y `www.tuthoras.study`).
 
 ## GOTCHA-018 — `?? default` no cubre una variable de entorno vacía
 
@@ -147,3 +148,36 @@ Formato: **Contexto → Error observado → Causa → Solución → Aprendido en
   cuando un server component nuevo compone código antiguo, revisar `onSubmit`, `onClick`,
   `onChange` y `defaultValue` controlado **antes** de correr el build.
 - **Aprendido en:** 2026-12-02 (plan `2026-12-02-landing-cms`; ADR-016).
+
+## GOTCHA-025 — El scaffolder de EF inyecta 24 `UpdateData` de `tutors.subjects` en cada migración
+
+- **Contexto:** añadir una migración pequeña (p. ej. `AddUserPhotoUrl`, una sola columna nullable).
+- **Error que se evita:** `dotnet ef migrations add` genera, además del cambio real, **24 bloques
+  `UpdateData`** sobre `tutors.subjects` en `Up()` **y** en `Down()`. Aplicarlos reescribe datos de
+  negocio sin motivo y el `Down()` los "restaura" con los mismos valores del seed. Ya ocurrió en
+  `AddExternalIdentityToUsers`, `AddReservationMeetLink` y `AddUserPhotoUrl`.
+- **Solución:** tras generar la migración, **reescribir el archivo a mano** dejando solo el cambio
+  real (+ `Down()` inverso + bloque `// ROLLBACK MANUAL`). No editar el `Designer.cs` ni el snapshot.
+  Verificar con `dotnet ef migrations script` que el SQL contiene únicamente el `ALTER`/`CREATE`.
+- **Aprendido en:** 2026-12-03 (plan `2026-12-03-header-auth-sessions-grid`; ADR-018).
+
+## GOTCHA-026 — `dotnet build/test` falla con EPERM dentro del sandbox de la terminal
+
+- **Contexto:** ejecutar el testing gate del backend desde el agente.
+- **Error:** `MSB4018 ... mkdir("/tmp/.dotnet/shm/session<N>", AllUsers_ReadWriteExecute) == -1;
+  errno == EPERM` durante `RestoreTask` de NuGet. No sirve redefinir `TMPDIR`: la ruta es fija.
+- **Solución:** ejecutar `dotnet` **fuera del sandbox** y con `DOTNET_CLI_HOME="$PWD/api/cli-home"`
+  (sin la variable, .NET falla con «no se puede determinar el directorio raíz del usuario»).
+  Pedir validación de escritura sobre `/tmp/.dotnet/shm` también es rechazada: hay que salir del
+  sandbox.
+- **Aprendido en:** 2026-12-03 (plan `2026-12-03-header-auth-sessions-grid`; ADR-018).
+
+## GOTCHA-027 — `react-hooks/set-state-in-effect` bloquea cerrar un menú al navegar con un efecto
+
+- **Contexto:** un desplegable del header debe cerrarse cuando cambia la ruta.
+- **Error:** `useEffect(() => setOpen(false), [pathname])` → ESLint (react-hooks v6) reporta
+  `Avoid calling setState() directly within an effect` y rompe el gate de lint.
+- **Solución:** modelar el estado como «abierto en esta ruta»: `const [openOn, setOpenOn] =
+  useState<string | null>(null)` + `const open = openOn === pathname`. El cierre al navegar es
+  derivado y no necesita efecto (`web/components/auth/user-menu.tsx`).
+- **Aprendido en:** 2026-12-03 (plan `2026-12-03-header-auth-sessions-grid`; ADR-018).

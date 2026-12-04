@@ -15,7 +15,9 @@ import { SiteHeader } from "@/components/landing/site-header";
 import { MaterialIcon } from "@/components/material-icon";
 import { useAuth } from "@/hooks/use-auth";
 import { useReservation, useReservationPoll } from "@/hooks/use-reservation";
+import { useToast } from "@/hooks/use-toast";
 import { useTutor } from "@/hooks/use-tutor";
+import { uploadComprobante } from "@/lib/api";
 import { formatCrc } from "@/lib/time";
 import type { Reservation } from "@/lib/api";
 import { CheckoutStepper } from "@/components/checkout/checkout-stepper";
@@ -40,9 +42,12 @@ export default function CheckoutPage() {
 
   const { reservation, error: pollError } = useReservationPoll(token, reservationId || null, POLL_MS);
   const reservationApi = useReservation();
+  const toast = useToast();
 
   const [confirmationNumber, setConfirmationNumber] = useState("");
   const [phone, setPhone] = useState("");
+  const [proof, setProof] = useState<File | null>(null);
+  const [uploading, setUploading] = useState(false);
 
   // El monto del comprobante es siempre el precio de la reserva (validación
   // exacta del backend); se muestra y envía tal cual.
@@ -80,14 +85,50 @@ export default function CheckoutPage() {
       setConfirmationNumber={setConfirmationNumber}
       phone={phone}
       setPhone={setPhone}
+      proof={proof}
+      setProof={setProof}
+      uploading={uploading}
+      setUploading={setUploading}
       now={now}
       submitState={reservationApi.state}
-      submit={async () => reservationApi.submitComprobante(token, reservation.id, {
-        confirmationNumber,
-        // El comprobante es único para todo el bloque: se declara el monto total.
-        amountCrc: reservation.paymentInfo?.amountCrc ?? reservation.group?.totalCrc ?? reservation.priceCrc,
-        phone: phone || null,
-      })}
+      submit={async () => {
+        // El archivo del comprobante es obligatorio: se sube al storage primero
+        // y su referencia viaja en el envío (el servidor valida tipo y tamaño
+        // reales y que cuelgue del propio estudiante).
+        if (!proof) {
+          const message = "Adjunta el comprobante del pago antes de confirmar.";
+          toast.error(message);
+          return { ok: false, error: message };
+        }
+        if (!confirmationNumber.trim()) {
+          const message = "Escribe el número de comprobante del SINPE.";
+          toast.error(message);
+          return { ok: false, error: message };
+        }
+
+        setUploading(true);
+        const uploaded = await uploadComprobante(token, proof, reservation.id);
+        setUploading(false);
+        if (!uploaded.ok) {
+          toast.error(uploaded.error);
+          return { ok: false, error: uploaded.error };
+        }
+
+        const result = await reservationApi.submitComprobante(token, reservation.id, {
+          confirmationNumber,
+          // El comprobante es único para todo el bloque: se declara el monto total.
+          amountCrc: reservation.paymentInfo?.amountCrc ?? reservation.group?.totalCrc ?? reservation.priceCrc,
+          phone: phone || null,
+          comprobante: uploaded.data,
+        });
+
+        if (result.ok) {
+          toast.success("Comprobante enviado. Estamos revisándolo.");
+        } else {
+          toast.error(result.error);
+        }
+        return result;
+      }}
       onSubmitted={() => setConfirmationNumber("")}
     />
   );
@@ -129,6 +170,10 @@ type CheckoutFormProps = {
   setConfirmationNumber: (v: string) => void;
   phone: string;
   setPhone: (v: string) => void;
+  proof: File | null;
+  setProof: (file: File | null) => void;
+  uploading: boolean;
+  setUploading: (v: boolean) => void;
   now: number;
   submitState: SubmitStateLite;
   submit: () => Promise<{ ok: boolean; error?: string }>;
@@ -139,6 +184,7 @@ function CheckoutForm(props: CheckoutFormProps) {
   const {
     reservation, confirmationNumber, setConfirmationNumber,
     phone, setPhone,
+    proof, setProof, uploading,
     now, submitState, submit, onSubmitted,
   } = props;
 
@@ -204,6 +250,9 @@ function CheckoutForm(props: CheckoutFormProps) {
                   phone={phone}
                   setPhone={setPhone}
                   submitted={submitted}
+                  proof={proof}
+                  setProof={setProof}
+                  uploading={uploading}
                 />
                 <button type="submit" className="sr-only" tabIndex={-1}>
                   Enviar comprobante

@@ -810,13 +810,19 @@ export type CreatePayoutPayload = {
 };
 
 /**
- * POST /api/admin/payouts/comprobante — sube el comprobante del giro.
+ * Sube un comprobante (imagen o PDF) y devuelve su referencia.
+ *
  * Preferente: subida directa al store (categoría `comprobante`); fallback
- * multipart contra el API .NET cuando el store no está conectado.
+ * multipart contra el API .NET cuando el store no está conectado (dev local).
+ *
+ * `reservationId` es opcional: el giro del Admin no tiene reserva (la evidencia
+ * cuelga del Admin), pero el pago del estudiante sí (el archivo va colgado de su
+ * reserva y el servidor comprueba que sea suya).
  */
-export async function uploadPayoutComprobante(
+export async function uploadComprobante(
   token: string,
   file: File,
+  reservationId?: string,
 ): Promise<ApiResult<PayoutComprobante>> {
   if (await isBlobEnabled()) {
     const pathname = buildBlobPathname(token, ["comprobante"], file);
@@ -841,7 +847,10 @@ export async function uploadPayoutComprobante(
   try {
     const form = new FormData();
     form.append("file", file);
-    const res = await fetch(`${BASE_URL}/api/admin/payouts/comprobante`, {
+    const url = reservationId
+      ? `${BASE_URL}/api/reservations/${reservationId}/comprobante/file`
+      : `${BASE_URL}/api/admin/payouts/comprobante`;
+    const res = await fetch(url, {
       method: "POST",
       headers: { Authorization: `Bearer ${token}` },
       body: form,
@@ -854,6 +863,12 @@ export async function uploadPayoutComprobante(
     return { ok: false, error: "No se pudo conectar con el servidor" };
   }
 }
+
+/** Alias histórico del giro (misma implementación, sin reserva). */
+export const uploadPayoutComprobante = (
+  token: string,
+  file: File,
+): Promise<ApiResult<PayoutComprobante>> => uploadComprobante(token, file);
 
 /**
  * POST /api/admin/payouts — registra el giro de una o varias sesiones.
@@ -1429,8 +1444,20 @@ export async function fetchTutorSlots(
 
 // ── Reservas + pago SINPE (espejo de ReservationsController) ──────
 
-export type CreateReservationPayload = { slotId: string; idempotencyKey: string; useWalletBalance?: boolean };
-export type SubmitComprobantePayload = { confirmationNumber: string; amountCrc: number; phone?: string | null };
+export type CreateReservationPayload = {
+  slotId: string;
+  idempotencyKey: string;
+  useWalletBalance?: boolean;
+  /** Materia elegida (obligatoria; se valida contra las del tutor). */
+  subject?: string;
+};
+export type SubmitComprobantePayload = {
+  confirmationNumber: string;
+  amountCrc: number;
+  phone?: string | null;
+  /** Archivo del comprobante (obligatorio): se sube antes con `uploadComprobante`. */
+  comprobante?: PayoutComprobante | null;
+};
 
 /**
  * Bloque de sesiones continuas pagado con un solo comprobante SINPE.
@@ -1453,6 +1480,8 @@ export type CreateBookingBlockPayload = {
   slotIds: string[];
   idempotencyKey: string;
   useWalletBalance?: boolean;
+  /** Materia elegida (obligatoria; se valida contra las del tutor). */
+  subject?: string;
 };
 
 /**
@@ -1621,8 +1650,38 @@ export async function submitComprobante(
   }
 }
 
-/** PATCH /api/reservations/{id}/cancel — cancela la reserva del estudiante. */
-export async function cancelReservation(
+/**
+ * Abre el comprobante de pago que subió el estudiante (solo Admin).
+ *
+ * El endpoint exige `Authorization: Bearer`, así que un `<a href>` recibiría 401:
+ * se descarga el blob con el token y se abre vía object URL (GOTCHA-028).
+ */
+export async function openStudentComprobante(
+  token: string,
+  reservationId: string,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    const res = await fetch(`${BASE_URL}/api/admin/payments/${reservationId}/comprobante`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (res.status === 404) {
+      return { ok: false, error: "Esta reserva no tiene comprobante adjunto." };
+    }
+    if (!res.ok) {
+      return { ok: false, error: "No se pudo abrir el comprobante." };
+    }
+
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    window.open(url, "_blank", "noopener,noreferrer");
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    return { ok: true };
+  } catch {
+    return { ok: false, error: "No se pudo abrir el comprobante." };
+  }
+}
+
+/** PATCH /api/reservations/{id}/cancel — cancela la reserva del estudiante. */export async function cancelReservation(
   token: string,
   reservationId: string,
 ): Promise<ApiResult<Reservation>> {

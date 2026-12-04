@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Plus_Jakarta_Sans, JetBrains_Mono } from "next/font/google";
 import { MaterialSymbols } from "@/components/material-icon";
+import { ToastProvider } from "@/components/ui/toast";
 import { AuthProvider } from "@/hooks/use-auth";
 import "./globals.css";
 
@@ -41,7 +42,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-full flex flex-col bg-background text-on-surface font-sans">
         <MaterialSymbols />
-        <AuthProvider>{children}</AuthProvider>
+        <AuthProvider>
+          {/* Toasts globales: cualquier componente puede avisar con useToast(). */}
+          <ToastProvider>{children}</ToastProvider>
+        </AuthProvider>
       </body>
     </html>
   );

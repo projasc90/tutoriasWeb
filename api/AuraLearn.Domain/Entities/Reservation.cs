@@ -31,11 +31,27 @@ public class Reservation
     /// </summary>
     public Guid? BookingGroupId { get; set; }
 
+    /// <summary>Materia elegida de las que imparte el tutor (obligatoria).</summary>
+    public string? Subject { get; set; }
+
     /// <summary>Límite para subir comprobante; al vencer, la reserva expira y el slot se libera.</summary>
     public DateTime ExpiresAt { get; set; }
 
     /// <summary>Número de confirmación SINPE (clave única: idempotencia de acreditación).</summary>
     public string? ConfirmationNumber { get; set; }
+
+    /// <summary>
+    /// Ruta de storage del comprobante que subió el estudiante (imagen o PDF).
+    /// Cuelga del id del estudiante: el servidor no acepta una ruta ajena.
+    /// En un bloque, todas las reservas apuntan al mismo archivo.
+    /// </summary>
+    public string? ComprobanteStoragePath { get; set; }
+
+    public string? ComprobanteFileName { get; set; }
+
+    public string? ComprobanteContentType { get; set; }
+
+    public long? ComprobanteSizeBytes { get; set; }
 
     /// <summary>Monto declarado en el comprobante (CRC); validado contra PriceCrc.</summary>
     public int? ComprobanteAmountCrc { get; set; }

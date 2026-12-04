@@ -54,7 +54,8 @@ public class ReservationCompletionTests
         _service = new ReservationService(
             _reservations, _slots, _wallet, new SinpeConfig("88888888"), new SinpeComprobanteValidator(),
             Substitute.For<IBookingRulesRepository>(),
-            TestMeetCoordinator.Disabled(_reservations));
+            TestMeetCoordinator.Disabled(_reservations),
+            Substitute.For<IFileStorage>());
     }
 
     private Reservation CrearReserva(Guid slotId, ReservationStatus status = ReservationStatus.Confirmed)
@@ -116,7 +117,8 @@ public class ReservationCompletionTests
 
         var service = new ReservationService(
             _reservations, _slots, _wallet, new SinpeConfig("88888888"),
-            new SinpeComprobanteValidator(), rules, TestMeetCoordinator.Disabled(_reservations));
+            new SinpeComprobanteValidator(), rules, TestMeetCoordinator.Disabled(_reservations),
+            Substitute.For<IFileStorage>());
 
         var result = await service.CompleteAsync(reservation.Id, tutorUserId, default);
 

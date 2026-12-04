@@ -578,3 +578,41 @@ hora también pasa por `/block` para tener un único camino de creación. Quedan
 deudas explícitas: cancelar una sola sesión de un bloque no está contemplado (se
 cancela sesión a sesión, generando créditos separados) y la compensación de una
 carrera usa `CancellationCredit` como motivo prestado.
+
+## ADR-022
+
+**Título:** Comprobante de pago con archivo obligatorio y toasts globales
+**Estado:** Vigente · **Fecha:** 2026-12-04
+
+**Contexto:** el checkout mostraba un dropzone para adjuntar el comprobante SINPE, pero era
+un `<div>` **sin handler**: no había `<input type="file">` ni endpoint. La validación real
+era solo el número de referencia, y el propio copy lo admitía («el archivo adjunto se
+habilita con el módulo de storage»). Al mismo tiempo, los errores de validación se mostraban
+solo inline, y con el motor de reserva *sticky* el mensaje podía quedar fuera de pantalla en
+móvil. Además, el incidente `22001 value too long` demostró que un error de validación podía
+llegar al usuario como un 500 opaco.
+
+**Decisión:**
+
+- **El archivo es obligatorio** para enviar el comprobante. El número de referencia solo no
+  prueba el pago; la evidencia es el documento (ADR-019 ya lo exige en el giro al tutor).
+  Un único contrato, `ComprobanteAttachmentRequest`, sirve a los dos flujos.
+- **El servidor valida los metadatos reales** (`GetInfoAsync`) y **exige que la ruta cuelgue
+  del id del estudiante**. Confiar en el cliente habría permitido adoptar el comprobante de
+  otro usuario conociendo su pathname (GOTCHA-037).
+- **Validaciones de entrada en el servicio, no en la BD**: la clave de idempotencia y la
+  materia se rechazan con 422 antes del INSERT. Un 500 de Postgres es un fallo nuestro, no
+  un mensaje para el usuario (GOTCHA-035).
+- **La materia se persiste** (`reservations.subject`) y se valida contra las materias del
+  tutor. Antes se elegía y se descartaba, así que el tutor nunca sabía qué preparar.
+- **Toasts con `@base-ui/react/toast`** (ya instalado, sin dependencias nuevas), montados una
+  vez en el layout raíz. **No reemplazan** los mensajes inline: el inline da contexto del
+  campo y el toast garantiza visibilidad global.
+- **Mirar un día no reserva**: se separa `viewDayKey` (lo que el usuario mira) de
+  `activeDayKey` (lo que tiene seleccionado). El auto-select anterior creaba selecciones
+  invisibles al navegar por el calendario.
+
+**Consecuencias:** el envío del comprobante requiere una subida previa al storage, así que el
+CTA debe esperar (estado `uploading`). En dev sin Blob se usa el endpoint multipart nuevo.
+Queda como deuda mostrar el comprobante al estudiante en `/estudiante/reservas` (hoy solo el
+Admin lo ve) y el motivo `WalletEntryReason` prestado para compensaciones de carrera.

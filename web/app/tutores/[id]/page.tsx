@@ -16,6 +16,7 @@ import { useTutor } from "@/hooks/use-tutor";
 import { useTutorSlots } from "@/hooks/use-tutor-slots";
 import { useReservation } from "@/hooks/use-reservation";
 import { useAuth } from "@/hooks/use-auth";
+import { useToast } from "@/hooks/use-toast";
 import { fetchWallet } from "@/lib/api";
 import type { Slot } from "@/lib/api";
 import { TutorProfileHeader } from "@/components/tutor/tutor-profile-header";
@@ -36,6 +37,7 @@ export default function TutorDetailPage() {
   const { state: slotsState } = useTutorSlots(tutorId || null, token ?? undefined);
   const { state: reviewsState, loadMore } = useTutorReviews(tutorId || null);
   const reservation = useReservation();
+  const toast = useToast();
 
   const [selectedSubject, setSelectedSubject] = useState<string | null>(null);
   const [selectedSlotIds, setSelectedSlotIds] = useState<string[]>([]);
@@ -109,23 +111,42 @@ export default function TutorDetailPage() {
   }, [tutor]);
 
   const onReserve = async () => {
-    if (selectedSlotIds.length === 0 || !token || !userId) return;
+    // Validaciones previas: se avisan como toast además del estado del CTA,
+    // para que el usuario vea el motivo aunque el botón esté fuera de pantalla.
+    if (!selectedSubject) {
+      toast.error("Elige la materia que quieres preparar antes de reservar.");
+      return;
+    }
+    if (selectedSlotIds.length === 0) {
+      toast.error("Selecciona al menos un horario disponible.");
+      return;
+    }
+    if (!token || !userId) return;
 
-    // Una sola hora también va por el endpoint de bloque: así hay un único
-    // camino de creación (y de pago) en el cliente.
-    const idempotencyKey = `block-${selectedSlotIds.join("-")}-student-${userId}-${Date.now()}`;
+    // Clave de idempotencia de longitud FIJA: la columna `idempotency_key` es
+    // varchar(100) y una clave compuesta con los ids de los slots la desbordaba
+    // (1 slot = 101 caracteres). El uuid no depende del número de sesiones.
+    const idempotencyKey = `block-${crypto.randomUUID()}`;
     const result = await reservation.createBlock(token, {
       slotIds: selectedSlotIds,
       idempotencyKey,
+      subject: selectedSubject,
       useWalletBalance: payWithWallet || undefined,
     });
     if (result.ok) {
+      toast.success(
+        selectedSlotIds.length > 1
+          ? `Reserva creada con ${selectedSlotIds.length} sesiones.`
+          : "Reserva creada.",
+      );
       // Pagado con saldo: las reservas nacen Confirmed → directo al panel
       if (result.data.status === "Confirmed") {
         router.push("/estudiante/reservas");
       } else {
         router.push(`/checkout/${result.data.id}`);
       }
+    } else {
+      toast.error(result.error);
     }
   };
 
@@ -210,12 +231,25 @@ export default function TutorDetailPage() {
               </div>
 
               {/* Materias (seleccionables → sincronizan el motor) */}
-              <SubjectCards
-                subjects={tutor.subjects}
-                priceCrc={tutor.priceCrc}
-                selected={selectedSubject}
-                onSelect={setSelectedSubject}
-              />
+              <div className="space-y-2">
+                <SubjectCards
+                  subjects={tutor.subjects}
+                  priceCrc={tutor.priceCrc}
+                  selected={selectedSubject}
+                  onSelect={setSelectedSubject}
+                />
+                {/* La materia es obligatoria y se guarda en la reserva: el tutor
+                    necesita saber qué preparar antes de la sesión. */}
+                {!selectedSubject && (
+                  <p
+                    role="status"
+                    className="flex items-center gap-2 rounded-lg bg-surface-container-low px-3 py-2 text-label-md text-on-surface-variant"
+                  >
+                    <MaterialIcon name="info" className="text-[18px] text-primary" />
+                    Elige una materia para habilitar la reserva.
+                  </p>
+                )}
+              </div>
 
               {/* Credenciales */}
               <div className="space-y-4 rounded-xl bg-surface-container-lowest p-6 shadow-sm">
@@ -366,6 +400,7 @@ export default function TutorDetailPage() {
                 loading={reservation.state.status === "loading"}
                 onSubmit={onReserve}
                 requiresLogin={isAnonymous}
+                subject={selectedSubject}
                 loginHref={
                   isAnonymous
                     ? `/login?redirect=${encodeURIComponent(`/tutores/${tutorId}`)}` +

@@ -3,13 +3,21 @@
 /**
  * Card "Método de Pago" del checkout (Stitch 03). SINPE Móvil es el **único**
  * método habilitado (ADR-014), así que no hay selector de método: receptor,
- * monto, emisor, nº de comprobante y carga del comprobante.
+ * monto, emisor, nº de comprobante y **carga del comprobante**.
+ *
+ * El archivo es **obligatorio** (ADR-014/ADR-019): el nº de referencia solo no
+ * prueba el pago. El dropzone es un `<input type="file">` real con validación
+ * de tipo y tamaño en el cliente (el servidor vuelve a validarlos).
  */
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { MaterialIcon } from "@/components/material-icon";
 import { PAYMENT_METHOD_LABELS } from "@/lib/payments";
 import { formatCrc } from "@/lib/time";
+
+/** Tipos y tamaño admitidos (espejo de ComprobanteLimits del backend). */
+const ALLOWED_TYPES = ["application/pdf", "image/jpeg", "image/png"];
+const MAX_BYTES = 5 * 1024 * 1024;
 
 export function PaymentMethodCard(props: {
   receptorPhone: string;
@@ -19,13 +27,22 @@ export function PaymentMethodCard(props: {
   phone: string;
   setPhone: (v: string) => void;
   submitted: boolean;
+  /** Archivo ya subido (referencia del storage) o null si aún no se subió. */
+  proof: File | null;
+  setProof: (file: File | null) => void;
+  /** true mientras el archivo se sube al almacenamiento. */
+  uploading: boolean;
 }) {
   const [copied, setCopied] = useState(false);
+  const [fileError, setFileError] = useState<string | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   const {
     receptorPhone, amountCrc,
     confirmationNumber, setConfirmationNumber,
     phone, setPhone,
     submitted,
+    proof, setProof,
+    uploading,
   } = props;
 
   const copyPhone = async () => {
@@ -36,6 +53,23 @@ export function PaymentMethodCard(props: {
     } catch {
       // Portapapeles no disponible (http no seguro): no es un error de usuario
     }
+  };
+
+  const onPickFile = (picked: File | undefined) => {
+    setFileError(null);
+    if (!picked) return;
+
+    if (!ALLOWED_TYPES.includes(picked.type)) {
+      setFileError("Formato no permitido: usa PDF, JPG o PNG.");
+      setProof(null);
+      return;
+    }
+    if (picked.size > MAX_BYTES) {
+      setFileError("El archivo supera 5 MB.");
+      setProof(null);
+      return;
+    }
+    setProof(picked);
   };
 
   return (
@@ -130,22 +164,65 @@ export function PaymentMethodCard(props: {
           <span className="text-label-md text-on-surface">
             Subir captura o comprobante bancario (JPG, PNG o PDF)
           </span>
+          <input
+            ref={inputRef}
+            id="sinpe-file"
+            type="file"
+            accept={ALLOWED_TYPES.join(",")}
+            disabled={submitted || uploading}
+            onChange={(e) => onPickFile(e.target.files?.[0])}
+            className="sr-only"
+          />
           <div
             className={`flex flex-col items-center justify-center rounded-xl bg-surface-container-low p-6 text-center transition-colors ${
-              submitted ? "opacity-50" : "cursor-pointer hover:bg-surface-container"
+              submitted ? "opacity-50" : uploading ? "opacity-50" : "cursor-pointer hover:bg-surface-container"
             }`}
+            onClick={() => {
+              if (!submitted && !uploading) inputRef.current?.click();
+            }}
           >
             <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-full bg-surface-container-high text-primary">
-              <MaterialIcon name="upload_file" className="text-[26px]" />
+              <MaterialIcon
+                name={uploading ? "progress_activity" : proof ? "task_alt" : "upload_file"}
+                className={`text-[26px] ${uploading ? "animate-spin" : ""}`}
+              />
             </div>
-            <p className="text-title-md text-on-surface">
-              Arrastra el comprobante aquí o{" "}
-              <span className="text-primary underline">haz clic para examinar</span>
-            </p>
-            <p className="text-label-sm text-outline">
-              El nº de referencia es la validación activa; el archivo adjunto se habilita con el módulo de storage.
-            </p>
+            {uploading ? (
+              <p className="text-title-md text-on-surface">Subiendo el comprobante…</p>
+            ) : proof ? (
+              <>
+                <p className="text-title-md text-on-surface">{proof.name}</p>
+                <p className="text-label-sm text-outline">
+                  Comprobante listo.{" "}
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setProof(null);
+                    }}
+                    className="text-primary underline"
+                  >
+                    cambiar
+                  </button>
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="text-title-md text-on-surface">
+                  Arrastra el comprobante aquí o{" "}
+                  <span className="text-primary underline">haz clic para examinar</span>
+                </p>
+                <p className="text-label-sm text-outline">
+                  PDF, JPG o PNG de hasta 5 MB. Es obligatorio para validar el pago.
+                </p>
+              </>
+            )}
           </div>
+          {fileError && (
+            <p role="alert" className="text-label-md text-error">
+              {fileError}
+            </p>
+          )}
         </div>
       </div>
     </section>

@@ -10,6 +10,18 @@ maxLines: 70
 Changelog por versión. Clasificación permitida: `feat`, `fix`, `refactor`, `db`, `test`, `docs`.
 > Solo las **4 versiones más recientes**; el histórico (≤ v0.17.0) vive en `.ai/archive/version-changes-historico.md`.
 
+## v0.25.0 — 2026-12-04
+
+- **fix(booking):** incidente `22001 value too long for type character varying(100)` en `/api/reservations/block` (ADR-022, `docs/plans/2026-12-04-booking-validation-toasts/`).
+  - **Causa:** la clave de idempotencia se concatenaba con los ids de los slots y superaba el `varchar(100)` (1 sesión = **101** caracteres; la versión anterior daba 100 exactos). Segunda causa oculta: `ux_reservations_idempotency_key` era único **global** y las N reservas del bloque comparten clave.
+  - **Arreglo:** `block-${crypto.randomUUID()}` (longitud fija) + `BLOCK_INVALID_IDEMPOTENCY_KEY` (422) + índice único **parcial** `WHERE booking_group_id IS NULL` (migración `MakeIdempotencyKeyPartialForGroups`).
+  - **feat(checkout):** el estudiante **sube el archivo** del comprobante (obligatorio). `reservations.comprobante_storage_path|file_name|content_type|size_bytes` (migración `AddReservationSubjectAndProof`); el servicio valida metadatos reales con `GetInfoAsync` y **exige que la ruta cuelgue del estudiante** (impedía adoptar comprobantes ajenos). Nuevo `POST /api/reservations/{id}/comprobante/file` (multipart, dev) y `GET /api/admin/payments/{id}/comprobante` + botón en `/admin/pagos`. `PaymentMethodCard` pasa de dropzone muerto a `<input type="file">` real.
+  - **feat(booking):** la **materia** se valida contra las del tutor y se persiste en `reservations.subject`; viaja en la reserva para que el tutor sepa qué preparar.
+  - **fix(booking):** elegir un día ya **no auto-marca** la primera hora (`viewDayKey` vs `activeDayKey`); antes navegar por el calendario creaba selecciones invisibles.
+  - **feat(ui):** toasts globales con `@base-ui/react/toast` (ya instalado) — `ToastProvider` en el layout raíz + `useToast()`, integrado en reserva, checkout, tutor y admin. **Conviven** con los mensajes inline.
+  - Testing gate: `dotnet build` 0 warnings, `dotnet test` **364/364** (11 nuevos), `npm run lint` 0 errores, `tsc` limpio, `npm run build` OK, 2 migraciones aplicadas.
+  - **Deuda:** mostrar el comprobante al estudiante en `/estudiante/reservas`; `WalletEntryReason` propio para las compensaciones de carrera.
+
 ## v0.24.0 — 2026-12-03
 
 - **feat(booking):** comprobantes de liquidación para el tutor, cards rellenas, slots libres reales y bloques de sesiones continuas (ADR-021, `docs/plans/2026-12-03-booking-blocks-tutor-proofs/`).

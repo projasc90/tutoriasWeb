@@ -19,14 +19,16 @@ public record CreateTutorPayoutRequest(
     string ConfirmationNumber,
     int AmountCrc,
     string? Phone,
-    PayoutComprobanteRequest? Comprobante,
+    ComprobanteAttachmentRequest? Comprobante,
     string? Notes);
 
 /// <summary>
-/// Referencia al archivo del comprobante ya subido. El API valida tamaño y tipo
-/// reales contra el storage, igual que los documentos de verificación (ADR-009).
+/// Referencia al archivo del comprobante ya subido al storage. El API valida
+/// tamaño y tipo reales contra el storage, igual que los documentos de
+/// verificación (ADR-009). Lo usan tanto el giro al tutor como el pago del
+/// estudiante: un único contrato para las dos evidencias.
 /// </summary>
-public record PayoutComprobanteRequest(
+public record ComprobanteAttachmentRequest(
     string StoragePath,
     string FileName,
     string ContentType,
@@ -79,6 +81,24 @@ public record TutorEarningsDto(
     int SettledCrc,
     int BalanceCrc,
     IReadOnlyList<TutorPayoutBatchDto> Payouts);
+
+/// <summary>
+/// Límites del archivo de comprobante, compartidos por los dos flujos que lo usan
+/// (el giro al tutor y el pago del estudiante). Espejo de la whitelist del blob
+/// en el frontend y del validador del backend.
+/// </summary>
+public static class ComprobanteLimits
+{
+    /// <summary>Tipos MIME admitidos: imagen o PDF.</summary>
+    public static readonly string[] AllowedContentTypes =
+        ["application/pdf", "image/jpeg", "image/png"];
+
+    /// <summary>Tope por archivo (5 MB).</summary>
+    public const long MaxBytes = 5 * 1024 * 1024;
+
+    /// <summary>Carpeta dentro del storage donde cuelgan los comprobantes.</summary>
+    public const string Folder = "comprobante";
+}
 
 /// <summary>Códigos de error de las liquidaciones (body <c>{ error }</c> con 422).</summary>
 public static class TutorPayoutErrors

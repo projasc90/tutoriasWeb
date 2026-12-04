@@ -11,6 +11,7 @@
  */
 
 import Link from "next/link";
+import { useState } from "react";
 import { MaterialIcon } from "@/components/material-icon";
 import { formatCrc, formatHourEsCr } from "@/lib/time";
 import type { Slot } from "@/lib/api";
@@ -41,6 +42,8 @@ export function BookingEngine(props: {
   requiresLogin: boolean;
   /** Ruta /login?redirect=... para retomar el flujo tras autenticar. */
   loginHref: string | null;
+  /** Materia elegida (obligatoria para reservar). */
+  subject: string | null;
 }) {
   const {
     slots, selectedSlotIds, onToggleSlot,
@@ -48,6 +51,7 @@ export function BookingEngine(props: {
     wallet, payWithWallet, onPayWithWalletChange,
     disabled, loading, onSubmit,
     requiresLogin, loginHref,
+    subject,
   } = props;
 
   // Agrupa por día (key determinista YYYY-MM-DD en zona CR) + label es-CR
@@ -81,13 +85,17 @@ export function BookingEngine(props: {
 
   const first = selectedSlots[0] ?? null;
   const last = selectedSlots[selectedSlots.length - 1] ?? null;
-  const selectedDayKey = first ? dayKeyOf(first) : days[0]?.[0] ?? null;
 
-  // Selecciona día: auto-elige la primera hora libre del día.
+  // Día **activo**: el que el usuario está mirando. Antes se confundía con el
+  // día del slot elegido y al cambiar de día se auto-marcaba la primera hora;
+  // ahora mirar un día no reserva nada (GOTCHA-035).
+  const [viewDayKey, setViewDayKey] = useState<string | null>(null);
+  const activeDayKey = first ? dayKeyOf(first) : (viewDayKey ?? days[0]?.[0] ?? null);
+
+  // Selecciona día: solo cambia lo que se mira, sin marcar ninguna hora.
   const handleSelectDay = (key: string) => {
-    if (selectedDayKey === key) return;
-    const firstOfDay = byDay.get(key)?.slots[0]?.id;
-    if (firstOfDay) onToggleSlot(firstOfDay);
+    if (activeDayKey === key) return;
+    setViewDayKey(key);
   };
 
   return (
@@ -139,7 +147,7 @@ export function BookingEngine(props: {
           ) : (
             <div className="grid grid-cols-6 gap-1.5 overflow-x-auto text-center">
               {days.slice(0, 6).map(([key, { weekdayAbbr, dayNum }]) => {
-                const isSel = selectedDayKey === key;
+                const isSel = activeDayKey === key;
                 return (
                   <button
                     key={key}
@@ -235,8 +243,8 @@ export function BookingEngine(props: {
           </div>
           <p className="pl-6 text-body-md font-semibold text-on-surface">
             {sessionCount === 0
-              ? selectedDayKey
-                ? `Día elegido: ${byDay.get(selectedDayKey)?.label}. Falta el horario`
+              ? activeDayKey
+                ? `Día elegido: ${byDay.get(activeDayKey)?.label}. Falta el horario`
                 : "Elige día y horario"
               : sessionCount === 1
                 ? `${dayLabelOf(first!)}, ${formatHourEsCr(first!.startAt)} (Hora de Costa Rica / UTC-6)`
@@ -303,10 +311,18 @@ export function BookingEngine(props: {
             <button
               type="button"
               onClick={onSubmit}
-              disabled={disabled || loading || (!payWithWallet && sessionCount === 0)}
+              disabled={disabled || loading || (!payWithWallet && sessionCount === 0) || !subject}
               className="group mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-6 py-3.5 text-title-md font-bold text-on-primary shadow-lg transition-all hover:scale-[1.01] disabled:opacity-50"
             >
-              <span>{loading ? "Creando reserva…" : payWithWallet ? "Reservar con mi saldo" : "Continuar al Pago / Checkout"}</span>
+              <span>
+                {loading
+                  ? "Creando reserva…"
+                  : !subject
+                    ? "Elige una materia para continuar"
+                    : payWithWallet
+                      ? "Reservar con mi saldo"
+                      : "Continuar al Pago / Checkout"}
+              </span>
               <MaterialIcon name="arrow_forward" className="text-[20px] transition-transform group-hover:translate-x-1" />
             </button>
           )}
@@ -356,8 +372,8 @@ export function BookingEngine(props: {
   );
 
   function slotsOfSelectedDay(): Slot[] {
-    if (!selectedDayKey) return [];
-    return byDay.get(selectedDayKey)?.slots ?? [];
+    if (!activeDayKey) return [];
+    return byDay.get(activeDayKey)?.slots ?? [];
   }
 }
 

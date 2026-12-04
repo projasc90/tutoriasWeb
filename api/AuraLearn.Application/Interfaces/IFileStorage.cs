@@ -37,11 +37,14 @@ public interface IFileStorage
     Task<StoredFileInfo?> GetInfoAsync(string storagePath, CancellationToken ct);
 
     /// <summary>
-    /// Guarda un comprobante de liquidación (imagen o PDF) bajo el prefijo del
-    /// usuario que lo sube y devuelve la ruta relativa de storage. Categoría
-    /// propia (<c>comprobante</c>) para no mezclarlo con documentos de tutor.
+    /// Guarda un comprobante (imagen o PDF) bajo el prefijo del usuario que lo sube
+    /// y devuelve la ruta relativa de storage. Categoría propia (<c>comprobante</c>)
+    /// para no mezclarlo con documentos de tutor.
+    ///
+    /// Lo usan dos flujos con el mismo patrón: el giro SINPE al tutor (ADR-019) y el
+    /// comprobante de pago del estudiante (ADR-014).
     /// </summary>
-    Task<string> SavePayoutProofAsync(Guid ownerId, string fileName, Stream content, CancellationToken ct);
+    Task<string> SaveComprobanteAsync(Guid ownerId, string fileName, Stream content, CancellationToken ct);
 }
 
 /// <summary>Tamaño y tipo MIME reales de un archivo en el storage.</summary>

@@ -14,6 +14,7 @@ import Link from "next/link";
 import { MaterialIcon } from "@/components/material-icon";
 import { PayoutDialog } from "@/components/admin/payout-dialog";
 import { useAuth } from "@/hooks/use-auth";
+import { useToast } from "@/hooks/use-toast";
 import { usePayouts } from "@/hooks/use-payouts";
 import { openPayoutComprobante } from "@/lib/api";
 import { formatCrc, formatSlotEsCr } from "@/lib/time";
@@ -31,6 +32,7 @@ export default function AdminLiquidacionesPage() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [dialogTutor, setDialogTutor] = useState<{ id: string; name: string } | null>(null);
   const [proofError, setProofError] = useState<string | null>(null);
+  const toast = useToast();
 
   // Agrupación por tutor: el giro se registra siempre a un solo tutor.
   const groups = useMemo(() => {
@@ -264,7 +266,10 @@ export default function AdminLiquidacionesPage() {
                       type="button"
                       onClick={() =>
                         void openPayoutComprobante(token, batch.id).then((r) => {
-                          if (!r.ok) setProofError(r.error);
+                          if (!r.ok) {
+                            setProofError(r.error);
+                            toast.error(r.error);
+                          }
                         })
                       }
                       className="inline-flex items-center gap-1 rounded-lg border border-outline-variant px-3 py-1.5 text-label-md font-semibold text-on-surface transition-colors hover:bg-surface-container-low"

@@ -67,7 +67,7 @@ public class AdminPayoutsController(TutorPayoutService service, IFileStorage sto
         }
 
         await using var stream = file.OpenReadStream();
-        var path = await storage.SavePayoutProofAsync(GetUserId(), file.FileName, stream, ct);
+        var path = await storage.SaveComprobanteAsync(GetUserId(), file.FileName, stream, ct);
 
         return Created(string.Empty, new
         {

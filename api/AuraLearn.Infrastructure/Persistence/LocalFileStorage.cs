@@ -28,7 +28,7 @@ public class LocalFileStorage(string root) : IFileStorage
         return relativePath;
     }
 
-    public async Task<string> SavePayoutProofAsync(
+    public async Task<string> SaveComprobanteAsync(
         Guid ownerId, string fileName, Stream content, CancellationToken ct)
     {
         var extension = Path.GetExtension(fileName).ToLowerInvariant();

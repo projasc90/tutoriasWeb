@@ -43,6 +43,12 @@ public record ReservationDto(
     /// </summary>
     public Guid? BookingGroupId { get; init; }
 
+    /// <summary>Materia elegida de las que imparte el tutor.</summary>
+    public string? Subject { get; init; }
+
+    /// <summary>Ruta de storage del comprobante adjunto (null si no se subió).</summary>
+    public string? ComprobanteStoragePath { get; init; }
+
     /// <summary>
     /// Resumen del bloque para el checkout: todas sus reservas y el monto total a
     /// transferir. Solo se rellena cuando <see cref="BookingGroupId"/> no es null.
@@ -67,7 +73,11 @@ public record BookingGroupDto(
 /// UseWalletBalance: pagar directo con el saldo del monedero si alcanza (ADR-006);
 /// si no alcanza, cae automáticamente al flujo SINPE normal.
 /// </summary>
-public record CreateReservationRequest(Guid SlotId, string IdempotencyKey, bool UseWalletBalance = false);
+public record CreateReservationRequest(
+    Guid SlotId,
+    string IdempotencyKey,
+    bool UseWalletBalance = false,
+    string? Subject = null);
 
 /// <summary>
 /// Solicitud de un bloque de sesiones <b>continuas</b> del mismo tutor, pagadas
@@ -75,6 +85,7 @@ public record CreateReservationRequest(Guid SlotId, string IdempotencyKey, bool 
 /// </summary>
 /// <param name="SlotIds">Horas consecutivas, en cualquier orden; el servidor las ordena.</param>
 /// <param name="IdempotencyKey">Reintentos del cliente con la misma clave devuelven el bloque.</param>
+/// <param name="Subject">Materia elegida de las que imparte el tutor (obligatoria).</param>
 /// <param name="UseWalletBalance">
 /// Si el saldo cubre el <b>total</b> del bloque se paga entero del monedero; si no,
 /// cae a SINPE del total (nunca a un pago parcial).
@@ -82,7 +93,8 @@ public record CreateReservationRequest(Guid SlotId, string IdempotencyKey, bool 
 public record CreateBookingBlockRequest(
     IReadOnlyList<Guid> SlotIds,
     string IdempotencyKey,
-    bool UseWalletBalance = false);
+    bool UseWalletBalance = false,
+    string? Subject = null);
 
 /// <summary>Códigos de error de los bloques de sesiones continuas.</summary>
 public static class BookingBlockErrors
@@ -101,16 +113,43 @@ public static class BookingBlockErrors
 
     /// <summary>Alguna de las horas ya pasó.</summary>
     public const string SlotInPast = "BLOCK_SLOT_IN_PAST";
+
+    /// <summary>La clave de idempotencia no cabe en la columna (varchar(100)).</summary>
+    public const string InvalidIdempotencyKey = "BLOCK_INVALID_IDEMPOTENCY_KEY";
+
+    /// <summary>La materia no está entre las que imparte el tutor.</summary>
+    public const string InvalidSubject = "BLOCK_INVALID_SUBJECT";
 }
 
 /// <summary>Máximo de sesiones continuas por bloque (fijado en código).</summary>
 public static class BookingBlockLimits
 {
     public const int MaxSessions = 4;
+
+    /// <summary>
+    /// Longitud máxima de la clave de idempotencia: el límite real es la columna
+    /// `reservations.idempotency_key` (varchar(100)). Se valida en el servicio para
+    /// no dejar que Postgres rechace el INSERT con un 500.
+    /// </summary>
+    public const int MaxIdempotencyKeyLength = 100;
 }
 
-/// <summary>Solicitud de comprobante SINPE.</summary>
-public record SubmitComprobanteRequest(string ConfirmationNumber, int AmountCrc, string? Phone);
+/// <summary>
+/// Solicitud de comprobante SINPE del estudiante.
+/// </summary>
+/// <param name="ConfirmationNumber">Número de referencia del comprobante.</param>
+/// <param name="AmountCrc">Monto declarado (se valida contra el total de la reserva o del bloque).</param>
+/// <param name="Phone">Teléfono emisor.</param>
+/// <param name="Comprobante">
+/// Archivo del comprobante (PDF/JPG/PNG). <b>Obligatorio</b>: el servidor valida
+/// que exista en el storage, su tipo y tamaño reales, y que la ruta cuelgue del
+/// id del estudiante (nadie puede adoptar el archivo de otro).
+/// </param>
+public record SubmitComprobanteRequest(
+    string ConfirmationNumber,
+    int AmountCrc,
+    string? Phone,
+    ComprobanteAttachmentRequest? Comprobante = null);
 
 /// <summary>Decisión del admin sobre un comprobante.</summary>
 public record DecidePaymentRequest(string Decision, string? Reason);

@@ -119,10 +119,29 @@ namespace AuraLearn.Infrastructure.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("comprobante_amount_crc");
 
+                    b.Property<string>("ComprobanteContentType")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("comprobante_content_type");
+
+                    b.Property<string>("ComprobanteFileName")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("comprobante_file_name");
+
                     b.Property<string>("ComprobantePhone")
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("comprobante_phone");
+
+                    b.Property<long?>("ComprobanteSizeBytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("comprobante_size_bytes");
+
+                    b.Property<string>("ComprobanteStoragePath")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("comprobante_storage_path");
 
                     b.Property<DateTime?>("ComprobanteSubmittedAt")
                         .HasColumnType("timestamp with time zone")
@@ -191,6 +210,11 @@ namespace AuraLearn.Infrastructure.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("student_id");
 
+                    b.Property<string>("Subject")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("subject");
+
                     b.HasKey("Id");
 
                     b.HasIndex("BookingGroupId")
@@ -205,7 +229,8 @@ namespace AuraLearn.Infrastructure.Migrations
 
                     b.HasIndex("IdempotencyKey")
                         .IsUnique()
-                        .HasDatabaseName("ux_reservations_idempotency_key");
+                        .HasDatabaseName("ux_reservations_idempotency_key")
+                        .HasFilter("booking_group_id IS NULL");
 
                     b.HasIndex("SlotId")
                         .IsUnique()

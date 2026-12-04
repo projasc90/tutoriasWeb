@@ -258,3 +258,40 @@ Formato: **Contexto → Error observado → Causa → Solución → Aprendido en
   (`GetComprobanteForUserAsync(batchId, tutorUserId)`) y **404** para el ajeno, no 403
   (no revelar existencia). Ampliar un rol nunca es solo cambiar el atributo.
 - **Aprendido en:** 2026-12-03 (plan `2026-12-03-booking-blocks-tutor-proofs`).
+
+## GOTCHA-035 — Clave compuesta que crece con N contra una columna de longitud fija
+
+- **Contexto:** un bloque de 1-4 sesiones generaba su clave de idempotencia concatenando
+  los ids de los slots: `block-<ids>-student-<uuid>-<ts>`.
+- **Error:** `reservations.idempotency_key` es `varchar(100)`. Con **1** sesión la clave
+  medía ya **101** caracteres → `22001 value too long` en cada intento. La versión previa
+  (`slot-`, 5 letras) daba **100 exactos**: vivía en el borde y nadie lo notó.
+- **Solución:** claves de **longitud fija** (`crypto.randomUUID()`), nunca derivadas del
+  número de elementos; y validar la longitud en el servicio
+  (`BookingBlockLimits.MaxIdempotencyKeyLength`) para responder 422 en vez de dejar que
+  Postgres devuelva un 500.
+- **Por qué no lo cazaron los tests:** usaban claves cortas (`"key"`) y NSubstitute no
+  aplica constraints de BD. Para columnas con límite, un test con un valor realista o una
+  prueba de integración.
+- **Aprendido en:** 2026-12-04 (plan `2026-12-04-booking-validation-toasts`; ADR-021).
+
+## GOTCHA-036 — Un índice único global impide agrupar filas que comparten clave
+
+- **Contexto:** las N reservas de un bloque comparten una sola compra y, por tanto, una
+  sola clave de idempotencia.
+- **Error:** `ux_reservations_idempotency_key` era único **global** → `23505 duplicate key`
+  al insertar la segunda reserva del bloque (quedaba oculto detrás del error del `varchar`).
+- **Solución:** índice **parcial** `WHERE booking_group_id IS NULL`; las filas de bloque
+  quedan fuera de la unicidad y su idempotencia la resuelve
+  `GetByBookingGroupKeyAsync` (misma clave → devuelve el bloque existente).
+- **Aprendido en:** 2026-12-04 (plan `2026-12-04-booking-validation-toasts`; ADR-021).
+
+## GOTCHA-037 — Validar el archivo sin comprobar el prefijo del dueño permite adoptar blobs ajenos
+
+- **Contexto:** el estudiante envía la ruta de su comprobante ya subido al storage.
+- **Riesgo:** validar solo tipo y tamaño deja pasar una ruta de otro usuario: bastaba
+  conocer (o adivinar) un pathname para «adoptar» el comprobante de otra persona.
+- **Solución:** exigir `storagePath.StartsWith($"{studentId:N}/comprobante/")`. El prefijo
+  con el id del usuario es el control de acceso (mismo criterio que
+  `web/app/api/blob/upload/route.ts` al firmar la subida).
+- **Aprendido en:** 2026-12-04 (plan `2026-12-04-booking-validation-toasts`).

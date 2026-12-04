@@ -151,6 +151,14 @@ public class AuraLearnDbContext(DbContextOptions<AuraLearnDbContext> options) : 
             entity.Property(r => r.ExpiresAt).HasColumnName("expires_at");
             entity.Property(r => r.ConfirmationNumber).HasColumnName("confirmation_number").HasMaxLength(100);
             entity.Property(r => r.BookingGroupId).HasColumnName("booking_group_id");
+            entity.Property(r => r.Subject).HasColumnName("subject").HasMaxLength(100);
+            entity.Property(r => r.ComprobanteStoragePath).HasColumnName("comprobante_storage_path")
+                .HasMaxLength(500);
+            entity.Property(r => r.ComprobanteFileName).HasColumnName("comprobante_file_name")
+                .HasMaxLength(255);
+            entity.Property(r => r.ComprobanteContentType).HasColumnName("comprobante_content_type")
+                .HasMaxLength(100);
+            entity.Property(r => r.ComprobanteSizeBytes).HasColumnName("comprobante_size_bytes");
             entity.Property(r => r.ComprobanteAmountCrc).HasColumnName("comprobante_amount_crc");
             entity.Property(r => r.ComprobantePhone).HasColumnName("comprobante_phone").HasMaxLength(20);
             entity.Property(r => r.ComprobanteSubmittedAt).HasColumnName("comprobante_submitted_at");
@@ -185,8 +193,15 @@ public class AuraLearnDbContext(DbContextOptions<AuraLearnDbContext> options) : 
                 .HasDatabaseName("ux_reservations_group_confirmation")
                 .HasFilter("booking_group_id IS NOT NULL AND confirmation_number IS NOT NULL");
 
-            // Invariante: idempotencia de creación por request del cliente
-            entity.HasIndex(r => r.IdempotencyKey).IsUnique().HasDatabaseName("ux_reservations_idempotency_key");
+            // Invariante: idempotencia de creación por request del cliente.
+            // Parcial: las N reservas de un bloque comparten la misma clave (un
+            // bloque = una compra), así que la unicidad solo aplica a las reservas
+            // sueltas. El guardián real contra el doble booking sigue siendo
+            // `ux_reservations_active_slot`.
+            entity.HasIndex(r => r.IdempotencyKey)
+                .IsUnique()
+                .HasDatabaseName("ux_reservations_idempotency_key")
+                .HasFilter("booking_group_id IS NULL");
 
             // GUARDIÁN DE EXCLUSIVIDAD: un slot solo puede tener UNA reserva activa.
             // Índice único parcial (PostgreSQL) filtrado por los estados que bloquean el slot.

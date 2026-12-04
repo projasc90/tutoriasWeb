@@ -30,6 +30,7 @@ public class ReservationServiceTests
         Institution = "UCR",
         Bio = "Mock tutor",
         PriceCrc = 14500,
+        Subjects = ["Cálculo I", "Cálculo II"],
         VerificationStatus = VerificationStatus.Verified,
     };
 
@@ -63,7 +64,8 @@ public class ReservationServiceTests
         _service = new ReservationService(
             _reservations, _slots, _wallet, new SinpeConfig("88888888"),
             new SinpeComprobanteValidator(), _bookingRules,
-            TestMeetCoordinator.Disabled(_reservations, _users));
+            TestMeetCoordinator.Disabled(_reservations, _users),
+            Substitute.For<IFileStorage>());
     }
 
     // --- Creacion: replay idempotente ---
@@ -79,7 +81,7 @@ public class ReservationServiceTests
         _slots.GetByIdAsync(slot.Id, Arg.Any<CancellationToken>()).Returns(slot);
         _reservations.GetByIdempotencyKeyAsync(key, Arg.Any<CancellationToken>()).Returns(existing);
 
-        var result = await _service.CreateAsync(studentId, new CreateReservationRequest(slot.Id, key), default);
+        var result = await _service.CreateAsync(studentId, new CreateReservationRequest(slot.Id, key, Subject: "Cálculo I"), default);
 
         Assert.True(result.IsFound);
         Assert.Equal(existing.Id, result.Value!.Id);
@@ -109,7 +111,7 @@ public class ReservationServiceTests
         _slots.GetByIdAsync(slot.Id, Arg.Any<CancellationToken>()).Returns(slot);
         _reservations.GetActiveBySlotAsync(slot.Id, Arg.Any<CancellationToken>()).Returns(existing);
 
-        var result = await _service.CreateAsync(Guid.NewGuid(), new CreateReservationRequest(slot.Id, "new-key"), default);
+        var result = await _service.CreateAsync(Guid.NewGuid(), new CreateReservationRequest(slot.Id, "new-key", Subject: "Cálculo I"), default);
 
         Assert.True(result.IsConflict);
     }
@@ -164,7 +166,8 @@ public class ReservationServiceTests
     {
         var service = new ReservationService(
             _reservations, _slots, _wallet, new SinpeConfig("89997777"), new SinpeComprobanteValidator(), _bookingRules,
-            TestMeetCoordinator.Disabled(_reservations, _users));
+            TestMeetCoordinator.Disabled(_reservations, _users),
+            Substitute.For<IFileStorage>());
         var slot = CreateSlot();
         var studentId = Guid.NewGuid();
 
@@ -175,7 +178,7 @@ public class ReservationServiceTests
             .Returns((Reservation?)null);
 
         var result = await service.CreateAsync(
-            studentId, new CreateReservationRequest(slot.Id, "key-conf"), default);
+            studentId, new CreateReservationRequest(slot.Id, "key-conf", Subject: "Cálculo I"), default);
 
         Assert.True(result.IsCreated);
         Assert.Equal("89997777", result.Value!.PaymentInfo!.ReceptorPhone);
@@ -194,7 +197,7 @@ public class ReservationServiceTests
         _reservations.GetActiveBySlotAsync(slot.Id, Arg.Any<CancellationToken>()).Returns((Reservation?)null);
         _slots.GetByIdAsync(slot.Id, Arg.Any<CancellationToken>()).Returns(slot);
 
-        await _service.CreateAsync(Guid.NewGuid(), new CreateReservationRequest(slot.Id, "key-ventana"), default);
+        await _service.CreateAsync(Guid.NewGuid(), new CreateReservationRequest(slot.Id, "key-ventana", Subject: "Cálculo I"), default);
 
         // ExpiresAt = ahora + 30 min (no el default de 60)
         var minutos = (captured!.ExpiresAt - DateTime.UtcNow).TotalMinutes;
@@ -212,7 +215,7 @@ public class ReservationServiceTests
         _reservations.GetActiveBySlotAsync(slot.Id, Arg.Any<CancellationToken>()).Returns((Reservation?)null);
         _slots.GetByIdAsync(slot.Id, Arg.Any<CancellationToken>()).Returns(slot);
 
-        await _service.CreateAsync(Guid.NewGuid(), new CreateReservationRequest(slot.Id, "key-default"), default);
+        await _service.CreateAsync(Guid.NewGuid(), new CreateReservationRequest(slot.Id, "key-default", Subject: "Cálculo I"), default);
 
         var minutos = (captured!.ExpiresAt - DateTime.UtcNow).TotalMinutes;
         Assert.InRange(minutos, 58, 61);
@@ -415,7 +418,7 @@ public class ReservationServiceTests
         _reservations.GetByIdempotencyKeyAsync("key-nueva", Arg.Any<CancellationToken>())
             .Returns((Reservation?)null);
 
-        var result = await _service.CreateAsync(studentId, new CreateReservationRequest(slot.Id, "key-nueva"), default);
+        var result = await _service.CreateAsync(studentId, new CreateReservationRequest(slot.Id, "key-nueva", Subject: "Cálculo I"), default);
 
         // La vencida pasa a Expired (libera el índice parcial) y la nueva se crea
         Assert.True(result.IsCreated);
@@ -438,7 +441,7 @@ public class ReservationServiceTests
         _wallet.TryDebitAsync(studentId, 14500, Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(true);
 
         var result = await _service.CreateAsync(
-            studentId, new CreateReservationRequest(slot.Id, "key-wallet", UseWalletBalance: true), default);
+            studentId, new CreateReservationRequest(slot.Id, "key-wallet", UseWalletBalance: true, Subject: "Cálculo I"), default);
 
         // Pago con saldo: la reserva se persiste, luego el débito atómico confirma
         Assert.True(result.IsCreated);
@@ -466,7 +469,7 @@ public class ReservationServiceTests
         _wallet.TryDebitAsync(studentId, 14500, Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(false);
 
         var result = await _service.CreateAsync(
-            studentId, new CreateReservationRequest(slot.Id, "key-wallet2", UseWalletBalance: true), default);
+            studentId, new CreateReservationRequest(slot.Id, "key-wallet2", UseWalletBalance: true, Subject: "Cálculo I"), default);
 
         // Fallback: flujo SINPE normal con PaymentInfo (sin confirmación)
         Assert.True(result.IsCreated);

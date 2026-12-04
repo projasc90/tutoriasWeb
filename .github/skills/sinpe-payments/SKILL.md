@@ -44,6 +44,29 @@ POST /api/reservations/{id}/comprobante
   → 422 Unprocessable { error: "MONTO_NO_COINCIDE" | "FIRMA_INVALIDA" | "RECEPTOR_INCORRECTO" }
 ```
 
+### Comprobante del estudiante: el archivo es obligatorio (ADR-022)
+
+El checkout ya no acepta «solo el número de referencia». El flujo es:
+
+```
+1. POST /api/reservations/{id}/comprobante/file  (multipart, dev sin Blob)
+   o subida directa al blob con categoría `comprobante` (prod)
+   → { storagePath, fileName, contentType, sizeBytes }
+2. POST /api/reservations/{id}/comprobante  { confirmationNumber, amountCrc, phone,
+                                              comprobante: { storagePath, ... } }
+```
+
+Reglas:
+- **Validar los metadatos reales** con `IFileStorage.GetInfoAsync` (tipo y tamaño), nunca
+  los que declara el cliente.
+- **Exigir que la ruta cuelgue del propio usuario** (`{studentId:N}/comprobante/`). Sin ese
+  prefijo, conocer un pathname basta para adoptar el comprobante de otra persona
+  (GOTCHA-037).
+- En un bloque, el monto se valida contra el **total** del grupo y la referencia se escribe
+  en todas las reservas de la transacción.
+- El Admin lo descarga desde la cola de pagos (`GET /api/admin/payments/{id}/comprobante`);
+  la descarga es autenticada (`fetch` + object URL, no `<a href>`, GOTCHA-028).
+
 ### Liquidación al tutor (giro de salida) — ADR-019
 
 El dinero entra por SINPE del estudiante y **sale** por SINPE al tutor, en un lote:
@@ -87,6 +110,7 @@ Códigos: `PAYOUT_EMPTY_SELECTION`, `PAYOUT_ALREADY_SETTLED`, `PAYOUT_MIXED_TUTO
 - [ ] Validación íntegra en backend con FluentValidation + servicio dedicado
 - [ ] Idempotencia por número de confirmación (constraint unique)
 - [ ] Monto, moneda, receptor, firma y vigencia verificados
+- [ ] El comprobante llega como archivo validado (metadatos reales + ruta del propio usuario)
 - [ ] Estados de reserva transaccionales y trazables
 - [ ] Tests first; regresión para cada bug de pago
 - [ ] Si hay giro al tutor: total del ledger, comprobante validado, una reserva por lote y transacción

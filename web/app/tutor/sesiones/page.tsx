@@ -12,6 +12,7 @@ import { MaterialIcon } from "@/components/material-icon";
 import { JoinSession } from "@/components/sessions/join-session";
 import { TutorPageHeader, HeaderMetric } from "@/components/tutor/tutor-page-header";
 import { useAuth } from "@/hooks/use-auth";
+import { useToast } from "@/hooks/use-toast";
 import { useTutorSessions } from "@/hooks/use-tutor-sessions";
 import { completeSession, fetchTutorEarnings, fetchWallet, retryMeetLink, openPayoutComprobante } from "@/lib/api";
 import { formatCrc, formatSlotEsCr } from "@/lib/time";
@@ -28,6 +29,7 @@ export default function TutorSessionsPage() {
   const [payoutError, setPayoutError] = useState<string | null>(null);
   const [completingId, setCompletingId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const toast = useToast();
 
   useEffect(() => {
     if (authState.status === "anonymous") router.replace("/login");
@@ -67,6 +69,7 @@ export default function TutorSessionsPage() {
       reload();
     } else {
       setActionError(result.error);
+      toast.error(result.error);
     }
   };
 
@@ -83,7 +86,10 @@ export default function TutorSessionsPage() {
     if (!token) return;
     setPayoutError(null);
     const result = await openPayoutComprobante(token, batchId, "tutor");
-    if (!result.ok) setPayoutError(result.error);
+    if (!result.ok) {
+      setPayoutError(result.error);
+      toast.error(result.error);
+    }
   };
 
   return (

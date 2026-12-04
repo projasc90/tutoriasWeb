@@ -1,4 +1,5 @@
 using AuraLearn.Application.Dto;
+using AuraLearn.Application.Interfaces;
 using AuraLearn.Application.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -15,10 +16,12 @@ namespace AuraLearn.Api.Controllers;
 public class ReservationsController : ControllerBase
 {
     private readonly ReservationService _service;
+    private readonly IFileStorage _storage;
 
-    public ReservationsController(ReservationService service)
+    public ReservationsController(ReservationService service, IFileStorage storage)
     {
         _service = service;
+        _storage = storage;
     }
 
     private Guid GetUserId()
@@ -120,7 +123,8 @@ public class ReservationsController : ControllerBase
         return CreatedAtAction(nameof(GetById), new { id = result.Value!.Id }, result.Value);
     }
 
-    /// <summary>Estudiante sube el comprobante SINPE (queda en cola del Admin). Solo Estudiante.</summary>    [HttpPost("{id:guid}/comprobante")]
+    /// <summary>Estudiante sube el comprobante SINPE (queda en cola del Admin). Solo Estudiante.</summary>
+    [HttpPost("{id:guid}/comprobante")]
     [Authorize(Roles = "Estudiante")]
     public async Task<ActionResult<ReservationDto>> SubmitComprobante(
         Guid id,
@@ -140,6 +144,51 @@ public class ReservationsController : ControllerBase
             return UnprocessableEntity(new { error = "VALIDATION_FAILED" });
 
         return Accepted(result.Value);
+    }
+
+    /// <summary>
+    /// Sube el archivo del comprobante (imagen o PDF) y devuelve la referencia para
+    /// enviarla en <c>POST .../comprobante</c>.
+    ///
+    /// Es el camino **multipart**, usado cuando el store de Vercel Blob no está
+    /// conectado (dev local). En producción el navegador sube directo al blob
+    /// (categoría <c>comprobante</c>) y esta ruta no se usa.
+    ///
+    /// El archivo queda bajo el id del estudiante: nadie puede subir por otro.
+    /// </summary>
+    [HttpPost("{id:guid}/comprobante/file")]
+    [Authorize(Roles = "Estudiante")]
+    [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> UploadComprobanteFile(
+        Guid id, IFormFile file, CancellationToken ct)
+    {
+        var studentId = GetUserId();
+
+        // La reserva debe ser del estudiante (no se sube a la de otro).
+        var reservation = await _service.GetByIdAsync(id, studentId, false, ct);
+        if (reservation.IsNotFound) return NotFound();
+        if (reservation.IsForbidden) return Forbid();
+
+        if (file is null || file.Length == 0)
+            return BadRequest(new { error = "COMPROBANTE_INVALIDO" });
+
+        if (!ComprobanteLimits.AllowedContentTypes.Contains(file.ContentType)
+            || file.Length > ComprobanteLimits.MaxBytes)
+        {
+            return BadRequest(new { error = "COMPROBANTE_INVALIDO" });
+        }
+
+        await using var stream = file.OpenReadStream();
+        var path = await _storage.SaveComprobanteAsync(studentId, file.FileName, stream, ct);
+
+        return Created(string.Empty, new
+        {
+            storagePath = path,
+            fileName = Path.GetFileName(file.FileName),
+            contentType = file.ContentType,
+            sizeBytes = file.Length,
+        });
     }
 
     /// <summary>Estudiante cancela su reserva. Solo Estudiante.</summary>

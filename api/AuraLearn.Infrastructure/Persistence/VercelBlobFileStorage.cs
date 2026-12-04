@@ -73,7 +73,7 @@ public sealed class VercelBlobFileStorage : IFileStorage, IDisposable
     /// categoría propia para que la whitelist del blob del frontend pueda
     /// restringirla por separado.
     /// </summary>
-    public Task<string> SavePayoutProofAsync(
+    public Task<string> SaveComprobanteAsync(
         Guid ownerId, string fileName, Stream content, CancellationToken ct) =>
         PutAsync(BuildPathname(ownerId, "comprobante"), fileName, content, ct);
 

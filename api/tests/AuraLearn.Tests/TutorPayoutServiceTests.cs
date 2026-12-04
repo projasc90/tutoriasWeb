@@ -76,7 +76,7 @@ public class TutorPayoutServiceTests
         ConfirmationNumber: "SINPE-123456",
         AmountCrc: 10000,
         Phone: "88881234",
-        Comprobante: new PayoutComprobanteRequest(
+        Comprobante: new ComprobanteAttachmentRequest(
             $"{Guid.NewGuid():N}/comprobante/abc.png", "abc.png", "image/png", 1024),
         Notes: null);
 

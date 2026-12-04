@@ -14,7 +14,8 @@ namespace AuraLearn.Api.Controllers;
 [Authorize(Roles = "Admin")]
 public class AdminPaymentsController(
     ReservationService service,
-    IReservationRepository reservations) : ControllerBase
+    IReservationRepository reservations,
+    IFileStorage storage) : ControllerBase
 {
     /// <summary>Lista todos los comprobantes pendientes de revisión.</summary>
     [HttpGet]
@@ -59,5 +60,25 @@ public class AdminPaymentsController(
             return UnprocessableEntity(new { error = "INVALID_REQUEST" });
 
         return NoContent();
+    }
+
+    /// <summary>
+    /// Descarga el comprobante que subió el estudiante (imagen o PDF). Solo Admin:
+    /// el archivo es la evidencia del pago y se revisa en la cola.
+    /// </summary>
+    [HttpGet("{reservationId:guid}/comprobante")]
+    public async Task<IActionResult> DownloadComprobante(Guid reservationId, CancellationToken ct)
+    {
+        var reservation = await reservations.GetByIdAsync(reservationId, ct);
+        if (reservation is null || reservation.ComprobanteStoragePath is null)
+            return NotFound();
+
+        var stream = await storage.OpenAsync(reservation.ComprobanteStoragePath, ct);
+        if (stream is null) return NotFound();
+
+        return File(
+            stream,
+            reservation.ComprobanteContentType ?? "application/octet-stream",
+            reservation.ComprobanteFileName ?? "comprobante");
     }
 }

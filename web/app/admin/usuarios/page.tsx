@@ -18,6 +18,7 @@ import { UserEditDialog } from "@/components/admin/user-edit-dialog";
 import { DeactivateDialog } from "@/components/admin/deactivate-dialog";
 import { TutorEditDialog } from "@/components/admin/tutor-edit-dialog";
 import { useAuth } from "@/hooks/use-auth";
+import { useToast } from "@/hooks/use-toast";
 import { useAdminUsers } from "@/hooks/use-admin-users";
 import { changeUserRole, updateAdminUser } from "@/lib/api";
 import { formatLongDateEsCr } from "@/lib/time";
@@ -58,6 +59,7 @@ export default function AdminUsuariosPage() {
   });
 
   const [actionError, setActionError] = useState<string | null>(null);
+  const toast = useToast();
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const [editing, setEditing] = useState<AdminUser | null>(null);
@@ -72,8 +74,13 @@ export default function AdminUsuariosPage() {
     setBusyId(user.id);
     const result = await changeUserRole(token, user.id, role);
     setBusyId(null);
-    if (result.ok) reload();
-    else setActionError(result.error);
+    if (result.ok) {
+      toast.success(`Rol actualizado a ${role}.`);
+      reload();
+    } else {
+      setActionError(result.error);
+      toast.error(result.error);
+    }
   };
 
   const onSaveName = async (fullName: string) => {
@@ -83,10 +90,12 @@ export default function AdminUsuariosPage() {
     const result = await updateAdminUser(token, editing.id, { fullName });
     setBusyId(null);
     if (result.ok) {
+      toast.success("Datos del usuario actualizados.");
       setEditing(null);
       reload();
     } else {
       setActionError(result.error);
+      toast.error(result.error);
     }
   };
 
@@ -100,10 +109,12 @@ export default function AdminUsuariosPage() {
     });
     setBusyId(null);
     if (result.ok) {
+      toast.success(deactivating.isActive ? "Cuenta desactivada." : "Cuenta reactivada.");
       setDeactivating(null);
       reload();
     } else {
       setActionError(result.error);
+      toast.error(result.error);
     }
   };
 

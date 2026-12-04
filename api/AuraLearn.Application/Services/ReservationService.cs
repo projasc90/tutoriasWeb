@@ -19,8 +19,17 @@ public class ReservationService(
     SinpeConfig sinpe,
     SinpeComprobanteValidator comprobanteValidator,
     IBookingRulesRepository bookingRules,
-    ReservationMeetCoordinator meetCoordinator)
+    ReservationMeetCoordinator meetCoordinator,
+    IFileStorage storage)
 {
+    /// <summary>
+    /// Tipos de archivo admitidos como comprobante (imagen o PDF).
+    /// </summary>
+    private static readonly string[] AllowedProofContentTypes =
+        ["application/pdf", "image/jpeg", "image/png"];
+
+    /// <summary>Tope por archivo del comprobante (5 MB), espejo del cliente.</summary>
+    private const long MaxProofBytes = 5 * 1024 * 1024;
 
     /// <summary>
     /// Crea una reserva idempotente. Reintentos del cliente con la misma idempotencyKey
@@ -62,6 +71,16 @@ public class ReservationService(
         if (slot.TutorId == studentId)
             return ReservationResult<ReservationDto>.Invalid();
 
+        // La materia debe ser una de las que imparte el tutor (misma regla que el
+        // bloque de horas consecutivas).
+        var subject = request.Subject?.Trim() ?? "";
+        if (subject.Length == 0 || subject.Length > 100)
+            return ReservationResult<ReservationDto>.Invalid();
+
+        var tutorSubjects = slot.Tutor.Subjects ?? [];
+        if (!tutorSubjects.Any(s => string.Equals(s, subject, StringComparison.OrdinalIgnoreCase)))
+            return ReservationResult<ReservationDto>.Invalid();
+
         var reservation = new Reservation
         {
             Id = Guid.NewGuid(),
@@ -70,6 +89,7 @@ public class ReservationService(
             Status = ReservationStatus.PendingPayment,
             PriceCrc = slot.Tutor.PriceCrc,
             IdempotencyKey = request.IdempotencyKey,
+            Subject = subject,
             ExpiresAt = DateTime.UtcNow.Add(paymentWindow),
             CreatedAt = DateTime.UtcNow,
         };
@@ -132,6 +152,15 @@ public class ReservationService(
         if (requestedIds.Count < 1 || requestedIds.Count > BookingBlockLimits.MaxSessions)
             return ReservationResult<ReservationDto>.Invalid();
 
+        // La clave de idempotencia va a una columna varchar(100): se valida aquí
+        // para responder 422 en vez de dejar que Postgres rechace el INSERT con
+        // un 500 (22001 value too long).
+        if (string.IsNullOrWhiteSpace(request.IdempotencyKey)
+            || request.IdempotencyKey.Length > BookingBlockLimits.MaxIdempotencyKeyLength)
+        {
+            return ReservationResult<ReservationDto>.Invalid();
+        }
+
         // 2. Resolver slots y ordenarlos por hora.
         var loaded = new List<Slot>();
         foreach (var slotId in requestedIds)
@@ -146,7 +175,17 @@ public class ReservationService(
         if (ordered.Select(s => s.TutorId).Distinct().Count() != 1)
             return ReservationResult<ReservationDto>.Invalid();
 
-        // 4. Consecutividad: sin huecos ni solapes.
+        // 4. La materia debe ser una de las que imparte el tutor: se guarda en la
+        //    reserva para que el tutor sepa qué preparar.
+        var subject = request.Subject?.Trim() ?? "";
+        if (subject.Length == 0 || subject.Length > 100)
+            return ReservationResult<ReservationDto>.Invalid();
+
+        var tutorSubjects = ordered[0].Tutor.Subjects ?? [];
+        if (!tutorSubjects.Any(s => string.Equals(s, subject, StringComparison.OrdinalIgnoreCase)))
+            return ReservationResult<ReservationDto>.Invalid();
+
+        // 5. Consecutividad: sin huecos ni solapes.
         for (var i = 0; i < ordered.Count - 1; i++)
         {
             if (ordered[i].EndAt != ordered[i + 1].StartAt)
@@ -187,6 +226,7 @@ public class ReservationService(
             PriceCrc = slot.Tutor.PriceCrc,
             IdempotencyKey = request.IdempotencyKey,
             BookingGroupId = groupId,
+            Subject = subject,
             ExpiresAt = now.Add(paymentWindow),
             CreatedAt = now,
         }).ToList();
@@ -316,6 +356,29 @@ public class ReservationService(
         if (!validation.IsValid)
             return ReservationResult<ReservationDto>.Invalid();
 
+        // El comprobante en archivo es OBLIGATORIO: el nº de referencia solo no
+        // prueba el pago (ADR-014 + ADR-019: la evidencia es el archivo).
+        var proof = request.Comprobante;
+        if (proof is null)
+            return ReservationResult<ReservationDto>.Invalid();
+
+        var info = await storage.GetInfoAsync(proof.StoragePath, ct);
+        if (info is null
+            || !AllowedProofContentTypes.Contains(info.ContentType)
+            || info.SizeBytes <= 0
+            || info.SizeBytes > MaxProofBytes)
+        {
+            return ReservationResult<ReservationDto>.Invalid();
+        }
+
+        // El archivo debe colgarse del propio estudiante: sin esto, podría
+        // «adoptar» el comprobante de otro (mismo patrón que los documentos).
+        if (!proof.StoragePath.StartsWith($"{reservation.StudentId:N}/comprobante/",
+                StringComparison.OrdinalIgnoreCase))
+        {
+            return ReservationResult<ReservationDto>.Invalid();
+        }
+
         // Un bloque comparte un único comprobante por el TOTAL de sus sesiones:
         // se escribe en todas en una sola transacción para que no quede a medias.
         if (reservation.BookingGroupId is { } groupId)
@@ -328,6 +391,10 @@ public class ReservationService(
                     r.ComprobanteAmountCrc = request.AmountCrc;
                     r.ComprobantePhone = request.Phone;
                     r.ComprobanteSubmittedAt = DateTime.UtcNow;
+                    r.ComprobanteStoragePath = proof.StoragePath;
+                    r.ComprobanteFileName = proof.FileName;
+                    r.ComprobanteContentType = info.ContentType;
+                    r.ComprobanteSizeBytes = info.SizeBytes;
                 }
             }, ct);
 
@@ -341,6 +408,10 @@ public class ReservationService(
         reservation.ComprobanteAmountCrc = request.AmountCrc;
         reservation.ComprobantePhone = request.Phone;
         reservation.ComprobanteSubmittedAt = DateTime.UtcNow;
+        reservation.ComprobanteStoragePath = proof.StoragePath;
+        reservation.ComprobanteFileName = proof.FileName;
+        reservation.ComprobanteContentType = info.ContentType;
+        reservation.ComprobanteSizeBytes = info.SizeBytes;
 
         await reservations.UpdateAsync(reservation, ct);
 

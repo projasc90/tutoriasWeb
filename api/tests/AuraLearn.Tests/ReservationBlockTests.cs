@@ -41,7 +41,8 @@ public class ReservationBlockTests
             new SinpeConfig("88888888"),
             new SinpeComprobanteValidator(),
             Substitute.For<IBookingRulesRepository>(),
-            TestMeetCoordinator.Disabled(_reservations));
+            TestMeetCoordinator.Disabled(_reservations),
+            Substitute.For<IFileStorage>());
 
         // Por defecto el guardado atómico funciona.
         _reservations.TryAddRangeAsync(Arg.Any<IReadOnlyList<Reservation>>(), Arg.Any<CancellationToken>())
@@ -93,7 +94,7 @@ public class ReservationBlockTests
 
         var result = await _sut.CreateBlockAsync(
             Guid.NewGuid(),
-            new CreateBookingBlockRequest([s1.Id, s2.Id], "block-key-1"),
+            new CreateBookingBlockRequest([s1.Id, s2.Id], "block-key-1", Subject: "Cálculo I"),
             default);
 
         Assert.True(result.IsCreated);
@@ -117,7 +118,7 @@ public class ReservationBlockTests
         StubSlots(s1, s3);
 
         var result = await _sut.CreateBlockAsync(
-            Guid.NewGuid(), new CreateBookingBlockRequest([s1.Id, s3.Id], "key"), default);
+            Guid.NewGuid(), new CreateBookingBlockRequest([s1.Id, s3.Id], "key", Subject: "Cálculo I"), default);
 
         Assert.True(result.IsInvalid);
         await _reservations.DidNotReceive().TryAddRangeAsync(
@@ -132,7 +133,7 @@ public class ReservationBlockTests
         StubSlots(s1, s2);
 
         var result = await _sut.CreateBlockAsync(
-            Guid.NewGuid(), new CreateBookingBlockRequest([s1.Id, s2.Id], "key"), default);
+            Guid.NewGuid(), new CreateBookingBlockRequest([s1.Id, s2.Id], "key", Subject: "Cálculo I"), default);
 
         Assert.True(result.IsInvalid);
     }
@@ -174,7 +175,7 @@ public class ReservationBlockTests
             });
 
         var result = await _sut.CreateBlockAsync(
-            Guid.NewGuid(), new CreateBookingBlockRequest([s1.Id, s2.Id], "key"), default);
+            Guid.NewGuid(), new CreateBookingBlockRequest([s1.Id, s2.Id], "key", Subject: "Cálculo I"), default);
 
         Assert.True(result.IsConflict);
         await _reservations.DidNotReceive().TryAddRangeAsync(
@@ -197,7 +198,7 @@ public class ReservationBlockTests
 
         var result = await _sut.CreateBlockAsync(
             studentId,
-            new CreateBookingBlockRequest([s1.Id, s2.Id], "key", UseWalletBalance: true),
+            new CreateBookingBlockRequest([s1.Id, s2.Id], "key", UseWalletBalance: true, Subject: "Cálculo I"),
             default);
 
         Assert.True(result.IsConflict);
@@ -221,7 +222,7 @@ public class ReservationBlockTests
 
         var result = await _sut.CreateBlockAsync(
             studentId,
-            new CreateBookingBlockRequest([s1.Id, s2.Id], "key", UseWalletBalance: true),
+            new CreateBookingBlockRequest([s1.Id, s2.Id], "key", UseWalletBalance: true, Subject: "Cálculo I"),
             default);
 
         Assert.True(result.IsCreated);
@@ -254,7 +255,7 @@ public class ReservationBlockTests
             .Returns(existing);
 
         var result = await _sut.CreateBlockAsync(
-            existing.StudentId, new CreateBookingBlockRequest([s1.Id], "key-replay"), default);
+            existing.StudentId, new CreateBookingBlockRequest([s1.Id], "key-replay", Subject: "Cálculo I"), default);
 
         Assert.True(result.IsFound);
         Assert.False(result.IsCreated);
@@ -269,7 +270,7 @@ public class ReservationBlockTests
         StubSlots(s1);
 
         var result = await _sut.CreateBlockAsync(
-            Guid.NewGuid(), new CreateBookingBlockRequest([s1.Id], "key-one"), default);
+            Guid.NewGuid(), new CreateBookingBlockRequest([s1.Id], "key-one", Subject: "Cálculo I"), default);
 
         Assert.True(result.IsCreated);
         Assert.Equal(1, result.Value!.Group!.SessionCount);

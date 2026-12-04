@@ -12,6 +12,8 @@ import { useRouter } from "next/navigation";
 import { MaterialIcon } from "@/components/material-icon";
 import { useAuth } from "@/hooks/use-auth";
 import { useAdminPayments } from "@/hooks/use-admin-payments";
+import { useToast } from "@/hooks/use-toast";
+import { openStudentComprobante } from "@/lib/api";
 import { formatCrc, formatSlotEsCr } from "@/lib/time";
 import type { AdminPayment } from "@/lib/api";
 
@@ -25,6 +27,14 @@ export default function AdminPaymentsPage() {
   const [rejectFor, setRejectFor] = useState<AdminPayment | null>(null);
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const toast = useToast();
+
+  // Comprobante del estudiante: descarga autenticada (el endpoint exige Bearer).
+  const openComprobante = async (reservationId: string) => {
+    if (!token) return;
+    const result = await openStudentComprobante(token, reservationId);
+    if (!result.ok) toast.error(result.error);
+  };
 
   useEffect(() => {
     if (authState.status === "anonymous") router.replace("/login");
@@ -137,7 +147,15 @@ export default function AdminPaymentsPage() {
                         </p>
                       )}
                     </div>
-                    <div className="mt-auto flex gap-2">
+                    <div className="mt-auto flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => void openComprobante(p.reservationId)}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-outline-variant px-4 py-2 text-label-md font-bold text-on-surface transition-colors hover:bg-surface-container-low"
+                      >
+                        <MaterialIcon name="attachment" className="text-[18px]" />
+                        Ver comprobante
+                      </button>
                       <button
                         type="button"
                         disabled={isDeciding}

@@ -9,37 +9,39 @@ maxLines: 120
 
 > Máximo 5 entradas. La más reciente arriba con detalle; las anteriores en tabla compacta.
 
-## Sprint actual — Bloques de sesiones continuas + comprobantes del tutor (0.24.0)
+## Sprint actual — Incidente del bloque, comprobante con archivo y toasts (0.25.0)
 
-**Periodo:** 2026-12-03 · **frontend 0.24.0** · **ADR-021** · `docs/plans/2026-12-03-booking-blocks-tutor-proofs/`
+**Periodo:** 2026-12-04 · **frontend 0.25.0** · **ADR-022** · `docs/plans/2026-12-04-booking-validation-toasts/`
+
+### El incidente
+- `POST /api/reservations/block` fallaba con **500 `22001 value too long for character
+  varying(100)`**: la clave de idempotencia concatenaba los ids de los slots (1 sesión =
+  **101** caracteres; la versión previa daba 100 exactos).
+- **Segundo bug oculto:** `ux_reservations_idempotency_key` era único **global** y las N
+  reservas del bloque comparten clave → habría dado `23505` al arreglar el primero.
+- **Arreglo:** clave `block-<uuid>` (longitud fija), validación 422 en el servicio e índice
+  **parcial** `WHERE booking_group_id IS NULL`.
 
 ### Hecho
-- **Tutor ve sus comprobantes:** `GET /api/tutors/me/payouts/{id}/comprobante` con
-  verificación de propiedad (`GetComprobanteForUserAsync`). Sección «Liquidaciones
-  recibidas» en `/tutor/sesiones` — los datos llegaban al cliente y nunca se pintaban.
-- **Cards rellenas:** Pendiente `bg-primary`, Girado `bg-success`, Saldo
-  `bg-inverse-surface`. Nuevo token **`--success #146c2e`** (el tema MD3 no tenía verde).
-- **Slots libres reales:** la lectura nunca cruzaba con `reservations`; ahora
-  `GetUnavailableSlotIdsAsync` + `GetBookableAsync` descartan `PendingPayment`/`Confirmed`.
-  También se corrigió `GetNextAvailableStartAsync` (anunciaba horas tomadas en el catálogo).
-- **Pack 4 Sesiones eliminado** (era una card muerta sin backend).
-- **Bloques continuos:** 1-4 horas consecutivas del mismo tutor con **un solo comprobante**.
-  `reservations.booking_group_id`; único de `confirmation_number` **parcial por grupo**.
-  `POST /api/reservations/block`, persistencia atómica y `DecideAsync` sobre el grupo.
-
-### Decidido
-- Un comprobante cubre el bloque entero; el monedero solo paga si cubre el **total**.
-- Máximo 4 horas, en código (`BookingBlockLimits` / `MAX_BLOCK_SESSIONS`).
-- Una sola hora también pasa por `/block`: un único camino de creación.
+- **Comprobante del estudiante con archivo obligatorio**: columnas `comprobante_*`, contrato
+  único `ComprobanteAttachmentRequest` (pago y giro), validación de metadatos reales y de
+  que la ruta cuelgue del estudiante, endpoint multipart para dev, y visor para el Admin en
+  `/admin/pagos`. El dropzone muerto pasa a `<input type="file">` real.
+- **Materia validada y persistida** (`reservations.subject`), comparada contra las del tutor.
+- **Sin auto-selección de hora** al cambiar de día (`viewDayKey` vs `activeDayKey`).
+- **Toasts globales** con `@base-ui/react/toast` (ya instalado): `ToastProvider` en el layout
+  raíz + `useToast()`, integrados en reserva, checkout, tutor y admin. **Conviven** con los
+  inline.
 
 ### Pendiente
-- Cancelar una sola sesión de un bloque no está contemplado.
-- La compensación de una carrera usa `CancellationCredit` como motivo prestado.
+- Mostrar el comprobante al estudiante en `/estudiante/reservas` (hoy solo el Admin lo ve).
+- `WalletEntryReason` propio para las compensaciones de carrera del monedero.
 
 ## Entradas anteriores
 
 | Versión | Tema | ADR / plan |
 |---|---|---|
+| 0.24.0 | Comprobantes del tutor, cards rellenas, slots libres y bloques continuos | ADR-021 · `2026-12-03-booking-blocks-tutor-proofs/` |
 | 0.23.0 | Panel Admin: cuentas desactivables, comisión y liquidación al tutor | ADR-019/020 · `2026-12-03-admin-panel-payouts/` |
 | 0.22.1 | CORS multi-origen (`www` es origen distinto; preflight en el edge) | ADR-009 · `2026-12-03-cors-multiorigen/` |
 | 0.22.0 | Foto de Google en `users.photo_url` + `UserMenu` + rejilla de sesiones | ADR-018 · `2026-12-03-header-auth-sessions-grid/` |

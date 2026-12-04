@@ -135,7 +135,11 @@ export default function AvailabilityPage() {
     return () => cancelAnimationFrame(raf);
   }, [state]);
 
-  const esTutor = authState.status === "authenticated" && authState.session.role === "Tutor";
+  // Admin incluido: si además tiene perfil de tutor, gestiona su propia agenda
+  // (el backend acepta rol Admin en /api/tutors/me/availability, ADR-020).
+  const esTutor =
+    authState.status === "authenticated" &&
+    (authState.session.role === "Tutor" || authState.session.role === "Admin");
 
   const dirty = useMemo(
     () =>

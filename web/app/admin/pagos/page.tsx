@@ -9,7 +9,6 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { SiteHeader } from "@/components/landing/site-header";
 import { MaterialIcon } from "@/components/material-icon";
 import { useAuth } from "@/hooks/use-auth";
 import { useAdminPayments } from "@/hooks/use-admin-payments";
@@ -34,7 +33,6 @@ export default function AdminPaymentsPage() {
   if (authState.status === "loading" || authState.status === "anonymous") {
     return (
       <>
-        <SiteHeader />
         <main className="flex flex-1 flex-col bg-background min-h-screen">
           <div className="mx-auto max-w-5xl px-6 py-12">
             <p className="text-body-lg text-on-surface-variant">Verificando acceso…</p>
@@ -47,7 +45,6 @@ export default function AdminPaymentsPage() {
   if (!isAdmin) {
     return (
       <>
-        <SiteHeader />
         <main className="flex flex-1 flex-col bg-background min-h-screen">
           <div className="mx-auto max-w-5xl px-6 py-12 text-center">
             <h1 className="text-headline-md font-bold text-on-surface">Acceso restringido</h1>
@@ -80,7 +77,6 @@ export default function AdminPaymentsPage() {
 
   return (
     <>
-      <SiteHeader />
       <main className="flex flex-1 flex-col bg-background min-h-screen">
         <section className="bg-surface-container-low border-b border-outline-variant/40">
           <div className="mx-auto max-w-7xl px-6 py-10 lg:px-12">

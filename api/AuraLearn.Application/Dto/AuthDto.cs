@@ -15,3 +15,13 @@ public record GoogleLoginRequest(string IdToken);
 /// <summary>Respuesta de autenticación (nunca expone el hash).</summary>
 /// <param name="PhotoUrl">Foto de perfil del proveedor externo, si existe.</param>
 public record AuthResponse(Guid Id, string Email, string FullName, string Role, string Token, string? PhotoUrl = null);
+
+/// <summary>Cuerpo de error de autenticación (mismo formato <c>{ error }</c> del resto del API).</summary>
+public record AuthErrorResponse(string Error);
+
+/// <summary>Códigos de error de autenticación.</summary>
+public static class AuthErrors
+{
+    /// <summary>La cuenta fue desactivada por el Admin (403, no 401).</summary>
+    public const string AccountDisabled = "ACCOUNT_DISABLED";
+}

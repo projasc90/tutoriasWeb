@@ -13,9 +13,9 @@ import { JoinSession } from "@/components/sessions/join-session";
 import { TutorPageHeader, HeaderMetric } from "@/components/tutor/tutor-page-header";
 import { useAuth } from "@/hooks/use-auth";
 import { useTutorSessions } from "@/hooks/use-tutor-sessions";
-import { completeSession, fetchWallet, retryMeetLink } from "@/lib/api";
+import { completeSession, fetchTutorEarnings, fetchWallet, retryMeetLink } from "@/lib/api";
 import { formatCrc, formatSlotEsCr } from "@/lib/time";
-import type { Reservation } from "@/lib/api";
+import type { Reservation, TutorEarnings } from "@/lib/api";
 
 export default function TutorSessionsPage() {
   const router = useRouter();
@@ -24,6 +24,7 @@ export default function TutorSessionsPage() {
 
   const { state, reload } = useTutorSessions(token);
   const [wallet, setWallet] = useState<number | null>(null);
+  const [earnings, setEarnings] = useState<TutorEarnings | null>(null);
   const [completingId, setCompletingId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -35,9 +36,13 @@ export default function TutorSessionsPage() {
     if (!token) return;
     let cancelled = false;
     (async () => {
-      const result = await fetchWallet(token);
+      const [walletResult, earningsResult] = await Promise.all([
+        fetchWallet(token),
+        fetchTutorEarnings(token),
+      ]);
       if (cancelled) return;
-      if (result.ok) setWallet(result.data.balanceCrc);
+      if (walletResult.ok) setWallet(walletResult.data.balanceCrc);
+      if (earningsResult.ok) setEarnings(earningsResult.data);
     })();
     return () => { cancelled = true; };
   }, [token, state]); // recarga tras completar una sesión
@@ -87,6 +92,30 @@ export default function TutorSessionsPage() {
         />
 
         <section className="mx-auto w-full max-w-7xl px-6 py-10 lg:px-12">
+          {/* Ganancias: pendiente de girar vs. ya girado por SINPE (ADR-019). */}
+          {earnings && (
+            <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <EarningsCard
+                icon="schedule"
+                label="Pendiente de girar"
+                value={formatCrc(earnings.pendingCrc)}
+                hint="Sesiones completadas que el equipo aún no te ha transferido."
+              />
+              <EarningsCard
+                icon="check_circle"
+                label="Ya girado"
+                value={formatCrc(earnings.settledCrc)}
+                hint="Total transferido a tu cuenta por SINPE."
+              />
+              <EarningsCard
+                icon="account_balance_wallet"
+                label="Saldo del monedero"
+                value={formatCrc(earnings.balanceCrc)}
+                hint="Créditos disponibles menos giros."
+              />
+            </div>
+          )}
+
           {state.status === "loading" ? (
             <p className="text-body-lg text-on-surface-variant">Cargando sesiones…</p>
           ) : state.status === "error" ? (
@@ -132,7 +161,7 @@ export default function TutorSessionsPage() {
                     </p>
                     {r.status === "Completed" && (
                       <p className="mt-2 text-label-md text-on-primary-container rounded-lg bg-primary-container p-3">
-                        Liquidado: {formatCrc(r.priceCrc)} acreditados a tu monedero.
+                        Sesión completada: el neto ya está en tu monedero.
                       </p>
                     )}
                     {r.status === "Confirmed" && (
@@ -169,6 +198,30 @@ export default function TutorSessionsPage() {
 
 function hasEnded(isoUtc: string): boolean {
   return new Date(isoUtc).getTime() <= Date.now();
+}
+
+/** Tarjeta de una métrica de ganancias (pendiente / girado / saldo). */
+function EarningsCard({
+  icon,
+  label,
+  value,
+  hint,
+}: {
+  icon: string;
+  label: string;
+  value: string;
+  hint: string;
+}) {
+  return (
+    <div className="rounded-xl bg-surface-container-lowest p-4 shadow-sm">
+      <div className="flex items-center gap-2 text-on-surface-variant">
+        <MaterialIcon name={icon} className="text-[20px]" />
+        <span className="text-label-md font-semibold">{label}</span>
+      </div>
+      <p className="mt-1.5 text-headline-md font-bold text-on-surface">{value}</p>
+      <p className="mt-1 text-label-sm text-on-surface-variant">{hint}</p>
+    </div>
+  );
 }
 
 function formatHourEnd(isoUtc: string): string {

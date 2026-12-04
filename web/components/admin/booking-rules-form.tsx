@@ -66,6 +66,16 @@ const CAMPOS: Campo[] = [
     def: 14,
     icon: "calendar_month",
   },
+  {
+    key: "platformCommissionPercent",
+    label: "Comisión de la plataforma",
+    desc: "Porcentaje que se descuenta del pago al tutor al completar la sesión. Solo aplica a sesiones que se completen después de guardar: las ya completadas conservan su neto.",
+    min: 0,
+    max: 50,
+    unidad: "%",
+    def: 10,
+    icon: "percent",
+  },
 ];
 
 export function BookingRulesForm(props: {
@@ -80,6 +90,7 @@ export function BookingRulesForm(props: {
     paymentWindowMinutes: props.initial.paymentWindowMinutes,
     slotDurationMinutes: props.initial.slotDurationMinutes,
     bookingHorizonDays: props.initial.bookingHorizonDays,
+    platformCommissionPercent: props.initial.platformCommissionPercent,
   });
   const [localError, setLocalError] = useState<string | null>(null);
 
@@ -111,6 +122,7 @@ export function BookingRulesForm(props: {
       paymentWindowMinutes: form.paymentWindowMinutes,
       slotDurationMinutes: form.slotDurationMinutes,
       bookingHorizonDays: form.bookingHorizonDays,
+      platformCommissionPercent: form.platformCommissionPercent,
     });
   };
 

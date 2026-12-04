@@ -22,6 +22,9 @@ public class UpdateBookingRulesValidator : AbstractValidator<UpdateBookingRulesR
         // Horizonte de reserva: 1 día a 8 semanas
         RuleFor(r => r.BookingHorizonDays)
             .InclusiveBetween(1, 56).When(r => r.BookingHorizonDays.HasValue);
+        // Comisión de la plataforma: 0 % (sin comisión) a 50 %
+        RuleFor(r => r.PlatformCommissionPercent)
+            .InclusiveBetween(0, 50).When(r => r.PlatformCommissionPercent.HasValue);
     }
 }
 
@@ -57,6 +60,7 @@ public class BookingRulesService(
         entity.PaymentWindowMinutes = request.PaymentWindowMinutes;
         entity.SlotDurationMinutes = request.SlotDurationMinutes;
         entity.BookingHorizonDays = request.BookingHorizonDays;
+        entity.PlatformCommissionPercent = request.PlatformCommissionPercent;
         entity.UpdatedAt = DateTime.UtcNow;
         entity.UpdatedByUserId = adminUserId;
 
@@ -71,7 +75,10 @@ public class BookingRulesService(
             rules.PaymentWindowMinutes,
             rules.SlotDurationMinutes,
             rules.BookingHorizonDays,
-            rules.UpdatedAt);
+            rules.UpdatedAt)
+        {
+            PlatformCommissionPercent = rules.PlatformCommissionPercent,
+        };
 
     private static string ErrorCodeFor(string propertyName) => propertyName switch
     {
@@ -79,6 +86,7 @@ public class BookingRulesService(
         nameof(UpdateBookingRulesRequest.PaymentWindowMinutes) => BookingRulesErrors.InvalidPaymentWindow,
         nameof(UpdateBookingRulesRequest.SlotDurationMinutes) => BookingRulesErrors.InvalidSlotDuration,
         nameof(UpdateBookingRulesRequest.BookingHorizonDays) => BookingRulesErrors.InvalidHorizon,
+        nameof(UpdateBookingRulesRequest.PlatformCommissionPercent) => BookingRulesErrors.InvalidCommission,
         _ => BookingRulesErrors.Invalid,
     };
 }

@@ -8,10 +8,11 @@ namespace AuraLearn.Api.Controllers;
 
 /// <summary>
 /// Reglas semanales de disponibilidad del tutor autenticado.
+/// Un Admin con perfil de tutor también puede gestionarlas (ADR-020).
 /// </summary>
 [ApiController]
 [Route("api/tutors/me/availability")]
-[Authorize(Roles = "Tutor")]
+[Authorize(Roles = "Tutor,Admin")]
 public class AvailabilityController(AvailabilityService service) : ControllerBase
 {
     private Guid GetUserId() =>

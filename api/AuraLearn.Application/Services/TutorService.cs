@@ -30,7 +30,8 @@ public class TutorService(
     ITutorRepository repository,
     ISlotRepository slotRepository,
     SlotAvailabilityService slotAvailability,
-    IBookingRulesRepository bookingRules)
+    IBookingRulesRepository bookingRules,
+    IUserRepository users)
 {
     public async Task<PagedResult<TutorDto>> SearchAsync(TutorSearchCriteria criteria, CancellationToken ct)
     {
@@ -72,6 +73,14 @@ public class TutorService(
     {
         var tutor = await repository.GetByIdAsync(id, ct);
         if (tutor is null) return null;
+
+        // Un tutor con la cuenta desactivada no tiene perfil público (ADR-020),
+        // aunque alguien conserve el enlace directo a /tutores/[id].
+        if (tutor.UserId is not null)
+        {
+            var owner = await users.GetByIdAsync(tutor.UserId.Value, ct);
+            if (owner is not null && !owner.IsActive) return null;
+        }
 
         // Ensure-ahead para que el perfil tenga slots reservables en el horizonte definido
         var now = DateTime.UtcNow;

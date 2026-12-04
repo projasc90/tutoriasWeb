@@ -69,6 +69,15 @@ public sealed class VercelBlobFileStorage : IFileStorage, IDisposable
         PutAsync(BuildPathname(tutorId, "photo"), fileName, content, ct);
 
     /// <summary>
+    /// Comprobante de liquidación: misma mecánica que los documentos, con
+    /// categoría propia para que la whitelist del blob del frontend pueda
+    /// restringirla por separado.
+    /// </summary>
+    public Task<string> SavePayoutProofAsync(
+        Guid ownerId, string fileName, Stream content, CancellationToken ct) =>
+        PutAsync(BuildPathname(ownerId, "comprobante"), fileName, content, ct);
+
+    /// <summary>
     /// Descarga el contenido a memoria (documentos ≤ 5 MB). Se bufferiza a
     /// propósito: el HttpResponseMessage no debe sobrevivir al método, y el
     /// stream devuelto lo cierra el FileResult del controller.

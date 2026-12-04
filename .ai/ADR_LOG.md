@@ -455,3 +455,86 @@ backfill: las cuentas viejas caen a iniciales hasta su siguiente login con Googl
 admins no pueden subir foto propia; si se necesita, se replica el patrón de `TutorPhotoService`.
 Los JSON de `landing_settings` ya guardados con `ctaLabel` siguen deserializando (se ignora) y se
 limpian al guardar desde el editor.
+
+## ADR-019
+
+**Título:** Comisión de plataforma configurable y liquidación por lotes al tutor por SINPE
+**Estado:** Vigente · **Fecha:** 2026-12-03
+
+**Contexto:** El pago al tutor se acreditaba al completar la sesión como un `WalletEntry`
+`TutorPayout` con **el 100 % de `PriceCrc`**, y no existía ninguna forma de **sacar** ese dinero:
+ni endpoint, ni entidad, ni UI. El tutor veía un saldo creciente que no podía cobrar. Además el
+acreditado se escribía en **dos `SaveChanges` sin transacción** y `wallet_entries` no tenía unique
+por reserva, de modo que un doble clic en «Completar sesión» podía acreditar dos veces.
+
+**Decisión:**
+
+- **Comisión configurable en `booking_rules.platform_commission_percent`** (entero 0-50,
+  `null` = sin definir → default **10 %**). Se aplica al **completar** la sesión, no al reservar:
+  lo que importa es la comisión vigente al liquidar. **No hay recálculo retroactivo**: las
+  sesiones ya completadas conservan el neto con el que se acreditaron.
+- **El cierre de sesión y el crédito son una sola transacción**
+  (`IReservationRepository.CompleteWithPayoutAsync`), con un **índice único parcial**
+  `ux_wallet_entries_tutor_payout_reservation` (`WHERE reason = 3`) como guardián real en BD.
+- **La liquidación es una entidad de lote**, no un movimiento suelto:
+  `tutor_payout_batches` (total, `confirmation_number` **único**, monto declarado, teléfono,
+  comprobante adjunto, notas, admin que lo registra) + `tutor_payout_items` (una reserva por lote,
+  índice único). El débito del monedero es un `WalletEntry` con `Reason = PayoutTransfer` y
+  `payout_batch_id`.
+- **El total se calcula desde el ledger**, nunca desde `Reservation.PriceCrc`: un cambio posterior
+  de tarifa o de comisión no puede alterar dinero ya devengado. El `AmountCrc` del comprobante debe
+  **coincidir** con ese total; si no, 422 con `expectedAmountCrc`.
+- **El comprobante se valida contra los metadatos reales del storage** (`GetInfoAsync`: tipo y
+  tamaño), con el mismo patrón que los documentos de verificación (ADR-009). Categoría propia
+  `comprobante` en la whitelist del blob, bajo el id del Admin que registra el giro.
+- **Lote + líneas + débito en una transacción**, con `SELECT … FOR UPDATE` del usuario tutor
+  (mismo mecanismo que `TryDebitAsync`, ADR-006).
+- **Una sesión puede girarse sola o en grupo**; el panel agrupa por tutor porque un giro siempre
+  es a un único destinatario (`PAYOUT_MIXED_TUTORS`).
+
+**Consecuencias:** el tutor tiene ahora `GET /api/tutors/me/payouts` (pendiente, girado, saldo e
+historial), cerrando el P1 documentado desde el análisis de gaps. La migración `AddTutorPayouts`
+**falla a propósito** si existieran créditos duplicados por reserva: hay que deduplicar antes
+(consulta en el `ROLLBACK MANUAL`). Persisten dos deudas: el comprobante **del estudiante** sigue
+sin subida de archivo, y no hay worker que cierre sesiones automáticamente (el tutor debe pulsar
+«Completar» para que exista algo que girar).
+
+## ADR-020
+
+**Título:** Cuentas desactivables con revocación de sesión y Admin con acceso al panel de tutor
+**Estado:** Vigente · **Fecha:** 2026-12-03
+
+**Contexto:** El panel Admin solo podía **leer** usuarios: no había forma de suspender una cuenta
+sospechosa ni de corregir un dato. `User` no tenía estado. Además el menú del Admin era plano y no
+incluía las rutas del tutor, aunque un administrador puede ser también tutor de la plataforma.
+
+**Decisión:**
+
+- **`users.is_active` (default `true`) + `deactivated_at` + `deactivation_reason`**, no borrado
+  físico: el historial de reservas, reseñas y ledger debe sobrevivir.
+- **Desactivar tiene cuatro efectos reales** y ninguno es cosmético:
+  1. **Login bloqueado** con **403 `ACCOUNT_DISABLED`** (no 401, que significa «credenciales
+     inválidas»). En el login local la contraseña se verifica **antes** que el estado para no
+     revelar qué cuentas están suspendidas.
+  2. **Revocación de sesiones**: `JwtBearerEvents.OnTokenValidated` consulta la BD con caché de
+     **30 s** (`AccountStatusCache`). Sin esto, el JWT vigente seguiría válido hasta 8 h.
+     El puerto `IAccountStatusInvalidator` vive en `Application` (que no depende del caché de
+     ASP.NET) y lo implementa el API en memoria; al desactivar se invalida la entrada para que el
+     efecto sea inmediato en la instancia que atendió la petición.
+  3. **Catálogo**: el tutor desaparece de `GET /api/tutors` y su `/tutores/{id}` responde 404.
+  4. **Reversible** desde el mismo panel, limpiando fecha y motivo.
+- **Invariantes:** nadie puede desactivarse a sí mismo (`USER_CANNOT_DEACTIVATE_SELF`) y no se puede
+  desactivar al **último Admin activo** (`USER_LAST_ADMIN_ACTIVE_REQUIRED`) — distinto de
+  `USER_ROLE_LAST_ADMIN_REQUIRED`, que protege la degradación de rol.
+- **El email no es editable** desde el panel: es la llave de vinculación con Google
+  (`external_subject` es estable, el email no).
+- **Admin como tutor:** `AvailabilityController` → `[Authorize(Roles = "Tutor,Admin")]`,
+  `GetTutorSessions`/`Complete` aceptan `Admin`, y el guard de `/tutor/disponibilidad` también.
+  El servicio sigue validando la propiedad con `Slot.Tutor.UserId`, así que un Admin sin perfil de
+  tutor recibe 403. El grupo «Mi panel de tutor» del menú **solo aparece si el Admin tiene fila
+  `Tutor`** (sonda `useHasTutorProfile`, cacheada por token).
+
+**Consecuencias:** la revocación es por proceso: con varias instancias, el peor caso vuelve a ser
+el TTL de 30 s, no la vida del token. Desactivar a un tutor **no** cancela sus reservas futuras
+(queda como deuda explícita). El caché en memoria implica que reiniciar el API no tiene efecto
+sobre el estado (se relee de BD).

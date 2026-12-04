@@ -19,6 +19,8 @@ public class AuraLearnDbContext(DbContextOptions<AuraLearnDbContext> options) : 
     public DbSet<Slot> Slots => Set<Slot>();
     public DbSet<Reservation> Reservations => Set<Reservation>();
     public DbSet<WalletEntry> WalletEntries => Set<WalletEntry>();
+    public DbSet<TutorPayoutBatch> TutorPayoutBatches => Set<TutorPayoutBatch>();
+    public DbSet<TutorPayoutItem> TutorPayoutItems => Set<TutorPayoutItem>();
     public DbSet<TutorAvailability> TutorAvailability => Set<TutorAvailability>();
     public DbSet<TutorAvailabilityException> TutorAvailabilityExceptions => Set<TutorAvailabilityException>();
     public DbSet<TutorDocument> TutorDocuments => Set<TutorDocument>();
@@ -41,10 +43,16 @@ public class AuraLearnDbContext(DbContextOptions<AuraLearnDbContext> options) : 
             entity.Property(u => u.ExternalProvider).HasColumnName("external_provider").HasMaxLength(32);
             entity.Property(u => u.ExternalSubject).HasColumnName("external_subject").HasMaxLength(128);
             entity.Property(u => u.PhotoUrl).HasColumnName("photo_url").HasMaxLength(500);
+            entity.Property(u => u.IsActive).HasColumnName("is_active").HasDefaultValue(true);
+            entity.Property(u => u.DeactivatedAt).HasColumnName("deactivated_at");
+            entity.Property(u => u.DeactivationReason).HasColumnName("deactivation_reason").HasMaxLength(300);
             entity.Property(u => u.CreatedAt).HasColumnName("created_at");
 
             // Invariante: email único por usuario (índice unique)
             entity.HasIndex(u => u.Email).IsUnique().HasDatabaseName("ux_users_email");
+
+            // Índice del filtro «activos» del panel Admin y de la validación de token.
+            entity.HasIndex(u => u.IsActive).HasDatabaseName("ix_users_is_active");
 
             // Invariante: un subject externo pertenece a una sola cuenta.
             // Índice único parcial: las cuentas locales (sin proveedor) no colisionan.
@@ -196,6 +204,7 @@ public class AuraLearnDbContext(DbContextOptions<AuraLearnDbContext> options) : 
             entity.Property(w => w.AmountCrc).HasColumnName("amount_crc");
             entity.Property(w => w.Reason).HasColumnName("reason");
             entity.Property(w => w.ReservationId).HasColumnName("reservation_id");
+            entity.Property(w => w.PayoutBatchId).HasColumnName("payout_batch_id");
             entity.Property(w => w.CreatedAt).HasColumnName("created_at");
 
             entity.HasOne(w => w.User)
@@ -210,8 +219,97 @@ public class AuraLearnDbContext(DbContextOptions<AuraLearnDbContext> options) : 
                 .OnDelete(DeleteBehavior.SetNull)
                 .HasConstraintName("fk_wallet_entries_reservations_reservation_id");
 
+            entity.HasOne<TutorPayoutBatch>()
+                .WithMany()
+                .HasForeignKey(w => w.PayoutBatchId)
+                .OnDelete(DeleteBehavior.SetNull)
+                .HasConstraintName("fk_wallet_entries_payout_batches_payout_batch_id");
+
             // Índice de consulta de saldo por usuario
             entity.HasIndex(w => new { w.UserId, w.CreatedAt }).HasDatabaseName("ix_wallet_entries_user_created");
+
+            // Índice del cálculo «pendiente de girar» del panel Admin.
+            entity.HasIndex(w => new { w.UserId, w.Reason, w.PayoutBatchId })
+                .HasDatabaseName("ix_wallet_entries_pending_payout");
+
+            // Invariante: un crédito TutorPayout por reserva (un doble clic en
+            // «Completar sesión» no puede pagar dos veces). Índice parcial para
+            // no afectar a créditos de cancelación ni a débitos.
+            entity.HasIndex(w => w.ReservationId)
+                .IsUnique()
+                .HasDatabaseName("ux_wallet_entries_tutor_payout_reservation")
+                .HasFilter("reason = 3");
+        });
+
+        modelBuilder.Entity<TutorPayoutBatch>(entity =>
+        {
+            entity.ToTable("tutor_payout_batches");
+            entity.HasKey(b => b.Id);
+
+            entity.Property(b => b.Id).HasColumnName("id");
+            entity.Property(b => b.TutorId).HasColumnName("tutor_id");
+            entity.Property(b => b.TutorUserId).HasColumnName("tutor_user_id");
+            entity.Property(b => b.TotalCrc).HasColumnName("total_crc");
+            entity.Property(b => b.ConfirmationNumber).HasColumnName("confirmation_number")
+                .HasMaxLength(64).IsRequired();
+            entity.Property(b => b.AmountCrc).HasColumnName("amount_crc");
+            entity.Property(b => b.Phone).HasColumnName("phone").HasMaxLength(20);
+            entity.Property(b => b.ComprobanteStoragePath).HasColumnName("comprobante_storage_path")
+                .HasMaxLength(500);
+            entity.Property(b => b.ComprobanteFileName).HasColumnName("comprobante_file_name")
+                .HasMaxLength(255);
+            entity.Property(b => b.ComprobanteContentType).HasColumnName("comprobante_content_type")
+                .HasMaxLength(100);
+            entity.Property(b => b.ComprobanteSizeBytes).HasColumnName("comprobante_size_bytes");
+            entity.Property(b => b.Notes).HasColumnName("notes").HasMaxLength(500);
+            entity.Property(b => b.CreatedByUserId).HasColumnName("created_by_user_id");
+            entity.Property(b => b.CreatedAt).HasColumnName("created_at");
+
+            entity.HasOne<Tutor>()
+                .WithMany()
+                .HasForeignKey(b => b.TutorId)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("fk_tutor_payout_batches_tutors_tutor_id");
+
+            entity.HasOne<User>()
+                .WithMany()
+                .HasForeignKey(b => b.TutorUserId)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("fk_tutor_payout_batches_users_tutor_user_id");
+
+            // Idempotencia del giro: el mismo nº de confirmación no se registra dos veces.
+            entity.HasIndex(b => b.ConfirmationNumber).IsUnique()
+                .HasDatabaseName("ux_tutor_payout_batches_confirmation_number");
+
+            entity.HasIndex(b => new { b.TutorId, b.CreatedAt })
+                .HasDatabaseName("ix_tutor_payout_batches_tutor_created");
+        });
+
+        modelBuilder.Entity<TutorPayoutItem>(entity =>
+        {
+            entity.ToTable("tutor_payout_items");
+            entity.HasKey(i => i.Id);
+
+            entity.Property(i => i.Id).HasColumnName("id");
+            entity.Property(i => i.BatchId).HasColumnName("batch_id");
+            entity.Property(i => i.ReservationId).HasColumnName("reservation_id");
+            entity.Property(i => i.AmountCrc).HasColumnName("amount_crc");
+
+            entity.HasOne(i => i.Batch)
+                .WithMany()
+                .HasForeignKey(i => i.BatchId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("fk_tutor_payout_items_batches_batch_id");
+
+            entity.HasOne<Reservation>()
+                .WithMany()
+                .HasForeignKey(i => i.ReservationId)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("fk_tutor_payout_items_reservations_reservation_id");
+
+            // Invariante: una sesión solo se liquida una vez.
+            entity.HasIndex(i => i.ReservationId).IsUnique()
+                .HasDatabaseName("ux_tutor_payout_items_reservation");
         });
 
         modelBuilder.Entity<TutorAvailability>(entity =>
@@ -348,13 +446,14 @@ public class AuraLearnDbContext(DbContextOptions<AuraLearnDbContext> options) : 
             entity.Property(r => r.PaymentWindowMinutes).HasColumnName("payment_window_minutes");
             entity.Property(r => r.SlotDurationMinutes).HasColumnName("slot_duration_minutes");
             entity.Property(r => r.BookingHorizonDays).HasColumnName("booking_horizon_days");
+            entity.Property(r => r.PlatformCommissionPercent).HasColumnName("platform_commission_percent");
             entity.Property(r => r.UpdatedAt).HasColumnName("updated_at");
             entity.Property(r => r.UpdatedByUserId).HasColumnName("updated_by_user_id");
 
             // Sin FK a users: auditoría informativa (el admin puede eliminarse
             // sin romper el historial de reglas).
 
-            // Seed con los valores vigentes del código (12 h / 60 min / 60 min / 14 días)
+            // Seed con los valores vigentes del código (12 h / 60 min / 60 min / 14 días / 10 %)
             // para que el Admin los vea precargados y pueda modificarlos o vaciarlos.
             entity.HasData(new BookingRules
             {
@@ -364,6 +463,7 @@ public class AuraLearnDbContext(DbContextOptions<AuraLearnDbContext> options) : 
                 PaymentWindowMinutes = 60,
                 SlotDurationMinutes = 60,
                 BookingHorizonDays = 14,
+                PlatformCommissionPercent = 10,
                 UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
                 UpdatedByUserId = null,
             });

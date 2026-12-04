@@ -357,8 +357,10 @@ public class ReservationService(
 
     /// <summary>
     /// El tutor dueño de la sesión la marca como concluida. Solo reservas Confirmed
-    /// con el slot ya terminado; al cerrar se liquida el pago retenido al ledger del
-    /// tutor (+precio con reason TutorPayout). Escritura idempotente ante lectores concurrentes.
+    /// con el slot ya terminado. Al cerrar se liquida el pago retenido al ledger del
+    /// tutor con el <b>neto</b> (precio menos comisión de plataforma). La transición
+    /// de estado y el crédito van en una sola transacción; el guard de idempotencia
+    /// evita acreditar dos veces ante clics concurrentes.
     /// </summary>
     public async Task<ReservationResult<ReservationDto>> CompleteAsync(
         Guid reservationId, Guid tutorUserId, CancellationToken ct)
@@ -377,21 +379,46 @@ public class ReservationService(
         if (slot.EndAt > DateTime.UtcNow)
             return ReservationResult<ReservationDto>.Invalid();
 
-        reservation.Status = ReservationStatus.Completed;
-        await reservations.UpdateAsync(reservation, ct);
+        // Comisión de la plataforma definida por el Admin (default 10 %). Se lee
+        // aquí y no al reservar: lo que importa es la comisión vigente al liquidar.
+        var commissionPercent =
+            (await bookingRules.GetAsync(ct))?.PlatformCommissionPercent
+                ?? BookingRulesDefaults.PlatformCommissionPercent;
+        var netPayout = CalculateNetPayout(reservation.PriceCrc, commissionPercent);
 
-        await wallet.AddAsync(new WalletEntry
-        {
-            Id = Guid.NewGuid(),
-            UserId = tutorUserId,
-            AmountCrc = reservation.PriceCrc,
-            Reason = WalletEntryReason.TutorPayout,
-            ReservationId = reservation.Id,
-            CreatedAt = DateTime.UtcNow,
-        }, ct);
+        reservation.Status = ReservationStatus.Completed;
+
+        await reservations.CompleteWithPayoutAsync(
+            reservation,
+            new WalletEntry
+            {
+                Id = Guid.NewGuid(),
+                UserId = tutorUserId,
+                AmountCrc = netPayout,
+                Reason = WalletEntryReason.TutorPayout,
+                ReservationId = reservation.Id,
+                CreatedAt = DateTime.UtcNow,
+            },
+            ct);
 
         return ReservationResult<ReservationDto>.Found(
             ToDto(reservation, slot.Tutor.Name, slot.StartAt, slot.EndAt));
+    }
+
+    /// <summary>
+    /// Neto a acreditar al tutor: precio menos comisión de plataforma, redondeado
+    /// al colón con <see cref="MidpointRounding.AwayFromZero"/>. Si ya hay un
+    /// crédito de esta reserva (reintento), el servicio no vuelve a escribir;
+    /// ver <see cref="IReservationRepository.CompleteWithPayoutAsync"/>.
+    /// La comisión se acota a 0-50 % por si la BD trae un valor fuera de rango.
+    /// </summary>
+    public static int CalculateNetPayout(int priceCrc, int commissionPercent)
+    {
+        if (priceCrc <= 0) return 0;
+
+        var clamped = Math.Clamp(commissionPercent, 0, 50);
+        var commission = (int)Math.Round(priceCrc * clamped / 100m, MidpointRounding.AwayFromZero);
+        return Math.Max(0, priceCrc - commission);
     }
 
     /// <summary>

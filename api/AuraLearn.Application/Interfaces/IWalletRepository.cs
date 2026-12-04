@@ -16,4 +16,11 @@ public interface IWalletRepository
     /// si el saldo alcanza. Devuelve false si el saldo es insuficiente (sin efectos).
     /// </summary>
     Task<bool> TryDebitAsync(Guid userId, int amountCrc, Guid reservationId, CancellationToken ct);
+
+    /// <summary>
+    /// ¿Existe ya el crédito <c>TutorPayout</c> de esta reserva? Es el guard de
+    /// idempotencia de «Completar sesión»: dos clics concurrentes no deben
+    /// acreditar dos veces. El índice único parcial en BD es el guardián real.
+    /// </summary>
+    Task<bool> HasTutorPayoutAsync(Guid reservationId, CancellationToken ct);
 }

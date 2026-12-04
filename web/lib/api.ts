@@ -408,6 +408,10 @@ export type AdminUser = {
   fullName: string;
   role: "Estudiante" | "Tutor" | "Admin";
   createdAt: string;
+  /** Cuenta habilitada. Desactivarla bloquea el login y revoca las sesiones. */
+  isActive: boolean;
+  /** ISO UTC; null si la cuenta está activa. */
+  deactivatedAt: string | null;
 };
 
 export type AdminUsersSearchParams = {
@@ -451,8 +455,520 @@ export async function fetchAdminUsers(
   }
 }
 
-/** GET /api/admin/tutor-applications — cola pendiente de revisión (solo Admin). */
-export async function fetchAdminApplications(
+// ── Gestión de cuentas y tutores (panel Admin) ────────────────────
+
+/**
+ * PATCH /api/admin/users/{id}/role — cambia el rol de una cuenta.
+ * El rol viaja en el JWT (8 h): el afectado debe volver a iniciar sesión.
+ */
+export async function changeUserRole(
+  token: string,
+  userId: string,
+  role: AdminUser["role"],
+): Promise<ApiResult<AdminUser>> {
+  try {
+    const res = await fetch(`${BASE_URL}/api/admin/users/${userId}/role`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ role }),
+    });
+
+    if (res.status === 401) {
+      return { ok: false, error: "Tu sesión expiró. Vuelve a iniciar sesión." };
+    }
+    if (res.status === 403) {
+      return { ok: false, error: "No tienes permisos de administrador." };
+    }
+    if (res.status === 404) {
+      return { ok: false, error: "El usuario ya no existe." };
+    }
+    if (res.status === 422) {
+      const body = (await res.json().catch(() => null)) as { error?: string } | null;
+      switch (body?.error) {
+        case "USER_ROLE_UNCHANGED":
+          return { ok: false, error: "La cuenta ya tiene ese rol." };
+        case "USER_ROLE_LAST_ADMIN_REQUIRED":
+          return { ok: false, error: "No puedes quitar el rol al último administrador." };
+        default:
+          return { ok: false, error: "No se pudo cambiar el rol." };
+      }
+    }
+    if (!res.ok) {
+      return { ok: false, error: "No se pudo cambiar el rol." };
+    }
+
+    const data = (await res.json()) as AdminUser;
+    return { ok: true, data };
+  } catch {
+    return { ok: false, error: "No se pudo conectar con el servidor" };
+  }
+}
+
+export type UpdateAdminUserPayload = {
+  fullName?: string;
+  isActive?: boolean;
+  /** Motivo de la desactivación (auditoría; ≤300). */
+  reason?: string;
+};
+
+/**
+ * PATCH /api/admin/users/{id} — edita nombre y/o estado de la cuenta.
+ * Desactivar bloquea el login, revoca las sesiones vigentes y saca al tutor del
+ * catálogo público; reactivar lo deshace.
+ */
+export async function updateAdminUser(
+  token: string,
+  userId: string,
+  payload: UpdateAdminUserPayload,
+): Promise<ApiResult<AdminUser>> {
+  try {
+    const res = await fetch(`${BASE_URL}/api/admin/users/${userId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({
+        fullName: payload.fullName ?? null,
+        isActive: payload.isActive ?? null,
+        reason: payload.reason ?? null,
+      }),
+    });
+
+    if (res.status === 401) {
+      return { ok: false, error: "Tu sesión expiró. Vuelve a iniciar sesión." };
+    }
+    if (res.status === 403) {
+      return { ok: false, error: "No tienes permisos de administrador." };
+    }
+    if (res.status === 404) {
+      return { ok: false, error: "El usuario ya no existe." };
+    }
+    if (res.status === 422) {
+      const body = (await res.json().catch(() => null)) as { error?: string } | null;
+      switch (body?.error) {
+        case "USER_FULL_NAME_INVALID":
+          return { ok: false, error: "El nombre debe tener entre 3 y 200 caracteres." };
+        case "USER_UPDATE_EMPTY":
+          return { ok: false, error: "No hay cambios que guardar." };
+        case "USER_LAST_ADMIN_ACTIVE_REQUIRED":
+          return { ok: false, error: "No puedes desactivar al último administrador activo." };
+        case "USER_CANNOT_DEACTIVATE_SELF":
+          return { ok: false, error: "No puedes desactivar tu propia cuenta." };
+        default:
+          return { ok: false, error: "No se pudo guardar el cambio." };
+      }
+    }
+    if (!res.ok) {
+      return { ok: false, error: "No se pudo guardar el cambio." };
+    }
+
+    const data = (await res.json()) as AdminUser;
+    return { ok: true, data };
+  } catch {
+    return { ok: false, error: "No se pudo conectar con el servidor" };
+  }
+}
+
+/** Tutor visto desde el panel de administración. */
+export type AdminTutor = {
+  id: string;
+  userId: string | null;
+  name: string;
+  /** Vacío en los tutores del seed demo (sin usuario vinculado). */
+  email: string;
+  credentials: string;
+  specialization: string | null;
+  institution: string;
+  subjects: string[];
+  priceCrc: number;
+  priceUsd: number;
+  bio: string;
+  featured: boolean;
+  verificationStatus: "PendingReview" | "UnderReview" | "Verified" | "Rejected";
+  rating: number;
+  reviews: number;
+  isActive: boolean;
+  completedSessions: number;
+  /** Créditos TutorPayout aún no girados al tutor. */
+  pendingPayoutCrc: number;
+  createdAt: string;
+};
+
+export type AdminTutorsSearchParams = {
+  query?: string;
+  verificationStatus?: AdminTutor["verificationStatus"];
+  isActive?: boolean;
+  page?: number;
+  pageSize?: number;
+};
+
+/** GET /api/admin/tutors — listado paginado (solo Admin). */
+export async function fetchAdminTutors(
+  token: string,
+  params: AdminTutorsSearchParams = {},
+): Promise<ApiResult<PagedResult<AdminTutor>>> {
+  try {
+    const search = new URLSearchParams();
+    if (params.query) search.set("query", params.query);
+    if (params.verificationStatus) search.set("verificationStatus", params.verificationStatus);
+    if (params.isActive !== undefined) search.set("isActive", String(params.isActive));
+    if (params.page !== undefined) search.set("page", String(params.page));
+    if (params.pageSize !== undefined) search.set("pageSize", String(params.pageSize));
+    const qs = search.toString();
+
+    const res = await fetch(`${BASE_URL}/api/admin/tutors${qs ? `?${qs}` : ""}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+
+    if (res.status === 401) {
+      return { ok: false, error: "Tu sesión expiró. Vuelve a iniciar sesión." };
+    }
+    if (res.status === 403) {
+      return { ok: false, error: "No tienes permisos de administrador." };
+    }
+    if (!res.ok) {
+      return { ok: false, error: "No se pudo cargar el listado de tutores." };
+    }
+
+    const data = (await res.json()) as PagedResult<AdminTutor>;
+    return { ok: true, data };
+  } catch {
+    return { ok: false, error: "No se pudo conectar con el servidor" };
+  }
+}
+
+/** Campos editables del perfil del tutor (null = no tocar). */
+export type AdminTutorUpdatePayload = {
+  name?: string;
+  credentials?: string;
+  specialization?: string;
+  institution?: string;
+  priceCrc?: number;
+  bio?: string;
+  subjects?: string[];
+  featured?: boolean;
+};
+
+/** PUT /api/admin/tutors/{id} — edita el perfil profesional (solo Admin). */
+export async function updateAdminTutor(
+  token: string,
+  tutorId: string,
+  payload: AdminTutorUpdatePayload,
+): Promise<ApiResult<AdminTutor>> {
+  try {
+    const res = await fetch(`${BASE_URL}/api/admin/tutors/${tutorId}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({
+        name: payload.name ?? null,
+        credentials: payload.credentials ?? null,
+        specialization: payload.specialization ?? null,
+        institution: payload.institution ?? null,
+        priceCrc: payload.priceCrc ?? null,
+        bio: payload.bio ?? null,
+        subjects: payload.subjects ?? null,
+        featured: payload.featured ?? null,
+      }),
+    });
+
+    if (res.status === 401) {
+      return { ok: false, error: "Tu sesión expiró. Vuelve a iniciar sesión." };
+    }
+    if (res.status === 403) {
+      return { ok: false, error: "No tienes permisos de administrador." };
+    }
+    if (res.status === 404) {
+      return { ok: false, error: "El tutor ya no existe." };
+    }
+    if (res.status === 422) {
+      const body = (await res.json().catch(() => null)) as { error?: string } | null;
+      switch (body?.error) {
+        case "ADMIN_TUTOR_PRICE_INVALID":
+          return { ok: false, error: "El precio debe estar entre ₡1.000 y ₡500.000." };
+        case "ADMIN_TUTOR_SUBJECTS_INVALID":
+          return { ok: false, error: "Indica entre 1 y 12 materias de hasta 60 caracteres." };
+        case "ADMIN_TUTOR_BIO_INVALID":
+          return { ok: false, error: "La biografía debe tener entre 20 y 1.000 caracteres." };
+        case "ADMIN_TUTOR_UPDATE_EMPTY":
+          return { ok: false, error: "No hay cambios que guardar." };
+        default:
+          return { ok: false, error: "Hay campos con formato inválido." };
+      }
+    }
+    if (!res.ok) {
+      return { ok: false, error: "No se pudo guardar el perfil del tutor." };
+    }
+
+    const data = (await res.json()) as AdminTutor;
+    return { ok: true, data };
+  } catch {
+    return { ok: false, error: "No se pudo conectar con el servidor" };
+  }
+}
+
+// ── Liquidaciones al tutor (ADR-019) ──────────────────────────────
+
+/** Sesión completada pendiente de girar al tutor. */
+export type PendingTutorPayout = {
+  reservationId: string;
+  tutorId: string;
+  tutorUserId: string;
+  tutorName: string;
+  studentId: string;
+  studentName: string;
+  /** ISO UTC. */
+  startAt: string;
+  /** ISO UTC. */
+  endAt: string;
+  /** Neto devengado (ya con comisión aplicada). */
+  amountCrc: number;
+};
+
+/** Giro registrado. */
+export type TutorPayoutBatch = {
+  id: string;
+  tutorId: string;
+  tutorName: string;
+  totalCrc: number;
+  confirmationNumber: string;
+  amountCrc: number;
+  phone: string | null;
+  sessionCount: number;
+  hasComprobante: boolean;
+  notes: string | null;
+  /** ISO UTC. */
+  createdAt: string;
+};
+
+/** Ganancias del tutor autenticado (portal /tutor/sesiones). */
+export type TutorEarnings = {
+  pendingCrc: number;
+  settledCrc: number;
+  balanceCrc: number;
+  payouts: TutorPayoutBatch[];
+};
+
+/** GET /api/admin/payouts/pending — sesiones con crédito pendiente (solo Admin). */
+export async function fetchPendingPayouts(
+  token: string,
+  tutorId?: string,
+): Promise<ApiResult<PendingTutorPayout[]>> {
+  try {
+    const qs = tutorId ? `?tutorId=${tutorId}` : "";
+    const res = await fetch(`${BASE_URL}/api/admin/payouts/pending${qs}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (res.status === 401) {
+      return { ok: false, error: "Tu sesión expiró. Vuelve a iniciar sesión." };
+    }
+    if (res.status === 403) {
+      return { ok: false, error: "No tienes permisos de administrador." };
+    }
+    if (!res.ok) {
+      return { ok: false, error: "No se pudieron cargar las sesiones por liquidar." };
+    }
+    return { ok: true, data: (await res.json()) as PendingTutorPayout[] };
+  } catch {
+    return { ok: false, error: "No se pudo conectar con el servidor" };
+  }
+}
+
+/** GET /api/admin/payouts — historial de giros (solo Admin). */
+export async function fetchPayoutHistory(
+  token: string,
+): Promise<ApiResult<TutorPayoutBatch[]>> {
+  try {
+    const res = await fetch(`${BASE_URL}/api/admin/payouts`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!res.ok) {
+      return { ok: false, error: "No se pudo cargar el historial de giros." };
+    }
+    return { ok: true, data: (await res.json()) as TutorPayoutBatch[] };
+  } catch {
+    return { ok: false, error: "No se pudo conectar con el servidor" };
+  }
+}
+
+/** Referencia al comprobante ya subido al storage. */
+export type PayoutComprobante = {
+  storagePath: string;
+  fileName: string;
+  contentType: string;
+  sizeBytes: number;
+};
+
+export type CreatePayoutPayload = {
+  reservationIds: string[];
+  confirmationNumber: string;
+  amountCrc: number;
+  phone?: string;
+  comprobante: PayoutComprobante;
+  notes?: string;
+};
+
+/**
+ * POST /api/admin/payouts/comprobante — sube el comprobante del giro.
+ * Preferente: subida directa al store (categoría `comprobante`); fallback
+ * multipart contra el API .NET cuando el store no está conectado.
+ */
+export async function uploadPayoutComprobante(
+  token: string,
+  file: File,
+): Promise<ApiResult<PayoutComprobante>> {
+  if (await isBlobEnabled()) {
+    const pathname = buildBlobPathname(token, ["comprobante"], file);
+    if (pathname) {
+      const direct = await uploadDirect(token, pathname, file);
+      if (direct.ok) {
+        return {
+          ok: true,
+          data: {
+            storagePath: direct.pathname,
+            fileName: file.name,
+            contentType: file.type,
+            sizeBytes: file.size,
+          },
+        };
+      }
+      if (!direct.disabled) return { ok: false, error: direct.error };
+    }
+  }
+
+  // Fallback multipart (dev local sin Blob).
+  try {
+    const form = new FormData();
+    form.append("file", file);
+    const res = await fetch(`${BASE_URL}/api/admin/payouts/comprobante`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      body: form,
+    });
+    if (!res.ok) {
+      return { ok: false, error: "No se pudo subir el comprobante." };
+    }
+    return { ok: true, data: (await res.json()) as PayoutComprobante };
+  } catch {
+    return { ok: false, error: "No se pudo conectar con el servidor" };
+  }
+}
+
+/**
+ * POST /api/admin/payouts — registra el giro de una o varias sesiones.
+ * El monto debe coincidir con el total calculado por el servidor.
+ */
+export async function createPayout(
+  token: string,
+  payload: CreatePayoutPayload,
+): Promise<ApiResult<TutorPayoutBatch>> {
+  try {
+    const res = await fetch(`${BASE_URL}/api/admin/payouts`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify(payload),
+    });
+
+    if (res.status === 401) {
+      return { ok: false, error: "Tu sesión expiró. Vuelve a iniciar sesión." };
+    }
+    if (res.status === 403) {
+      return { ok: false, error: "No tienes permisos de administrador." };
+    }
+    if (res.status === 422) {
+      const body = (await res.json().catch(() => null)) as
+        | { error?: string; expectedAmountCrc?: number }
+        | null;
+      switch (body?.error) {
+        case "PAYOUT_ALREADY_SETTLED":
+          return { ok: false, error: "Alguna de las sesiones ya fue girada al tutor." };
+        case "PAYOUT_MIXED_TUTORS":
+          return { ok: false, error: "Todas las sesiones deben ser del mismo tutor." };
+        case "PAYOUT_CONFIRMATION_REUSED":
+          return { ok: false, error: "Ese número de comprobante ya se usó en otro giro." };
+        case "PAYOUT_AMOUNT_MISMATCH":
+          return {
+            ok: false,
+            error: body.expectedAmountCrc
+              ? `El monto no coincide: el total calculado es ₡${body.expectedAmountCrc.toLocaleString("es-CR")}.`
+              : "El monto no coincide con el total de las sesiones.",
+          };
+        case "PAYOUT_PROOF_INVALID":
+          return { ok: false, error: "El comprobante no es válido (PDF, JPG o PNG de hasta 5 MB)." };
+        case "PAYOUT_INSUFFICIENT_BALANCE":
+          return { ok: false, error: "El monedero del tutor no cubre el total del giro." };
+        case "PAYOUT_TUTOR_WITHOUT_USER":
+          return { ok: false, error: "El tutor no tiene cuenta vinculada: no hay monedero que debitar." };
+        case "PAYOUT_RESERVATION_NOT_PAYOUTABLE":
+          return { ok: false, error: "Alguna sesión no está completada o no tiene crédito pendiente." };
+        case "PAYOUT_EMPTY_SELECTION":
+          return { ok: false, error: "Selecciona al menos una sesión." };
+        default:
+          return { ok: false, error: "No se pudo registrar el giro." };
+      }
+    }
+    if (!res.ok) {
+      return { ok: false, error: "No se pudo registrar el giro." };
+    }
+
+    return { ok: true, data: (await res.json()) as TutorPayoutBatch };
+  } catch {
+    return { ok: false, error: "No se pudo conectar con el servidor" };
+  }
+}
+
+/**
+ * Abre el comprobante de un giro en una pestaña nueva.
+ *
+ * El endpoint exige `Authorization: Bearer`, así que un `<a href>` plano
+ * recibiría 401: se descarga el blob con el token y se abre vía object URL.
+ */
+export async function openPayoutComprobante(
+  token: string,
+  batchId: string,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    const res = await fetch(`${BASE_URL}/api/admin/payouts/${batchId}/comprobante`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (res.status === 404) {
+      return { ok: false, error: "El giro no tiene comprobante adjunto." };
+    }
+    if (!res.ok) {
+      return { ok: false, error: "No se pudo abrir el comprobante." };
+    }
+
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    window.open(url, "_blank", "noopener,noreferrer");
+    // Se libera al cabo de un minuto: el visor ya cargó el contenido.
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    return { ok: true };
+  } catch {
+    return { ok: false, error: "No se pudo abrir el comprobante." };
+  }
+}
+
+/** GET /api/tutors/me/payouts — ganancias del tutor autenticado. */export async function fetchTutorEarnings(
+  token: string,
+): Promise<ApiResult<TutorEarnings>> {
+  try {
+    const res = await fetch(`${BASE_URL}/api/tutors/me/payouts`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (res.status === 401) {
+      return { ok: false, error: "Tu sesión expiró. Vuelve a iniciar sesión." };
+    }
+    if (res.status === 403) {
+      return { ok: false, error: "No tienes un perfil de tutor asociado." };
+    }
+    if (!res.ok) {
+      return { ok: false, error: "No se pudieron cargar tus ganancias." };
+    }
+    return { ok: true, data: (await res.json()) as TutorEarnings };
+  } catch {
+    return { ok: false, error: "No se pudo conectar con el servidor" };
+  }
+}
+
+/** GET /api/admin/tutor-applications — cola pendiente de revisión (solo Admin). */export async function fetchAdminApplications(
   token: string,
 ): Promise<ApiResult<AdminTutorApplication[]>> {
   try {
@@ -1252,6 +1768,8 @@ export type BookingRules = {
   slotDurationMinutes: number | null;
   /** Horizonte máximo de reserva (días; default 14). */
   bookingHorizonDays: number | null;
+  /** Comisión de la plataforma en % (default 10). No se aplica retroactivamente. */
+  platformCommissionPercent: number | null;
   /** Última actualización (ISO UTC). */
   updatedAt: string;
 };
@@ -1259,7 +1777,11 @@ export type BookingRules = {
 /** Valores editables (para el PUT del Admin). */
 export type BookingRulesInput = Pick<
   BookingRules,
-  "cancellationNoticeHours" | "paymentWindowMinutes" | "slotDurationMinutes" | "bookingHorizonDays"
+  | "cancellationNoticeHours"
+  | "paymentWindowMinutes"
+  | "slotDurationMinutes"
+  | "bookingHorizonDays"
+  | "platformCommissionPercent"
 >;
 
 /** Defaults de plataforma cuando una regla quedó sin definir (espejo del backend). */
@@ -1268,6 +1790,7 @@ export const BOOKING_RULES_DEFAULTS = {
   paymentWindowMinutes: 60,
   slotDurationMinutes: 60,
   bookingHorizonDays: 14,
+  platformCommissionPercent: 10,
 } as const;
 
 /** GET /api/booking-rules — reglas vigentes (endpoint público, sin PII). */
@@ -1315,6 +1838,8 @@ export async function updateBookingRules(
           return { ok: false, error: "La duración de slots debe estar entre 15 y 180 minutos." };
         case "BOOKING_RULES_INVALID_HORIZON":
           return { ok: false, error: "La ventana máxima de reserva debe estar entre 1 y 56 días." };
+        case "BOOKING_RULES_INVALID_COMMISSION":
+          return { ok: false, error: "La comisión debe estar entre 0 y 50 %." };
         default:
           return { ok: false, error: "Hay valores fuera de los rangos permitidos." };
       }

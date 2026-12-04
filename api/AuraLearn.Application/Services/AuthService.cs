@@ -27,12 +27,24 @@ public class GoogleLoginRequestValidator : AbstractValidator<GoogleLoginRequest>
 }
 
 /// <summary>Resultado tipado de las operaciones de auth.</summary>
-public record AuthResult<T>(T? Value, bool IsConflict = false, bool IsUnauthorized = false, bool IsInvalid = false)
+public record AuthResult<T>(
+    T? Value,
+    bool IsConflict = false,
+    bool IsUnauthorized = false,
+    bool IsInvalid = false,
+    bool IsDisabled = false)
 {
     public static AuthResult<T> Ok(T value) => new(value);
     public static AuthResult<T> Conflict() => new(default, IsConflict: true);
     public static AuthResult<T> Unauthorized() => new(default, IsUnauthorized: true);
     public static AuthResult<T> Invalid() => new(default, IsInvalid: true);
+
+    /// <summary>
+    /// La identidad es correcta pero la cuenta está desactivada por el Admin.
+    /// Se distingue de <see cref="Unauthorized"/> para no confundir al usuario
+    /// con «contraseña incorrecta» y para no revelar el estado en el login local.
+    /// </summary>
+    public static AuthResult<T> Disabled() => new(default, IsDisabled: true);
 }
 
 /// <summary>
@@ -91,6 +103,11 @@ public class AuthService(
         if (verification == PasswordVerificationResult.Failed)
             return AuthResult<AuthResponse>.Unauthorized();
 
+        // La verificación de credenciales va antes que el estado de la cuenta:
+        // así una contraseña incorrecta nunca revela que la cuenta está suspendida.
+        if (!user.IsActive)
+            return AuthResult<AuthResponse>.Disabled();
+
         return AuthResult<AuthResponse>.Ok(ToResponse(user));
     }
 
@@ -111,12 +128,20 @@ public class AuthService(
 
         var user = await users.GetByExternalIdentityAsync(GoogleProvider, identity.Subject, ct);
 
+        // Cuenta suspendida por el Admin: se rechaza antes de cualquier escritura
+        // para no re-vincular la identidad de Google a una cuenta desactivada.
+        if (user is not null && !user.IsActive)
+            return AuthResult<AuthResponse>.Disabled();
+
         if (user is null)
         {
             // Sin vínculo por subject: si el email ya existe, es la misma persona
             // que se registró con contraseña. Se vincula en lugar de duplicar la
             // cuenta (conserva rol, historial, reservas y contraseña).
             user = await users.GetByEmailAsync(identity.Email, ct);
+
+            if (user is not null && !user.IsActive)
+                return AuthResult<AuthResponse>.Disabled();
 
             if (user is not null)
             {

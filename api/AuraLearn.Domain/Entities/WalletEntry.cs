@@ -20,6 +20,13 @@ public class WalletEntry
     /// <summary>Reserva que originó el movimiento (nullable: movimientos manuales futuros).</summary>
     public Guid? ReservationId { get; set; }
 
+    /// <summary>
+    /// Lote de liquidación al tutor al que pertenece el movimiento. Los créditos
+    /// <see cref="Enums.WalletEntryReason.TutorPayout"/> nacen con null y se marcan
+    /// al girarlos; el débito <see cref="Enums.WalletEntryReason.PayoutTransfer"/> lo trae puesto.
+    /// </summary>
+    public Guid? PayoutBatchId { get; set; }
+
     public DateTime CreatedAt { get; set; }
 
     public User User { get; set; } = null!;

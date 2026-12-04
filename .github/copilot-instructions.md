@@ -37,7 +37,7 @@ Los archivos `.instructions.md` en `.github/instructions/` aplican por carpeta:
 | Tipado TS estricto, tipos de dominio | `.github/skills/frontend-typing/SKILL.md` |
 | Tests backend (.NET) | `.github/skills/backend-testing/SKILL.md` |
 | Migraciones EF, esquema, rollback | `.github/skills/database-migrations/SKILL.md` |
-| Pagos SINPE, comprobantes | `.github/skills/sinpe-payments/SKILL.md` |
+| Pagos SINPE, comprobantes, **comisión y liquidación al tutor** | `.github/skills/sinpe-payments/SKILL.md` |
 | Slots y motor de reservas | `.github/skills/slots-reservations/SKILL.md` |
 | Reseñas de tutores, rating derivado | `.github/skills/tutor-reviews/SKILL.md` |
 | Verificación de tutores | `.github/skills/tutor-verification/SKILL.md` |

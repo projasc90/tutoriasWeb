@@ -10,6 +10,19 @@ maxLines: 70
 Changelog por versión. Clasificación permitida: `feat`, `fix`, `refactor`, `db`, `test`, `docs`.
 > Solo las **4 versiones más recientes**; el histórico (≤ v0.17.0) vive en `.ai/archive/version-changes-historico.md`.
 
+## v0.23.0 — 2026-12-03
+
+- **feat(admin/payouts):** panel Admin completo y liquidación al tutor por SINPE (ADR-019, ADR-020, `docs/plans/2026-12-03-admin-panel-payouts/`).
+  - **db:** `users` suma `is_active`/`deactivated_at`/`deactivation_reason` (migración `AddUserActiveFlag`); nuevas `tutor_payout_batches`/`tutor_payout_items`, `wallet_entries.payout_batch_id` y `booking_rules.platform_commission_percent` (migración `AddTutorPayouts`). Ambas con `// ROLLBACK MANUAL`; se descartaron los 24-25 `UpdateData` de `tutors.subjects` que propone el scaffolder (drift de ADR-012).
+  - **comisión:** `BookingRules.PlatformCommissionPercent` (0-50, default 10 %) editable en `/admin/configuracion`. Se aplica al completar; **sin recálculo retroactivo**.
+  - **fix crítico en `CompleteAsync`:** acreditaba el 100 % en **dos `SaveChanges` sin transacción**. Ahora acredita el **neto** (`CalculateNetPayout`) y persiste estado + crédito en **una transacción** (`CompleteWithPayoutAsync`), protegido por el índice único parcial `ux_wallet_entries_tutor_payout_reservation`.
+  - **liquidación:** `TutorPayoutService` calcula el total **desde el ledger** (nunca desde `PriceCrc`), valida el comprobante contra los metadatos reales del storage, verifica monto (`expectedAmountCrc` en 422) y ejecuta lote + líneas + débito en una transacción con `FOR UPDATE`. Endpoints `GET /api/admin/payouts/pending`, `GET /api/admin/payouts`, `POST /api/admin/payouts`, `POST /api/admin/payouts/comprobante`, `GET /{id}/comprobante` y `GET /api/tutors/me/payouts` (cierra el P1 de ganancias).
+  - **cuentas desactivables:** login → **403 `ACCOUNT_DISABLED`**; revocación de JWT en `OnTokenValidated` con caché de 30 s (`AccountStatusCache` + `IAccountStatusInvalidator`); el tutor desactivado desaparece del catálogo y de `/tutores/{id}`; reactivable. Invariantes «no autodesactivarse» y «no dejar el último Admin activo».
+  - **admin de tutores:** `GET/PUT /api/admin/tutors` con email, estado, sesiones completadas y pendiente de girar; edición de credenciales, institución, tarifa, bio y materias (email **no** editable).
+  - **frontend:** menú del Admin en **dos grupos** («Administración» + «Mi panel de tutor» si tiene perfil); `app/admin/layout.tsx` + `AdminSubnav` (se retira `<SiteHeader />` de las 5 páginas); `/admin/usuarios` con editar/rol/desactivar y `/admin/estudiantes` → redirect; `/admin/liquidaciones` con tabs, selección múltiple, total reactivo y `PayoutDialog`; tarjeta de Ganancias en `/tutor/sesiones`. `Admin` aceptado en las rutas de tutor (backend y `/tutor/disponibilidad`).
+  - Testing gate: `dotnet build` 0 warnings, `dotnet test` **339/339** (30 nuevos), `npm run lint` 0 errores (8 warnings preexistentes), `tsc --noEmit` limpio, `npm run build` OK (rutas `/admin/usuarios` y `/admin/liquidaciones`).
+  - **Deuda:** el comprobante **del estudiante** sigue sin subida de archivo (el dropzone del checkout es UI muerta); desactivar un tutor no cancela sus reservas futuras.
+
 ## v0.22.1 — 2026-12-03
 
 - **fix(cors):** el API acepta los tres orígenes del producto — `https://tuthoras.study`, `https://www.tuthoras.study` y `https://tutorias-web.vercel.app` (`docs/plans/2026-12-03-cors-multiorigen/`).

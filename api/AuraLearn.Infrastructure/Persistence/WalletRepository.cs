@@ -24,6 +24,12 @@ public class WalletRepository(AuraLearnDbContext db) : IWalletRepository
         await db.SaveChangesAsync(ct);
     }
 
+    public async Task<bool> HasTutorPayoutAsync(Guid reservationId, CancellationToken ct) =>
+        await db.WalletEntries
+            .AsNoTracking()
+            .AnyAsync(w => w.ReservationId == reservationId
+                        && w.Reason == WalletEntryReason.TutorPayout, ct);
+
     public async Task<bool> TryDebitAsync(
         Guid userId, int amountCrc, Guid reservationId, CancellationToken ct)
     {

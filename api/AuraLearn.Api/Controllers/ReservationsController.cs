@@ -41,7 +41,8 @@ public class ReservationsController : ControllerBase
     [HttpGet("tutor-sessions")]
     public async Task<ActionResult<IReadOnlyList<ReservationDto>>> GetTutorSessions(CancellationToken ct)
     {
-        if (!User.IsInRole("Tutor"))
+        // Admin incluido: si además tiene perfil de tutor, ve su propio panel (ADR-020).
+        if (!User.IsInRole("Tutor") && !User.IsInRole("Admin"))
             return Forbid();
 
         var sessions = await _service.GetByTutorUserAsync(GetUserId(), ct);
@@ -125,7 +126,9 @@ public class ReservationsController : ControllerBase
     [HttpPatch("{id:guid}/complete")]
     public async Task<ActionResult> Complete(Guid id, CancellationToken ct)
     {
-        if (!User.IsInRole("Tutor"))
+        // El servicio valida la propiedad con Slot.Tutor.UserId, así que un Admin
+        // sin perfil de tutor recibe 403 igual: aquí solo se admite el rol.
+        if (!User.IsInRole("Tutor") && !User.IsInRole("Admin"))
             return Forbid();
 
         var result = await _service.CompleteAsync(id, GetUserId(), ct);

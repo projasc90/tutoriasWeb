@@ -12,7 +12,6 @@ import { useState } from "react";
 import { MaterialIcon } from "@/components/material-icon";
 import { ApplicationCard } from "@/components/admin/application-card";
 import { RejectDialog } from "@/components/admin/reject-dialog";
-import { SiteHeader } from "@/components/landing/site-header";
 import { useAuth } from "@/hooks/use-auth";
 import { useAdminApplications } from "@/hooks/use-admin-applications";
 import type { AdminTutorApplication } from "@/lib/api";
@@ -44,7 +43,6 @@ export default function AdminTutoresPage() {
 
   return (
     <>
-      <SiteHeader />
       <main className="mx-auto w-full max-w-[1400px] flex-1 px-6 py-10 lg:px-12">
         <header className="mb-8 flex flex-col gap-2">
           <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-secondary-container px-3 py-1 text-label-md font-semibold text-on-secondary-container">

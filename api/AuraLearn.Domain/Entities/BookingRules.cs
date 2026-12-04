@@ -38,6 +38,14 @@ public class BookingRules
     /// </summary>
     public int? BookingHorizonDays { get; set; }
 
+    /// <summary>
+    /// Comisión de la plataforma sobre cada sesión (porcentaje entero 0-50).
+    /// Se descuenta del pago al tutor al completar la sesión; null = sin definir
+    /// (fallback 10 %). Las sesiones ya completadas conservan el neto con el que
+    /// se acreditaron: la comisión nunca se recalcula retroactivamente.
+    /// </summary>
+    public int? PlatformCommissionPercent { get; set; }
+
     /// <summary>Última actualización (UTC).</summary>
     public DateTime UpdatedAt { get; set; }
 

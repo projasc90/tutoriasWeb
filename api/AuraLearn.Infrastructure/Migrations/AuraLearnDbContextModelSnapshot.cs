@@ -42,6 +42,10 @@ namespace AuraLearn.Infrastructure.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("payment_window_minutes");
 
+                    b.Property<int?>("PlatformCommissionPercent")
+                        .HasColumnType("integer")
+                        .HasColumnName("platform_commission_percent");
+
                     b.Property<int?>("SlotDurationMinutes")
                         .HasColumnType("integer")
                         .HasColumnName("slot_duration_minutes");
@@ -65,6 +69,7 @@ namespace AuraLearn.Infrastructure.Migrations
                             BookingHorizonDays = 14,
                             CancellationNoticeHours = 12,
                             PaymentWindowMinutes = 60,
+                            PlatformCommissionPercent = 10,
                             SlotDurationMinutes = 60,
                             UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc)
                         });
@@ -727,6 +732,116 @@ namespace AuraLearn.Infrastructure.Migrations
                     b.ToTable("tutor_documents", (string)null);
                 });
 
+            modelBuilder.Entity("AuraLearn.Domain.Entities.TutorPayoutBatch", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("AmountCrc")
+                        .HasColumnType("integer")
+                        .HasColumnName("amount_crc");
+
+                    b.Property<string>("ComprobanteContentType")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("comprobante_content_type");
+
+                    b.Property<string>("ComprobanteFileName")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("comprobante_file_name");
+
+                    b.Property<long?>("ComprobanteSizeBytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("comprobante_size_bytes");
+
+                    b.Property<string>("ComprobanteStoragePath")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("comprobante_storage_path");
+
+                    b.Property<string>("ConfirmationNumber")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("confirmation_number");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_user_id");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("notes");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("phone");
+
+                    b.Property<int>("TotalCrc")
+                        .HasColumnType("integer")
+                        .HasColumnName("total_crc");
+
+                    b.Property<Guid>("TutorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tutor_id");
+
+                    b.Property<Guid>("TutorUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tutor_user_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ConfirmationNumber")
+                        .IsUnique()
+                        .HasDatabaseName("ux_tutor_payout_batches_confirmation_number");
+
+                    b.HasIndex("TutorUserId");
+
+                    b.HasIndex("TutorId", "CreatedAt")
+                        .HasDatabaseName("ix_tutor_payout_batches_tutor_created");
+
+                    b.ToTable("tutor_payout_batches", (string)null);
+                });
+
+            modelBuilder.Entity("AuraLearn.Domain.Entities.TutorPayoutItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("AmountCrc")
+                        .HasColumnType("integer")
+                        .HasColumnName("amount_crc");
+
+                    b.Property<Guid>("BatchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("batch_id");
+
+                    b.Property<Guid>("ReservationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reservation_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BatchId");
+
+                    b.HasIndex("ReservationId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_tutor_payout_items_reservation");
+
+                    b.ToTable("tutor_payout_items", (string)null);
+                });
+
             modelBuilder.Entity("AuraLearn.Domain.Entities.User", b =>
                 {
                     b.Property<Guid>("Id")
@@ -737,6 +852,15 @@ namespace AuraLearn.Infrastructure.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
+
+                    b.Property<DateTime?>("DeactivatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deactivated_at");
+
+                    b.Property<string>("DeactivationReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("deactivation_reason");
 
                     b.Property<string>("Email")
                         .IsRequired()
@@ -760,6 +884,12 @@ namespace AuraLearn.Infrastructure.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("full_name");
 
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("is_active");
+
                     b.Property<string>("PasswordHash")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
@@ -779,6 +909,9 @@ namespace AuraLearn.Infrastructure.Migrations
                     b.HasIndex("Email")
                         .IsUnique()
                         .HasDatabaseName("ux_users_email");
+
+                    b.HasIndex("IsActive")
+                        .HasDatabaseName("ix_users_is_active");
 
                     b.HasIndex("ExternalProvider", "ExternalSubject")
                         .IsUnique()
@@ -803,6 +936,10 @@ namespace AuraLearn.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<Guid?>("PayoutBatchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("payout_batch_id");
+
                     b.Property<int>("Reason")
                         .HasColumnType("integer")
                         .HasColumnName("reason");
@@ -817,10 +954,18 @@ namespace AuraLearn.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ReservationId");
+                    b.HasIndex("PayoutBatchId");
+
+                    b.HasIndex("ReservationId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_wallet_entries_tutor_payout_reservation")
+                        .HasFilter("reason = 3");
 
                     b.HasIndex("UserId", "CreatedAt")
                         .HasDatabaseName("ix_wallet_entries_user_created");
+
+                    b.HasIndex("UserId", "Reason", "PayoutBatchId")
+                        .HasDatabaseName("ix_wallet_entries_pending_payout");
 
                     b.ToTable("wallet_entries", (string)null);
                 });
@@ -931,8 +1076,50 @@ namespace AuraLearn.Infrastructure.Migrations
                         .HasConstraintName("fk_tutor_documents_tutors_tutor_id");
                 });
 
+            modelBuilder.Entity("AuraLearn.Domain.Entities.TutorPayoutBatch", b =>
+                {
+                    b.HasOne("AuraLearn.Domain.Entities.Tutor", null)
+                        .WithMany()
+                        .HasForeignKey("TutorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_tutor_payout_batches_tutors_tutor_id");
+
+                    b.HasOne("AuraLearn.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("TutorUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_tutor_payout_batches_users_tutor_user_id");
+                });
+
+            modelBuilder.Entity("AuraLearn.Domain.Entities.TutorPayoutItem", b =>
+                {
+                    b.HasOne("AuraLearn.Domain.Entities.TutorPayoutBatch", "Batch")
+                        .WithMany()
+                        .HasForeignKey("BatchId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_tutor_payout_items_batches_batch_id");
+
+                    b.HasOne("AuraLearn.Domain.Entities.Reservation", null)
+                        .WithMany()
+                        .HasForeignKey("ReservationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_tutor_payout_items_reservations_reservation_id");
+
+                    b.Navigation("Batch");
+                });
+
             modelBuilder.Entity("AuraLearn.Domain.Entities.WalletEntry", b =>
                 {
+                    b.HasOne("AuraLearn.Domain.Entities.TutorPayoutBatch", null)
+                        .WithMany()
+                        .HasForeignKey("PayoutBatchId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_wallet_entries_payout_batches_payout_batch_id");
+
                     b.HasOne("AuraLearn.Domain.Entities.Reservation", null)
                         .WithMany()
                         .HasForeignKey("ReservationId")

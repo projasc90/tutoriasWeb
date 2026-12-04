@@ -9,7 +9,6 @@
 
 import { useState } from "react";
 import { MaterialIcon } from "@/components/material-icon";
-import { SiteHeader } from "@/components/landing/site-header";
 import { BookingRulesForm } from "@/components/admin/booking-rules-form";
 import { useAuth } from "@/hooks/use-auth";
 import { useBookingRules } from "@/hooks/use-booking-rules";
@@ -41,7 +40,6 @@ export default function AdminConfiguracionPage() {
 
   return (
     <>
-      <SiteHeader />
       <main className="mx-auto w-full max-w-4xl flex-1 px-6 py-10 lg:px-12">
         <header className="mb-8 flex flex-col gap-2">
           <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-secondary-container px-3 py-1 text-label-md font-semibold text-on-secondary-container">

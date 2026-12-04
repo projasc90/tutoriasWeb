@@ -181,3 +181,36 @@ Formato: **Contexto → Error observado → Causa → Solución → Aprendido en
   useState<string | null>(null)` + `const open = openOn === pathname`. El cierre al navegar es
   derivado y no necesita efecto (`web/components/auth/user-menu.tsx`).
 - **Aprendido en:** 2026-12-03 (plan `2026-12-03-header-auth-sessions-grid`; ADR-018).
+
+## GOTCHA-028 — Descargar un archivo protegido con `<a href>` no envía el Bearer
+
+- **Contexto:** el comprobante del giro al tutor (`GET /api/admin/payouts/{id}/comprobante`)
+  exige `Authorization: Bearer`.
+- **Error:** `<a href="${API}/api/admin/payouts/..." target="_blank">` recibe **401**: el
+  navegador no adjunta la cabecera, y tampoco se pueden poner cabeceras en un `<a>`.
+- **Solución:** `fetch` con el token → `res.blob()` → `URL.createObjectURL` →
+  `window.open(url)` → `URL.revokeObjectURL` diferido (`openPayoutComprobante` en
+  `web/lib/api.ts`). Mismo patrón a recordar para cualquier descarga autenticada.
+- **Aprendido en:** 2026-12-03 (plan `2026-12-03-admin-panel-payouts`; ADR-019).
+
+## GOTCHA-029 — Caché de estado de cuenta: el puerto vive en Application, no el `IMemoryCache`
+
+- **Contexto:** revocar un JWT al desactivar la cuenta exige consultar la BD en cada request;
+  se resuelve con caché de 30 s.
+- **Error:** `using Microsoft.Extensions.Caching.Memory` en `AuraLearn.Application` → `CS0234`:
+  la capa **no referencia** el paquete de caché de ASP.NET Core.
+- **Solución:** puerto `IAccountStatusInvalidator` en `Application/Interfaces` y la
+  implementación `MemoryAccountStatusInvalidator` en `AuraLearn.Api/Security`. La clave y el
+  TTL viven en `AccountStatusCache` (Application, solo constantes).
+- **Aprendido en:** 2026-12-03 (plan `2026-12-03-admin-panel-payouts`; ADR-020).
+
+## GOTCHA-030 — Un índice único nuevo puede romper la migración por datos históricos
+
+- **Contexto:** `ux_wallet_entries_tutor_payout_reservation` impide acreditar dos veces la
+  misma reserva.
+- **Riesgo:** si la BD ya tuviera créditos `TutorPayout` duplicados (posible con el
+  `CompleteAsync` anterior, sin transacción), `CREATE UNIQUE INDEX` falla y bloquea el deploy.
+- **Solución:** el `// ROLLBACK MANUAL` de `AddTutorPayouts` incluye la consulta de
+  duplicados (`GROUP BY reservation_id HAVING COUNT(*) > 1`) para deduplicar antes de
+  reaplicar. En un índice único nuevo, documentar siempre cómo detectar el dato conflictivo.
+- **Aprendido en:** 2026-12-03 (plan `2026-12-03-admin-panel-payouts`; ADR-019).

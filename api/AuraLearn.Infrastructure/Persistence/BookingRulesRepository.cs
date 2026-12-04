@@ -33,6 +33,7 @@ public class BookingRulesRepository(AuraLearnDbContext db) : IBookingRulesReposi
             existing.PaymentWindowMinutes = rules.PaymentWindowMinutes;
             existing.SlotDurationMinutes = rules.SlotDurationMinutes;
             existing.BookingHorizonDays = rules.BookingHorizonDays;
+            existing.PlatformCommissionPercent = rules.PlatformCommissionPercent;
             existing.UpdatedAt = rules.UpdatedAt;
             existing.UpdatedByUserId = rules.UpdatedByUserId;
         }

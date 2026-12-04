@@ -18,33 +18,51 @@ import { useEffect, useRef, useState } from "react";
 import { MaterialIcon } from "@/components/material-icon";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useAuth } from "@/hooks/use-auth";
+import { useHasTutorProfile } from "@/hooks/use-has-tutor-profile";
 import { useUserAvatar } from "@/hooks/use-user-avatar";
 
 type PanelItem = { label: string; href: string; icon: string };
+type PanelGroup = { title?: string; items: PanelItem[] };
 
-/** Rutas del panel según el rol del JWT (Estudiante | Tutor | Admin). */
-function panelItemsFor(role: string): PanelItem[] {
+/** Rutas del panel de administración (orden = orden del subnav). */
+const ADMIN_ITEMS: PanelItem[] = [
+  { label: "Cola de pagos", href: "/admin/pagos", icon: "payments" },
+  { label: "Aprobación de tutores", href: "/admin/tutores", icon: "verified" },
+  { label: "Usuarios", href: "/admin/usuarios", icon: "groups" },
+  { label: "Liquidaciones", href: "/admin/liquidaciones", icon: "account_balance_wallet" },
+  { label: "Contenido de inicio", href: "/admin/landing", icon: "web" },
+  { label: "Reglas de reserva", href: "/admin/configuracion", icon: "tune" },
+];
+
+/** Rutas del panel de tutor (las mismas que ve un Tutor, reutilizadas por el Admin). */
+const TUTOR_ITEMS: PanelItem[] = [
+  { label: "Mi perfil de tutor", href: "/tutor/perfil", icon: "badge" },
+  { label: "Mis sesiones", href: "/tutor/sesiones", icon: "school" },
+  { label: "Gestor de disponibilidad", href: "/tutor/disponibilidad", icon: "edit_calendar" },
+  { label: "Mis documentos", href: "/tutor/documentos", icon: "folder_open" },
+];
+
+const STUDENT_ITEMS: PanelItem[] = [
+  { label: "Mis reservas", href: "/estudiante/reservas", icon: "event_available" },
+  { label: "Mi monedero", href: "/estudiante/monedero", icon: "account_balance_wallet" },
+];
+
+/**
+ * Grupos del menú según el rol del JWT.
+ *
+ * El Admin ve **dos** grupos: su panel de administración y —si además tiene
+ * perfil de tutor— el panel de tutor completo (el backend acepta `Admin` donde
+ * exige `Tutor`, ADR-020). Si no tiene perfil de tutor, el grupo no aparece para
+ * no ofrecer rutas que responderían 403.
+ */
+function panelGroupsFor(role: string, hasTutorProfile: boolean): PanelGroup[] {
   if (role === "Admin") {
-    return [
-      { label: "Cola de pagos", href: "/admin/pagos", icon: "payments" },
-      { label: "Aprobación de tutores", href: "/admin/tutores", icon: "verified" },
-      { label: "Estudiantes", href: "/admin/estudiantes", icon: "groups" },
-      { label: "Contenido de inicio", href: "/admin/landing", icon: "web" },
-      { label: "Reglas de reserva", href: "/admin/configuracion", icon: "tune" },
-    ];
+    const groups: PanelGroup[] = [{ title: "Administración", items: ADMIN_ITEMS }];
+    if (hasTutorProfile) groups.push({ title: "Mi panel de tutor", items: TUTOR_ITEMS });
+    return groups;
   }
-  if (role === "Tutor") {
-    return [
-      { label: "Mi perfil de tutor", href: "/tutor/perfil", icon: "badge" },
-      { label: "Mis sesiones", href: "/tutor/sesiones", icon: "school" },
-      { label: "Gestor de disponibilidad", href: "/tutor/disponibilidad", icon: "edit_calendar" },
-      { label: "Mis documentos", href: "/tutor/documentos", icon: "folder_open" },
-    ];
-  }
-  return [
-    { label: "Mis reservas", href: "/estudiante/reservas", icon: "event_available" },
-    { label: "Mi monedero", href: "/estudiante/monedero", icon: "account_balance_wallet" },
-  ];
+  if (role === "Tutor") return [{ items: TUTOR_ITEMS }];
+  return [{ items: STUDENT_ITEMS }];
 }
 
 const ROLE_LABEL: Record<string, string> = {
@@ -85,6 +103,10 @@ export function UserMenu({
   const session = state.status === "authenticated" ? state.session : null;
   const { photoUrl } = useUserAvatar(session);
 
+  // Un Admin solo ve el grupo «Mi panel de tutor» si tiene perfil de tutor: la
+  // sonda es la misma que usa el portal del tutor (404 = sin perfil).
+  const hasTutorProfile = useHasTutorProfile(session?.token ?? null);
+
   // Cierre por clic fuera y por Escape (igual que cualquier menú nativo).
   useEffect(() => {
     if (!open) return;
@@ -106,7 +128,7 @@ export function UserMenu({
 
   if (!session) return null;
 
-  const items = panelItemsFor(session.role);
+  const groups = panelGroupsFor(session.role, hasTutorProfile);
 
   return (
     <div ref={containerRef} className="relative">
@@ -155,16 +177,29 @@ export function UserMenu({
           </div>
 
           <div className="p-1.5">
-            {items.map((item) => (
-              <Link
-                key={item.href}
-                role="menuitem"
-                href={item.href}
-                className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-semibold text-on-surface transition-colors hover:bg-surface-container-low"
-              >
-                <MaterialIcon name={item.icon} className="text-[20px] text-primary" />
-                {item.label}
-              </Link>
+            {groups.map((group, index) => (
+              <div key={group.title ?? `grupo-${index}`}>
+                {group.title && (
+                  <p className="px-3 pb-1 pt-2 text-label-sm font-bold uppercase tracking-wide text-on-surface-variant/70">
+                    {group.title}
+                  </p>
+                )}
+                {group.items.map((item) => (
+                  <Link
+                    key={item.href}
+                    role="menuitem"
+                    href={item.href}
+                    className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-semibold text-on-surface transition-colors hover:bg-surface-container-low"
+                  >
+                    <MaterialIcon name={item.icon} className="text-[20px] text-primary" />
+                    {item.label}
+                  </Link>
+                ))}
+
+                {index < groups.length - 1 && (
+                  <div className="my-1 border-t border-outline-variant/60" />
+                )}
+              </div>
             ))}
 
             <div className="my-1 border-t border-outline-variant/60" />

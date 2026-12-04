@@ -33,9 +33,13 @@ public class AuthController(AuthService authService, IUserRepository users) : Co
     [HttpPost("login")]
     [ProducesResponseType(typeof(AuthResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(AuthErrorResponse), StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> Login(LoginRequest request, CancellationToken ct)
     {
         var result = await authService.LoginAsync(request, ct);
+
+        if (result.IsDisabled)
+            return StatusCode(StatusCodes.Status403Forbidden, new AuthErrorResponse(AuthErrors.AccountDisabled));
 
         if (result.IsUnauthorized)
             return Unauthorized(new ProblemDetails { Title = "Credenciales inválidas", Status = StatusCodes.Status401Unauthorized });
@@ -52,12 +56,16 @@ public class AuthController(AuthService authService, IUserRepository users) : Co
     [ProducesResponseType(typeof(AuthResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(AuthErrorResponse), StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> LoginWithGoogle(GoogleLoginRequest request, CancellationToken ct)
     {
         var result = await authService.LoginWithGoogleAsync(request, ct);
 
         if (result.IsInvalid)
             return BadRequest(new ProblemDetails { Title = "Solicitud inválida", Status = StatusCodes.Status400BadRequest });
+
+        if (result.IsDisabled)
+            return StatusCode(StatusCodes.Status403Forbidden, new AuthErrorResponse(AuthErrors.AccountDisabled));
 
         if (result.IsUnauthorized)
             return Unauthorized(new ProblemDetails

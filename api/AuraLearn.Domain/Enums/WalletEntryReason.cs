@@ -11,4 +11,10 @@ public enum WalletEntryReason
 
     /// <summary>Liquidación al tutor al concluir la sesión (monto positivo; retención hasta cerrar).</summary>
     TutorPayout = 3,
+
+    /// <summary>
+    /// Débito del monedero del tutor al girarle por SINPE lo ya devengado
+    /// (monto negativo; agrupa una o varias sesiones completadas).
+    /// </summary>
+    PayoutTransfer = 4,
 }

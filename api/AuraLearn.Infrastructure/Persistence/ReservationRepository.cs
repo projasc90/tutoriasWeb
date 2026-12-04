@@ -1,5 +1,6 @@
 using AuraLearn.Application.Interfaces;
 using AuraLearn.Domain.Entities;
+using AuraLearn.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 
 namespace AuraLearn.Infrastructure.Persistence;
@@ -90,5 +91,33 @@ public class ReservationRepository : IReservationRepository
     {
         _db.Reservations.Update(reservation);
         await _db.SaveChangesAsync(ct);
+    }
+
+    /// <summary>
+    /// Transacción explícita: el cierre de la sesión y el asiento con el neto al
+    /// tutor deben persistirse juntos o no persistirse (skill SINPE, idempotencia).
+    /// El guard contra doble acreditación es el índice único parcial
+    /// <c>ux_wallet_entries_tutor_payout_reservation</c>; aquí se consulta antes
+    /// para devolver un resultado limpio en lugar de una excepción de BD.
+    /// </summary>
+    public async Task CompleteWithPayoutAsync(
+        Reservation reservation, WalletEntry payout, CancellationToken ct)
+    {
+        await using var tx = await _db.Database.BeginTransactionAsync(ct);
+
+        var alreadyPaid = await _db.WalletEntries
+            .AsNoTracking()
+            .AnyAsync(w => w.ReservationId == reservation.Id
+                        && w.Reason == WalletEntryReason.TutorPayout, ct);
+
+        _db.Reservations.Update(reservation);
+
+        if (!alreadyPaid)
+        {
+            _db.WalletEntries.Add(payout);
+        }
+
+        await _db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
     }
 }

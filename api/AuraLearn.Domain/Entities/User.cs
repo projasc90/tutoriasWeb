@@ -44,5 +44,18 @@ public class User
     /// </summary>
     public string? PhotoUrl { get; set; }
 
+    /// <summary>
+    /// Cuenta habilitada. Una cuenta desactivada por el Admin no puede iniciar
+    /// sesión y sus JWT vigentes se rechazan en la validación del token; su
+    /// perfil de tutor deja de aparecer en el catálogo público.
+    /// </summary>
+    public bool IsActive { get; set; } = true;
+
+    /// <summary>Momento de la desactivación (UTC); null si la cuenta está activa.</summary>
+    public DateTime? DeactivatedAt { get; set; }
+
+    /// <summary>Motivo de la desactivación (auditoría funcional); null si no aplica.</summary>
+    public string? DeactivationReason { get; set; }
+
     public DateTime CreatedAt { get; set; }
 }

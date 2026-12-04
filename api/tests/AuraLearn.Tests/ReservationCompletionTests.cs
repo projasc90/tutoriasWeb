@@ -74,7 +74,7 @@ public class ReservationCompletionTests
     }
 
     [Fact]
-    public async Task Complete_reserva_Confirmed_y_terminada_marca_Completed_y_liquida()
+    public async Task Complete_reserva_Confirmed_y_terminada_marca_Completed_y_liquida_neto()
     {
         var tutorUserId = Guid.NewGuid();
         var (slot, tutor) = CreateSlotConTutor(tutorUserId);
@@ -85,17 +85,45 @@ public class ReservationCompletionTests
 
         var result = await _service.CompleteAsync(reservation.Id, tutorUserId, default);
 
-        // Liquidación al ledger del tutor: +precio con reason TutorPayout
+        // Liquidación al ledger del tutor: neto (precio − comisión) con reason TutorPayout.
+        // Sin reglas definidas el default es 10 %: 14500 → 13050.
         Assert.True(result.IsFound);
         Assert.Equal(ReservationStatus.Completed, result.Value!.Status);
-        await _reservations.Received(1).UpdateAsync(
-            Arg.Is<Reservation>(r => r.Status == ReservationStatus.Completed), Arg.Any<CancellationToken>());
-        await _wallet.Received(1).AddAsync(
+        await _reservations.Received(1).CompleteWithPayoutAsync(
+            Arg.Is<Reservation>(r => r.Status == ReservationStatus.Completed),
             Arg.Is<WalletEntry>(w =>
                 w.UserId == tutorUserId &&
-                w.AmountCrc == 14500 &&
+                w.AmountCrc == 13050 &&
                 w.Reason == WalletEntryReason.TutorPayout &&
                 w.ReservationId == reservation.Id),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Complete_con_comision_del_20_por_ciento_liquida_el_80_por_ciento()
+    {
+        var tutorUserId = Guid.NewGuid();
+        var (slot, _) = CreateSlotConTutor(tutorUserId);
+        var reservation = CrearReserva(slot.Id);
+        reservation.PriceCrc = 20000;
+
+        _reservations.GetByIdAsync(reservation.Id, Arg.Any<CancellationToken>()).Returns(reservation);
+        _slots.GetByIdAsync(slot.Id, Arg.Any<CancellationToken>()).Returns(slot);
+
+        var rules = Substitute.For<IBookingRulesRepository>();
+        rules.GetAsync(Arg.Any<CancellationToken>())
+            .Returns(new BookingRules { PlatformCommissionPercent = 20 });
+
+        var service = new ReservationService(
+            _reservations, _slots, _wallet, new SinpeConfig("88888888"),
+            new SinpeComprobanteValidator(), rules, TestMeetCoordinator.Disabled(_reservations));
+
+        var result = await service.CompleteAsync(reservation.Id, tutorUserId, default);
+
+        Assert.True(result.IsFound);
+        await _reservations.Received(1).CompleteWithPayoutAsync(
+            Arg.Any<Reservation>(),
+            Arg.Is<WalletEntry>(w => w.AmountCrc == 16000),
             Arg.Any<CancellationToken>());
     }
 

@@ -1,4 +1,5 @@
 using AuraLearn.Api.HealthChecks;
+using AuraLearn.Api.Security;
 using AuraLearn.Application.Dto;
 using AuraLearn.Application.Interfaces;
 using AuraLearn.Application.Services;
@@ -12,9 +13,11 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.IdentityModel.Tokens;
 using Npgsql;
+using System.Security.Claims;
 using System.Text;
 
 using System.Text.Json.Serialization;
@@ -64,6 +67,7 @@ builder.Services.AddScoped<ITutorRepository, TutorRepository>();
 builder.Services.AddScoped<ISlotRepository, SlotRepository>();
 builder.Services.AddScoped<IReservationRepository, ReservationRepository>();
 builder.Services.AddScoped<IWalletRepository, WalletRepository>();
+builder.Services.AddScoped<ITutorPayoutRepository, TutorPayoutRepository>();
 builder.Services.AddScoped<ITutorAvailabilityRepository, TutorAvailabilityRepository>();
 builder.Services.AddScoped<ITutorAvailabilityExceptionRepository, TutorAvailabilityExceptionRepository>();
 builder.Services.AddScoped<ITutorDocumentRepository, TutorDocumentRepository>();
@@ -101,7 +105,9 @@ builder.Services.AddScoped<TutorDocumentService>();
 builder.Services.AddScoped<TutorPhotoService>();
 builder.Services.AddScoped<AdminUserService>();
 builder.Services.AddScoped<AdminUserSearchCriteriaValidator>();
-
+builder.Services.AddScoped<AdminTutorService>();
+builder.Services.AddScoped<TutorPayoutService>();
+builder.Services.AddScoped<IAccountStatusInvalidator, MemoryAccountStatusInvalidator>();
 builder.Services.AddValidatorsFromAssemblyContaining<TutorSearchCriteriaValidator>();
 
 // ── Configuración SINPE (número receptor, sin secretos en prod) ──
@@ -168,11 +174,51 @@ builder.Services.AddScoped<ReservationMeetCoordinator>();
 builder.Services.AddScoped<TutorApplicationService>();
 builder.Services.AddScoped<IJwtTokenService, JwtTokenService>();
 
+// Caché en memoria del estado de la cuenta: la validación del JWT consulta la
+// BD para revocar sesiones de cuentas desactivadas, pero 30 s de caché evitan
+// una consulta por request. Es por proceso: con varias instancias el peor caso
+// sigue siendo el TTL, no la vida del token (8 h).
+builder.Services.AddMemoryCache();
+
 builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
         options.TokenValidationParameters = jwtSettings.CreateValidationParameters();
+
+        // Revocación de sesiones (ADR-020): un JWT sigue siendo
+        // criptográficamente válido tras desactivar la cuenta, así que además de
+        // la firma se comprueba que el usuario siga activo. Sin esto, «desactivar»
+        // solo impediría el siguiente login y la sesión vigente duraría 8 h.
+        options.Events = new JwtBearerEvents
+        {
+            OnTokenValidated = async context =>
+            {
+                var rawId = context.Principal?.FindFirstValue("sub")
+                         ?? context.Principal?.FindFirstValue(ClaimTypes.NameIdentifier);
+                if (!Guid.TryParse(rawId, out var userId))
+                {
+                    context.Fail("Token sin identificador de usuario.");
+                    return;
+                }
+
+                var cache = context.HttpContext.RequestServices
+                    .GetRequiredService<IMemoryCache>();
+                var users = context.HttpContext.RequestServices
+                    .GetRequiredService<IUserRepository>();
+
+                var cacheKey = AccountStatusCache.KeyFor(userId);
+                if (!cache.TryGetValue<bool>(cacheKey, out var isActive))
+                {
+                    var user = await users.GetByIdAsync(userId, context.HttpContext.RequestAborted);
+                    isActive = user?.IsActive == true;
+                    cache.Set(cacheKey, isActive, AccountStatusCache.Ttl);
+                }
+
+                if (!isActive)
+                    context.Fail("ACCOUNT_DISABLED");
+            },
+        };
     });
 builder.Services.AddAuthorization();
 

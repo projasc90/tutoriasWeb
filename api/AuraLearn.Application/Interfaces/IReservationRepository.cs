@@ -31,4 +31,15 @@ public interface IReservationRepository
     Task AddAsync(Reservation reservation, CancellationToken ct);
 
     Task UpdateAsync(Reservation reservation, CancellationToken ct);
+
+    /// <summary>
+    /// Cierra la sesión y acredita el neto al tutor en <b>una sola transacción</b>
+    /// (regla del skill SINPE: el cambio de estado y el asiento contable no se
+    /// separan). Si el crédito <c>TutorPayout</c> de la reserva ya existe, solo
+    /// persiste el estado: un reintento no duplica el pago.
+    /// </summary>
+    /// <param name="reservation">Reserva ya mutada a <c>Completed</c>.</param>
+    /// <param name="payout">Crédito a insertar (neto de comisión).</param>
+    Task CompleteWithPayoutAsync(
+        Reservation reservation, WalletEntry payout, CancellationToken ct);
 }

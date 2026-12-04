@@ -44,11 +44,38 @@ POST /api/reservations/{id}/comprobante
   → 422 Unprocessable { error: "MONTO_NO_COINCIDE" | "FIRMA_INVALIDA" | "RECEPTOR_INCORRECTO" }
 ```
 
+### Liquidación al tutor (giro de salida) — ADR-019
+
+El dinero entra por SINPE del estudiante y **sale** por SINPE al tutor, en un lote:
+
+```
+1. El tutor pulsa «Completar sesión»  →  wallet_entries(+neto, TutorPayout)
+   (neto = PriceCrc − comisión de booking_rules.platform_commission_percent)
+2. Admin selecciona 1..N sesiones del MISMO tutor en /admin/liquidaciones
+3. Sube el comprobante del giro (PDF/JPG/PNG ≤5 MB, categoría `comprobante`)
+4. POST /api/admin/payouts  →  tutor_payout_batches (+items) + wallet_entries(−total, PayoutTransfer)
+```
+
+Reglas no negociables:
+- **El total sale del ledger**, nunca de `Reservation.PriceCrc`: un cambio de tarifa o de
+  comisión no puede alterar dinero ya devengado.
+- **`AmountCrc` del comprobante == total calculado**; si no, 422 con `expectedAmountCrc`.
+- **Una reserva solo se liquida una vez** (índice único en `tutor_payout_items`).
+- **Número de confirmación único** por giro (idempotencia de la salida).
+- Lote + líneas + débito en **una transacción** con `SELECT … FOR UPDATE` del usuario tutor.
+- Un giro es **a un solo tutor** (`PAYOUT_MIXED_TUTORS`).
+
+Códigos: `PAYOUT_EMPTY_SELECTION`, `PAYOUT_ALREADY_SETTLED`, `PAYOUT_MIXED_TUTORS`,
+`PAYOUT_CONFIRMATION_REUSED`, `PAYOUT_AMOUNT_MISMATCH`, `PAYOUT_PROOF_INVALID`,
+`PAYOUT_INSUFFICIENT_BALANCE`, `PAYOUT_RESERVATION_NOT_PAYOUTABLE`, `PAYOUT_TUTOR_WITHOUT_USER`.
+
 ## Anti-patrones
 - Validar el comprobante solo en el frontend o confiar en la pantalla de la app bancaria del usuario.
 - Aceptar capturas de pantalla sin validación de firma como prueba de pago.
 - Duplicar acreditaciones por reintentos (sin idempotencia).
 - Mover el dinero al tutor antes de concluir la sesión (rompe la garantía y la retención).
+- Girar al tutor un monto distinto al que se acreditó en el ledger («ajustes» manuales sin asiento).
+- Calcular el total de un giro sumando `PriceCrc` de las reservas en lugar del ledger.
 - Loguear datos financieros completos del comprobante (PII/PCI): ofuscar en logs.
 
 ## Reglas del repo
@@ -62,4 +89,5 @@ POST /api/reservations/{id}/comprobante
 - [ ] Monto, moneda, receptor, firma y vigencia verificados
 - [ ] Estados de reserva transaccionales y trazables
 - [ ] Tests first; regresión para cada bug de pago
+- [ ] Si hay giro al tutor: total del ledger, comprobante validado, una reserva por lote y transacción
 - [ ] `dotnet build && dotnet test` verde

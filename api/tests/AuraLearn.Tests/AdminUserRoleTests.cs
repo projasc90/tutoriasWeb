@@ -16,10 +16,13 @@ namespace AuraLearn.Tests;
 public class AdminUserRoleTests
 {
     private readonly IUserRepository _users = Substitute.For<IUserRepository>();
+    private readonly IAccountStatusInvalidator _accountStatus =
+        Substitute.For<IAccountStatusInvalidator>();
     private readonly AdminUserService _sut;
 
     public AdminUserRoleTests()
-        => _sut = new AdminUserService(_users, new AdminUserSearchCriteriaValidator());
+        => _sut = new AdminUserService(
+            _users, new AdminUserSearchCriteriaValidator(), _accountStatus);
 
     private static User NewUser(Role role) => new()
     {

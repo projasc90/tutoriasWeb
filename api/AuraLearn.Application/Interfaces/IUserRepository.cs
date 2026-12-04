@@ -35,6 +35,12 @@ public interface IUserRepository
     /// dejar la plataforma sin administradores.
     /// </summary>
     Task<int> CountByRoleAsync(Role role, CancellationToken ct);
+
+    /// <summary>
+    /// Número de usuarios con el rol indicado y la cuenta activa. Lo usa la
+    /// desactivación para no dejar la plataforma sin ningún Admin utilizable.
+    /// </summary>
+    Task<int> CountActiveByRoleAsync(Role role, CancellationToken ct);
 }
 
 /// <summary>Puerto de emisión de tokens JWT (implementado por Infrastructure).</summary>

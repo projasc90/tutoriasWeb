@@ -53,7 +53,8 @@ public class UserRepository(AuraLearnDbContext db) : IUserRepository
             .OrderByDescending(u => u.CreatedAt)
             .Skip((criteria.Page - 1) * criteria.PageSize)
             .Take(criteria.PageSize)
-            .Select(u => new AdminUserDto(u.Id, u.Email, u.FullName, u.Role, u.CreatedAt))
+            .Select(u => new AdminUserDto(
+                u.Id, u.Email, u.FullName, u.Role, u.CreatedAt, u.IsActive, u.DeactivatedAt))
             .ToListAsync(ct);
 
         return new PagedResult<AdminUserDto>(items, criteria.Page, criteria.PageSize, totalCount);
@@ -61,4 +62,7 @@ public class UserRepository(AuraLearnDbContext db) : IUserRepository
 
     public async Task<int> CountByRoleAsync(Role role, CancellationToken ct) =>
         await db.Users.CountAsync(u => u.Role == role, ct);
+
+    public async Task<int> CountActiveByRoleAsync(Role role, CancellationToken ct) =>
+        await db.Users.CountAsync(u => u.Role == role && u.IsActive, ct);
 }

@@ -14,11 +14,14 @@ namespace AuraLearn.Tests;
 public class AdminUserServiceTests
 {
     private readonly IUserRepository _users = Substitute.For<IUserRepository>();
+    private readonly IAccountStatusInvalidator _accountStatus =
+        Substitute.For<IAccountStatusInvalidator>();
     private readonly AdminUserService _sut;
 
     public AdminUserServiceTests()
     {
-        _sut = new AdminUserService(_users, new AdminUserSearchCriteriaValidator());
+        _sut = new AdminUserService(
+            _users, new AdminUserSearchCriteriaValidator(), _accountStatus);
     }
 
     [Fact]

@@ -246,6 +246,20 @@ export type LandingFinalCta = {
   secondaryHref: string | null;
 };
 
+/** Ventaja de la página /postular: icono de la whitelist + texto. */
+export type LandingPostularPerk = { icon: string; text: string };
+
+/**
+ * Columna de contexto de /postular. Comparte documento con la portada para
+ * reutilizar el endpoint y el validador, aunque se renderice en otra ruta.
+ */
+export type LandingPostular = {
+  badge: string;
+  title: string;
+  description: string;
+  perks: LandingPostularPerk[];
+};
+
 /** Documento completo servido por GET /api/landing. */
 export type LandingContent = {
   chrome: LandingChrome;
@@ -260,5 +274,6 @@ export type LandingContent = {
   tutorCta: LandingTutorCta;
   faq: LandingFaq;
   finalCta: LandingFinalCta;
+  postular: LandingPostular;
   updatedAt: string;
 };

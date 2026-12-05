@@ -113,17 +113,16 @@ public class SlotRepository : ISlotRepository
                 var localTime = TimeOnly.FromDateTime(localTz);
                 var slotDate = DateOnly.FromDateTime(localTz);
 
-                // Horario deshabilitado o fecha de excepción → todo el día es stale
-                var weeklyOff = franjas.All(f => !f.WeeklyEnabled);
+                // Fecha de excepción (feriado/vacaciones) → todo el día es stale. El
+                // horario deshabilitado ya lo resuelve IsInsideAvailability: ninguna
+                // franja WeeklyEnabled casa, así que el slot queda fuera.
                 var esExcepcion = exceptionsByTutor.TryGetValue(slot.TutorId, out var exs)
                     && exs.Any(e => e.Date == slotDate);
 
-                var dentro = !weeklyOff && !esExcepcion && franjas.Any(f =>
-                    f.WeeklyEnabled &&
-                    f.Weekday == weekday &&
-                    (f.IsRecurring || f.AnchorDate == slotDate) &&
-                    localTime >= f.StartLocal &&
-                    localTime.AddHours(1) <= f.EndLocal);
+                // El criterio vive en SlotGenerationService para no duplicar la aritmética
+                // de minutos (TimeOnly.AddHours envuelve a las 24 h, ERR-BE-014).
+                var dentro = SlotGenerationService.IsInsideAvailability(
+                    franjas, weekday, localTime, slotDate, esExcepcion);
 
                 if (!dentro)
                     stale.Add(slot);

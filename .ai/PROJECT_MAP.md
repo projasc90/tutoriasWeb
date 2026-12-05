@@ -57,9 +57,9 @@ tutoriasWeb/  (monorepo raíz)
     │   ├── admin/liquidaciones/page.tsx # Giro al tutor por SINPE: pendientes + historial
     │   ├── admin/usuarios/page.tsx # Usuarios: editar nombre/rol, perfil de tutor, desactivar/reactivar
     │   ├── admin/estudiantes/page.tsx # Redirect de compatibilidad → /admin/usuarios
-    │   ├── admin/landing/page.tsx # Editor del contenido de la portada (textos, instituciones, orden)
+    │   ├── admin/landing/page.tsx # Editor del contenido del sitio (portada + /postular + chrome) en dos columnas
     │   ├── admin/tutores/page.tsx # Cola de postulaciones (aprobar/rechazar)
-    │   ├── postular/page.tsx# Onboarding del profesor (server) — propuesta de valor + wizard client
+    │   ├── postular/page.tsx# Onboarding del profesor (server, ISR 60 s) — propuesta de valor desde el CMS + wizard client
     ├── components/
     │   ├── ui/toast.tsx          # Toasts globales (@base-ui/react/toast) + ToastProvider
     │   ├── material-icon.tsx # MaterialIcon + MaterialSymbols (carga única de fuentes)
@@ -70,8 +70,9 @@ tutoriasWeb/  (monorepo raíz)
     │   │                   # hero + hero-search-card (client), trust-strip, rigor, disciplines,
     │   │                   # faq, final-cta, footer, site-header (SiteHeader + chrome opcional),
     │   │                   # section-eyebrow (eyebrow/título/subtítulo reutilizables)
-    │   ├── admin/landing/  # Editor de la portada: fields, icon-picker, chrome-editor,
-    │   │                   # section-list-editor y section-editors-{top,middle,bottom}
+    │   ├── admin/landing/  # Editor del contenido: content-sidebar (menú de 12 bloques),
+    │   │                   # postular-editor, chrome-editor, fields, icon-picker y
+    │   │                   # section-editors-{top,middle,bottom}
     │   └── onboarding/      # Wizard /postular (5 pasos): onboarding-wizard (orquestador + submit
     │                       # JSON + uploads + reintento), step-account, step-profile, step-subjects,
     │                       # step-documents (subida título/certificaciones/identificación),

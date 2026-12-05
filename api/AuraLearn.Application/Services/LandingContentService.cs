@@ -30,14 +30,14 @@ public class LandingContentService(
         var content = LandingContentJson.TryDeserialize(row.Content);
         return content is null
             ? LandingContentJson.Defaults(DateTime.MinValue)
-            : content with { UpdatedAt = row.UpdatedAt };
+            : WithBlanks(content) with { UpdatedAt = row.UpdatedAt };
     }
 
     /// <summary>Guarda el contenido completo (upsert de la fila única) con auditoría del Admin.</summary>
     public async Task<LandingContentResult> UpdateAsync(
         LandingContentDto request, Guid adminUserId, CancellationToken ct)
     {
-        var validation = validator.Validate(request);
+        var validation = validator.Validate(WithBlanks(request));
         if (!validation.IsValid)
         {
             var failure = validation.Errors[0];
@@ -46,7 +46,7 @@ public class LandingContentService(
         }
 
         var now = DateTime.UtcNow;
-        var content = request with { UpdatedAt = now };
+        var content = WithBlanks(request) with { UpdatedAt = now };
 
         await repository.UpsertAsync(
             new LandingSettings
@@ -60,6 +60,16 @@ public class LandingContentService(
 
         return LandingContentResult.Ok(content);
     }
+
+    /// <summary>
+    /// Rellena los nodos añadidos después del primer guardado. Un documento en
+    /// BD que aún no tenga <c>postular</c> (o futuros nodos opcionales) hereda el
+    /// contenido por defecto en vez de viajar como <c>null</c> al editor.
+    /// </summary>
+    private static LandingContentDto WithBlanks(LandingContentDto content) =>
+        content.Postular is null
+            ? content with { Postular = LandingContentJson.Defaults(DateTime.MinValue).Postular }
+            : content;
 }
 
 /// <summary>Resultado tipado de la edición del contenido de la landing.</summary>

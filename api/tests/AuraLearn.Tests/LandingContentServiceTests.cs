@@ -265,4 +265,67 @@ public class LandingContentServiceTests
         Assert.Equal(content.Sections.Select(s => s.Key), roundTrip.Sections.Select(s => s.Key));
         Assert.Equal(content.TrustStrip.Institutions.Count, roundTrip.TrustStrip.Institutions.Count);
     }
+
+    // ── Página de postulación (nodo añadido después de la primera versión) ──
+
+    [Fact]
+    public void Los_defaults_del_seed_incluyen_la_pagina_de_postulacion()
+    {
+        var content = LandingContentJson.Defaults(DateTime.MinValue);
+
+        Assert.False(string.IsNullOrWhiteSpace(content.Postular.Badge));
+        Assert.False(string.IsNullOrWhiteSpace(content.Postular.Title));
+        Assert.Equal(4, content.Postular.Perks.Count);
+    }
+
+    [Fact]
+    public async Task Get_con_documento_guardado_sin_postular_hereda_los_defaults()
+    {
+        // Documento de la primera versión del CMS: no tiene el nodo `postular`.
+        var legacy = LandingContentJson.Defaults(DateTime.MinValue) with { Postular = null! };
+        _repository.GetAsync(Arg.Any<CancellationToken>()).Returns(new LandingSettings
+        {
+            Content = LandingContentJson.Serialize(legacy),
+            UpdatedAt = new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc),
+        });
+
+        var content = await _service.GetAsync(default);
+
+        Assert.NotNull(content.Postular);
+        Assert.NotEmpty(content.Postular.Perks);
+    }
+
+    [Fact]
+    public async Task Update_sin_ventajas_de_postulacion_es_invalido()
+    {
+        var content = LandingContentJson.Defaults(DateTime.MinValue);
+        var withoutPerks = content with
+        {
+            Postular = content.Postular with { Perks = [] },
+        };
+
+        var result = await _service.UpdateAsync(withoutPerks, Guid.NewGuid(), default);
+
+        Assert.True(result.IsInvalid);
+        Assert.Equal(LandingContentErrors.InvalidCount, result.ErrorCode);
+        await _repository.DidNotReceive().UpsertAsync(Arg.Any<LandingSettings>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Update_con_icono_invalido_en_postular_es_invalido()
+    {
+        var content = LandingContentJson.Defaults(DateTime.MinValue);
+        var badIcon = content with
+        {
+            Postular = content.Postular with
+            {
+                Perks = [new LandingPostularPerkDto("not_a_real_symbol", "Ventaja")],
+            },
+        };
+
+        var result = await _service.UpdateAsync(badIcon, Guid.NewGuid(), default);
+
+        Assert.True(result.IsInvalid);
+        Assert.Equal(LandingContentErrors.InvalidIcon, result.ErrorCode);
+    }
 }

@@ -377,6 +377,24 @@ logos de instituciones a Vercel Blob, generar testimonios desde reseñas reales 
 migrar el catálogo `INSTITUTIONS` del wizard/filtro (sigue en código para no
 romper datos históricos de tutores).
 
+**Ampliación 2026-12-04 (v0.26.0, `docs/plans/2026-12-04-content-editor-postular/`):**
+
+- **El documento cubre más de una página.** Se añadió el nodo `postular` (insignia, titular,
+  párrafo y hasta 6 ventajas con icono) para la columna izquierda de `/postular`. Se mantiene
+  **un solo** documento, endpoint y validador: el nombre `landing_settings` es histórico y ya
+  no significa «solo la portada».
+- **Los nodos nuevos son aditivos.** Se insertan **antes de `UpdatedAt`** (el record es
+  posicional) y el servicio los rellena con los defaults (`WithBlanks`) cuando la fila guardada
+  no los tiene. Sin migración y sin romper el `PUT` del editor anterior.
+- **El editor deja de duplicar el listado.** Las píldoras de sección y la tarjeta «Secciones y
+  orden» desaparecieron: un `ContentSidebar` sticky concentra el orden, la visibilidad y la
+  selección, con «Página Postular» y «Menú y pie de página» como bloques globales fijos.
+- **El chrome es una entrada, no un pie de página.** Antes se pintaba siempre al final del
+  editor; ahora solo aparece al seleccionarlo, para que el formulario de la derecha sea siempre
+  el del bloque elegido.
+- **El copy de la portada y el de `/postular` se mantienen separados** (`tutorCta` vs
+  `postular`): son audiencias y momentos distintos; unificarlos acoplaría dos rutas.
+
 ---
 
 ## ADR-017

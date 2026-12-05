@@ -350,5 +350,16 @@
     "primaryHref": "/tutores",
     "secondaryLabel": "Explorar Paquetes para Exámenes",
     "secondaryHref": "#disciplinas"
+  },
+  "postular": {
+    "badge": "Conviértete en Mentor TutHoras",
+    "title": "Comparte tu conocimiento y monetiza tus horas libres",
+    "description": "Únete a la red académica más prestigiosa de Centroamérica. Solo admitimos al 8% de los postulantes: tu título se verifica contra el registro de tu institución.",
+    "perks": [
+      { "icon": "payments", "text": "Fija tus propias tarifas por hora, sin techos" },
+      { "icon": "account_balance", "text": "Pagos directos a tu cuenta vía SINPE Móvil" },
+      { "icon": "calendar_month", "text": "Gestión de agenda automatizada" },
+      { "icon": "verified_user", "text": "Verificación en ≤48 horas" }
+    ]
   }
 }

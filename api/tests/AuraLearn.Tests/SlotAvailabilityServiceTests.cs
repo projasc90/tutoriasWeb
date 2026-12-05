@@ -60,6 +60,48 @@ public class SlotAvailabilityServiceTests
             Arg.Any<CancellationToken>());
     }
 
+    // ── Tope duro de ventana (ERR-BE-014) ────────────────────────
+    //
+    // GET /api/tutors/{id}/slots es anónimo y acepta ?to= arbitrario. Sin tope, un
+    // `to` en el año 3000 materializaba millones de slots y tumbaba el proceso con
+    // OutOfMemoryException. El recorte vive en el caso de uso, no en el controller.
+
+    [Fact]
+    public async Task EnsureAhead_acota_la_ventana_al_maximo_de_dias()
+    {
+        var service = new SlotAvailabilityService(_slots);
+        var antes = DateTime.UtcNow;
+        _slots.EnsureAheadInRangeAsync(
+                Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<DateTime>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
+            .Returns([]);
+
+        await service.EnsureAheadAsync(
+            [Guid.NewGuid()], DateTime.UtcNow, new DateTime(3000, 1, 1), default);
+
+        var limiteEsperado = antes.AddDays(SlotGenerationService.MaxWindowDays);
+        await _slots.Received(1).EnsureAheadInRangeAsync(
+            Arg.Any<IReadOnlyList<Guid>>(),
+            Arg.Any<DateTime>(),
+            Arg.Is<DateTime>(d => d <= limiteEsperado.AddSeconds(5) && d >= limiteEsperado.AddSeconds(-5)),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task EnsureAhead_no_estira_una_ventana_ya_dentro_del_maximo()
+    {
+        var service = new SlotAvailabilityService(_slots);
+        var to = DateTime.UtcNow.AddDays(7);
+        _slots.EnsureAheadInRangeAsync(
+                Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<DateTime>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
+            .Returns([]);
+
+        await service.EnsureAheadAsync([Guid.NewGuid()], DateTime.UtcNow, to, default);
+
+        await _slots.Received(1).EnsureAheadInRangeAsync(
+            Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<DateTime>(), Arg.Is<DateTime>(d => d == to),
+            Arg.Any<CancellationToken>());
+    }
+
     [Fact]
     public async Task EnsureAhead_devuelve_los_slots_del_repositorio()
     {

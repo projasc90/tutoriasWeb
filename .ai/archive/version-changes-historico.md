@@ -4,6 +4,67 @@
 > 70 líneas. No es carga automática: consultar solo al investigar una versión
 > concreta.
 
+## v0.22.1 — 2026-12-03
+
+- **fix(cors):** el API acepta los tres orígenes del producto — `https://tuthoras.study`, `https://www.tuthoras.study` y `https://tutorias-web.vercel.app` (`docs/plans/2026-12-03-cors-multiorigen/`).
+  - **Causa:** `www` es un origen distinto para CORS y `api/vercel.json` declaraba un único `Access-Control-Allow-Origin`; el preflight lo responde el **edge** de Vercel, así que `Cors__Origins` sola no cambiaba nada (ERR-BE-010 / GOTCHA-017).
+  - **edge:** `api/vercel.json` pasa a **una entrada `headers` por origen** (`has` → `origin` con `eq`), ACAO exacto + `Vary: Origin`; se retira `Access-Control-Allow-Credentials` (la sesión usa `Authorization`, no cookies).
+  - **backend:** nueva `Infrastructure/Configuration/CorsSettings.cs` (normaliza trim/`/` final/dedupe y falla al arrancar con un origen no absoluto `http`/`https` sin ruta); `Program.cs` loguea `[auralearn] CORS N origen(es): …` y avisa si queda vacía fuera de Development. Sin variable: `http://localhost:3000` en Development, vacío en Production.
+  - **docs:** `deploy-guide.md` documenta que un dominio nuevo se sincroniza en **tres** sitios (`Cors__Origins`, `api/vercel.json`, Firebase *Authorized domains*); `infra.instructions.md`, ERR-BE-010 y GOTCHA-017 ampliados.
+  - Testing gate: `dotnet build` 0 warnings, `dotnet test` **308/308** (14 nuevos), `jq . api/vercel.json` válido.
+
+## v0.22.0 — 2026-12-03
+
+- **feat(auth/ui):** identidad visible en el header y paneles con sesiones en rejilla (ADR-018, `docs/plans/2026-12-03-header-auth-sessions-grid/`).
+  - **db:** `users` suma `photo_url` (`varchar(500)`, nullable) con la migración `AddUserPhotoUrl` (solo la columna + rollback manual; se descartaron 24 `UpdateData` de `tutors.subjects` que propuso el scaffolder, mismo drift de ADR-012).
+  - **backend:** el claim `picture` del ID token de Firebase viaja en `ExternalIdentity.PhotoUrl`, saneado en `FirebaseIdTokenValidator` (solo `http`/`https`, ≤500 chars); `AuthService` la persiste en el alta, en la vinculación por email y la refresca si cambió, **sin borrarla** cuando el token no la trae. `AuthResponse.PhotoUrl`; `GET /api/auth/me` pasa a leer de BD (devuelve `email`, `fullName` y `photoUrl` reales).
+  - **frontend:** el header pierde la CTA «Reservar un Tutor» (y `chrome.nav.ctaLabel` sale de `landing-defaults.json`, del seed generado, de `LandingNavDto`, del validador, de `lib/types/landing.ts` y del editor `/admin/landing`). Sin sesión queda un botón **primario** «Iniciar sesión» visible en móvil; con sesión, `UserMenu` (avatar + nombre, rutas por rol y «Cerrar sesión» al final) con cierre por Escape/clic fuera/navegación. Nuevo `use-user-avatar` con prioridad **foto de tutor → foto de Google → iniciales** usando el `Avatar` de base-nova (antes sin uso).
+  - **layout:** `/estudiante/reservas`, `/tutor/sesiones` y `/admin/pagos` pasan de lista vertical a `grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3` con tarjetas `h-full` y acciones al pie; contenedores a `max-w-7xl` alineados con los subnavs. La tarjeta de pagos reorganiza metadatos a 2 columnas y botones en fila.
+  - **fix:** `ProfilePhotoCard` estaba importado pero no renderizado en `/tutor/perfil`: la foto de perfil del tutor no se podía subir desde la UI. Ahora aparece junto a la tarjeta de verificación.
+  - Testing gate: `dotnet build` 0 warnings, `dotnet test` **294/294** (9 nuevos), `npm run lint` 0 errores (8 warnings preexistentes), `tsc --noEmit` limpio, `npm run build` 23 rutas.
+
+## v0.21.0 — 2026-12-02
+
+- **feat(sessions):** cada reserva confirmada obtiene su **reunion de Google Meet**, visible para estudiante y tutor (ADR-017, `docs/plans/2026-12-02-google-meet-sessions/`).
+  - **db:** `reservations` suma `meet_link`, `meet_event_id`, `meet_created_at`, `meet_sync_error` (todas nullable); migración `AddReservationMeetLink` + rollback manual. Se descartaron las 24 `UpdateData` de `tutors.subjects` que propuso el scaffolding (drift conocido, ADR-012).
+  - **backend:** puerto `IMeetingScheduler`, `GoogleCalendarSettings` (opcional; falla si está a medias), `GoogleCalendarMeetingScheduler` (refresh token cacheado, `events.insert?conferenceDataVersion=1&sendUpdates=all` con `hangoutsMeet`, polling del `entryPoint` de video, delete) y `DisabledMeetingScheduler`. `ReservationMeetCoordinator` orquesta en los **dos** caminos a `Confirmed` (monedero y approve del Admin), nunca lanza, es idempotente y persiste `meet_sync_error`. `ReservationDto` suma `MeetLink`/`MeetSyncError`; `POST /api/reservations/{id}/meet` (Admin o tutor dueño) reintenta (409 sin confirmar, 503 sin configurar).
+  - **frontend:** `Reservation.meetLink`, `retryMeetLink()`, `web/lib/sessions.ts` (ventana 15 min antes / 30 después) y `components/sessions/join-session.tsx` con «Unirse a la sesión» (target `_blank`), estados «Aún no abre»/«Finalizada» y «Generar enlace» para el tutor. Integrado en `/estudiante/reservas`, `/tutor/sesiones` y la confirmación del checkout; el copy del placeholder deja de prometer algo que no ocurre.
+  - **decidido:** cuenta de plataforma con refresh token (no OAuth por tutor), creación al confirmar el pago (no al reservar), fallo de Google best-effort con reintento manual, borrado del evento al cancelar y invitación por correo a tutor y estudiante.
+  - Testing gate: `dotnet build` 0 warnings, `dotnet test` **284/284** (18 nuevos), `npm run lint` 0 errores (9 warnings preexistentes), `tsc --noEmit` limpio.
+  - **Pendiente manual:** Fase 0 (spike real del `conferenceData` con la cuenta organizadora) y definir `GoogleCalendar__*` en Vercel — ver `docs/plans/2026-12-02-google-meet-sessions/deploy.md`.
+
+## v0.20.0 — 2026-12-02
+
+- **feat(cms):** la página de inicio pasa a ser **editable desde el panel** (ADR-016, `docs/plans/2026-12-02-landing-cms/`).
+  - **db:** nueva fila única `landing_settings` (`…0002`) con `content text`, `updated_at`, `updated_by_user_id`; migración `AddLandingSettings` (solo crea la tabla + rollback manual). Sin seed: el contenido por defecto vive en `LandingContentDefaults.SeedJson`.
+  - **backend:** `LandingContentDto` tipado por sección + `Sections[]` (el índice es el orden); `LandingContentValidator` (10 claves sin repetir, hero obligatorio, conteos, longitudes, iconos/tonos en listas cerradas, enlaces internos); `LandingContentService`/`LandingContentRepository` con auditoría; `GET /api/landing` (anónimo) y `PUT /api/admin/landing` (Admin, 422 `LANDING_CONTENT_*`).
+  - **frontend:** `web/lib/types/landing.ts`; `web/lib/landing/{defaults,tones,icons,server}.ts`; `use-landing-content` (caché de módulo); 13 componentes de `components/landing/` con props tipadas; `app/page.tsx` async con ISR de **60 s**; editor `/admin/landing` (visibilidad + reordenar, 10 secciones, «Restaurar textos actuales») y entrada «Contenido de inicio» en «Mi Panel».
+  - **decidido:** iconos y tonos se guardan como **claves** (`verified`, `tertiaryFixed`) y se traducen a clases Tailwind literales (JIT; el panel no puede inyectar CSS). «Mostrar reseñas» oculta solo la sección de testimonios.
+  - **scripts:** `web/scripts/export-landing-defaults.mjs` mantiene sincronizado `landing-defaults.json` ↔ `LandingContentDefaults.generated.cs`.
+  - Testing gate: `dotnet build` 0 warnings, `dotnet test` **267/267**, `npm run lint` 0 errores, `tsc --noEmit` limpio, `npm run build` 23 rutas, smoke API+UI verificado.
+
+## v0.19.0 — 2026-12-01
+
+- **feat(reviews):** el estudiante califica (1-5 estrellas + comentario) las sesiones finalizadas y esas reseñas alimentan el rating del tutor (ADR-015).
+  - **Backend:** nueva entidad `Review` + migración `AddReviews` (tabla `reviews`, `ux_reviews_reservation_id` único, `ck_reviews_stars_range`, 3 FKs `Restrict`, rollback manual). `IReviewRepository`/`ReviewRepository` y `ReviewService` con la regla `Completed || Slot.EndAt + 1h`, edición 24 h, `DisplayName` («Mariana C.») calculado en servidor y recomputo idempotente de `tutors.rating`/`tutors.reviews`.
+  - **API:** `ReviewsController` → `POST /api/reviews` (201/400/403/404/409/422), `PUT /api/reviews/{id}`, `GET /api/reviews/mine`, `GET /api/reviews/tutor/{id}` paginado y público.
+  - **Seed:** los 12 tutores pasan de ratings ficticios (4.76-5.00 con 39-201 reseñas) a `0/0`; el catálogo los ordena después de los tutores con reseñas.
+  - **Frontend:** `TutorRating`/`StarRow`, `StarRatingInput`, `ReviewDialog`, hooks `use-tutor-reviews`/`use-my-reviews`; modal «Calificar/Editar reseña» en `/estudiante/reservas` y listado real con «Ver más» en `/tutores/[id]` (elimina la reseña hardcodeada).
+  - **db/docs:** ADR-015, `docs/plans/2026-12-01-tutor-reviews/`, `.ai/CURRENT_STATE.md`, `.ai/ACTIVE_MEMORY.md`.
+  - Testing gate: `dotnet build` 0 warnings, `dotnet test` **253/253**, `npm run lint` 0 errores, `tsc --noEmit` limpio, `npm run build` OK.
+
+## v0.18.0 — 2026-12-01
+
+- **feat(payments):** la plataforma pasa a **mono-moneda (₡ CRC) con SINPE Móvil como único método de pago** (ADR-014).
+  - **Config única:** nuevo `web/lib/payments.ts` con `PLATFORM_CURRENCY`, `PLATFORM_CURRENCY_SYMBOL`, `ENABLED_PAYMENT_METHODS = ["sinpe"]`, `PAYMENT_METHOD_LABELS` y `crcToUsdReference()`. Reemplaza las **4 copias** de `Math.round(priceCrc / 520)` que había en `profile-form`, `step-subjects`, `step-review` y `onboarding-wizard`.
+  - **Header:** eliminado el toggle `CRC ₡ / USD $` (era decorativo: `aria-pressed` fijo, sin estado ni conversión). `components/landing/currency-toggle.tsx` → `site-header.tsx` (el archivo siempre exportó `SiteHeader`); **13 imports** migrados. Eliminados los exports sin consumidores `IconBadge`, `MiniTrustBadge` y `StarGlyph`.
+  - **Checkout:** `PaymentMethodCard` pierde el selector de 3 tabs —sin tarjeta ni IBAN, que solo mostraban «próximamente»— y queda una única tarjeta SINPE Móvil con la marca «Único método disponible».
+  - **UI sin dólares:** retiradas las props `priceUsd` y los textos `~$X USD` de `tutores`, `mentors`, `application-card`, `subject-cards`, `booking-engine`, `order-summary` y las páginas que los pasaban. `booking-engine` deja de listar «Visa / Mastercard» y «Transferencia IBAN».
+  - **Copy:** `rigor`, `steps`, `footer`, `tutor-cta`, `/postular`, `save-action-bar` y `availability-chrome` dejan de prometer tarjeta internacional, IBAN o USD.
+  - **Contrato intacto (deuda explícita):** el API sigue exigiendo `PriceUsd` (`1..100`) en la postulación y en el perfil; el frontend lo envía derivado de `crcToUsdReference()` pero **no lo muestra en ninguna parte**. Retirarlo requiere tocar DTOs, servicios, entidad y migración (fuera de este alcance).
+  - **docs:** ADR-014, `docs/plans/2026-12-01-mono-moneda-sinpe/`, README, `Instrucciones.md`, `CONTEXT_INDEX`, `PROJECT_MAP` y skill `sinpe-payments`.
+  - Testing gate: `npm run lint` 0 errores (9 warnings preexistentes), `tsc --noEmit` limpio, `npm run build` OK.
+
 ## v0.15.0 — 2026-12-01
 
 - **feat(web):** cambio de marca visible de **AuraLearn → TutHoras** (ADR-011).

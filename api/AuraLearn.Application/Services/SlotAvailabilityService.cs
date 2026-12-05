@@ -15,6 +15,9 @@ public class SlotAvailabilityService(ISlotRepository slots)
     /// <summary>
     /// Ensure-ahead en [from, to) UTC para los tutores dados.
     /// Recorta el inicio al presente: nunca genera slots en el pasado.
+    /// Recorta el fin a <see cref="SlotGenerationService.MaxWindowDays"/>: el rango
+    /// viene de la query string en un endpoint anónimo, así que un <c>to</c> lejano
+    /// materializaría millones de slots en memoria (ERR-BE-014).
     /// Devuelve todos los slots existentes del rango, ordenados por inicio.
     /// </summary>
     public async Task<IReadOnlyList<Slot>> EnsureAheadAsync(
@@ -23,11 +26,15 @@ public class SlotAvailabilityService(ISlotRepository slots)
         if (tutorIds.Count == 0)
             return [];
 
-        var from = fromUtc < DateTime.UtcNow ? DateTime.UtcNow : fromUtc;
-        if (from >= toUtc)
+        var now = DateTime.UtcNow;
+        var from = fromUtc < now ? now : fromUtc;
+        var maxTo = now.AddDays(SlotGenerationService.MaxWindowDays);
+        var to = toUtc > maxTo ? maxTo : toUtc;
+
+        if (from >= to)
             return [];
 
-        return await slots.EnsureAheadInRangeAsync(tutorIds, from, toUtc, ct);
+        return await slots.EnsureAheadInRangeAsync(tutorIds, from, to, ct);
     }
 
     /// <summary>

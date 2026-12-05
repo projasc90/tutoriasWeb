@@ -22,6 +22,15 @@ public static class SlotGenerationService
     /// <summary>Zona por defecto (horario de negocio CR) si el tutor no definió otra o es inválida.</summary>
     public const string DefaultTimeZoneId = "America/Costa_Rica";
 
+    /// <summary>
+    /// Ventana máxima (en días) que se puede generar o consultar por adelantado.
+    /// Espejo del rango que valida <c>BookingRulesService</c> (1..56) y del default de
+    /// <c>BookingRulesDefaults</c>. Existe como tope duro porque el endpoint de slots es
+    /// anónimo y acepta <c>?to=</c> arbitrario: sin él, un rango hasta el año 3000
+    /// materializa millones de slots en memoria.
+    /// </summary>
+    public const int MaxWindowDays = 56;
+
     private static readonly TimeZoneInfo CostaRicaZone =
         TimeZoneInfo.FindSystemTimeZoneById(DefaultTimeZoneId);
 
@@ -104,18 +113,31 @@ public static class SlotGenerationService
                     if (franja.EndLocal <= franja.StartLocal)
                         continue; // franja inválida: ignorar
 
-                    var slotStart = franja.StartLocal;
-                    while (slotStart.AddHours(1) <= franja.EndLocal)
+                    // Se recorre en MINUTOS enteros del día y no en TimeOnly: AddHours
+                    // envuelve a las 24 h (23:00 + 1 h == 00:00), así que un bucle sobre
+                    // TimeOnly con fin 23:00 nunca termina y llenaba la memoria hasta el
+                    // OutOfMemoryException (ERR-BE-014). Con minutos el tope es el propio
+                    // día, de modo que el desbordamiento es imposible por construcción.
+                    var startMinute = (int)franja.StartLocal.ToTimeSpan().TotalMinutes;
+                    var endMinute = (int)franja.EndLocal.ToTimeSpan().TotalMinutes;
+
+                    for (var minute = startMinute; minute + 60 <= endMinute; minute += 60)
                     {
-                        var startUtc = TimeZoneInfo.ConvertTimeToUtc(
-                            dayDateOnly.ToDateTime(slotStart), zone);
-                        var endUtc = TimeZoneInfo.ConvertTimeToUtc(
-                            dayDateOnly.ToDateTime(slotStart.AddHours(1)), zone);
+                        var slotStart = TimeOnly.FromTimeSpan(TimeSpan.FromMinutes(minute));
 
+                        if (!TryConvertLocalToUtc(dayDateOnly.ToDateTime(slotStart), zone, out var startUtc))
+                            continue; // hora inexistente (salto DST): no se inventa el cupo
+
+                        // La duración es 1 h en UTC: convertir el fin por separado desde la
+                        // hora local daría saltos de 0/2 h alrededor de un cambio de horario.
                         if (startUtc > nowUtc)
-                            slots.Add(new Slot { Id = Guid.NewGuid(), TutorId = tutorId, StartAt = startUtc, EndAt = endUtc });
-
-                        slotStart = slotStart.AddHours(1);
+                            slots.Add(new Slot
+                            {
+                                Id = Guid.NewGuid(),
+                                TutorId = tutorId,
+                                StartAt = startUtc,
+                                EndAt = startUtc.AddHours(1),
+                            });
                     }
                 }
             }
@@ -128,11 +150,17 @@ public static class SlotGenerationService
                     if (slotStartCr.Hour == 12)
                         continue; // hora de comida CR
 
-                    var startUtc = TimeZoneInfo.ConvertTimeToUtc(slotStartCr, zone);
-                    var endUtc = TimeZoneInfo.ConvertTimeToUtc(slotStartCr.AddHours(1), zone);
+                    if (!TryConvertLocalToUtc(slotStartCr, zone, out var startUtc))
+                        continue; // hora inexistente (salto DST)
 
                     if (startUtc > nowUtc)
-                        slots.Add(new Slot { Id = Guid.NewGuid(), TutorId = tutorId, StartAt = startUtc, EndAt = endUtc });
+                        slots.Add(new Slot
+                        {
+                            Id = Guid.NewGuid(),
+                            TutorId = tutorId,
+                            StartAt = startUtc,
+                            EndAt = startUtc.AddHours(1),
+                        });
                 }
             }
 
@@ -140,5 +168,52 @@ public static class SlotGenerationService
         }
 
         return slots;
+    }
+
+    /// <summary>
+    /// Indica si una hora local cae dentro de alguna franja habilitada del tutor.
+    /// La purga de slots en <c>SlotRepository</c> usa este criterio para decidir si un
+    /// slot existente dejó de estar en el horario.
+    ///
+    /// La comparación es en minutos enteros por el mismo motivo que la generación:
+    /// <c>TimeOnly.AddHours</c> envuelve a las 24 h, así que un slot de 23:00 nunca se
+    /// clasificaba como «fuera de franja» y no se purgaba.
+    /// </summary>
+    public static bool IsInsideAvailability(
+        IReadOnlyList<TutorAvailability> franjas,
+        int weekday,
+        TimeOnly localTime,
+        DateOnly localDate,
+        bool isExceptionDay)
+    {
+        if (isExceptionDay)
+            return false;
+
+        var minute = (int)localTime.ToTimeSpan().TotalMinutes;
+
+        return franjas.Any(f =>
+            f.WeeklyEnabled &&
+            f.Weekday == weekday &&
+            (f.IsRecurring || f.AnchorDate == localDate) &&
+            minute >= (int)f.StartLocal.ToTimeSpan().TotalMinutes &&
+            minute + 60 <= (int)f.EndLocal.ToTimeSpan().TotalMinutes);
+    }
+
+    /// <summary>
+    /// Convierte una hora local del tutor a UTC. Devuelve <c>false</c> cuando la hora no
+    /// existe (salto de primavera por DST): <see cref="TimeZoneInfo.ConvertTimeToUtc(DateTime, TimeZoneInfo)"/>
+    /// lanza <see cref="ArgumentException"/> en ese caso y tumbaría el catálogo público.
+    /// Las horas ambiguas (otoño) se resuelven con el offset estándar, como hace el BCL.
+    /// </summary>
+    private static bool TryConvertLocalToUtc(DateTime local, TimeZoneInfo zone, out DateTime utc)
+    {
+        if (zone.IsInvalidTime(local))
+        {
+            utc = default;
+            return false;
+        }
+
+        utc = TimeZoneInfo.ConvertTimeToUtc(local, zone);
+        return true;
     }
 }

@@ -25,6 +25,7 @@ public record LandingContentDto(
     LandingTutorCtaDto TutorCta,
     LandingFaqDto Faq,
     LandingFinalCtaDto FinalCta,
+    LandingPostularDto Postular,
     DateTime UpdatedAt);
 
 /// <summary>Una sección de la landing con su visibilidad (el orden es el índice).</summary>
@@ -223,6 +224,20 @@ public record LandingFinalCtaDto(
     string PrimaryHref,
     string SecondaryLabel,
     string? SecondaryHref);
+
+/// <summary>
+/// Columna de contexto de la página pública <c>/postular</c>: insignia, titular,
+/// párrafo y lista de ventajas. Vive en el mismo documento que la portada para
+/// reutilizar endpoint, validador y auditoría, aunque se renderiza en otra ruta.
+/// </summary>
+public record LandingPostularDto(
+    string Badge,
+    string Title,
+    string Description,
+    IReadOnlyList<LandingPostularPerkDto> Perks);
+
+/// <summary>Ventaja de la postulación: icono Material de la lista permitida + texto.</summary>
+public record LandingPostularPerkDto(string Icon, string Text);
 
 /// <summary>Claves estables de las secciones (contrato con el frontend).</summary>
 public static class LandingSectionKeys

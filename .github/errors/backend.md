@@ -121,3 +121,18 @@
 - **Solución:** `FirebaseSettings.Resolve` **deriva** emisor y audiencia del `ProjectId` y falla al arrancar si falta o tiene forma inválida (nunca aceptar `""`); `FirebaseIdTokenValidator` expone `IsSigningKeyNotFound` y `FirebaseTokenVerifier` hace **un** `RequestRefresh()` + reintento cuando aparece un `kid` desconocido. Mantener `TryAllIssuerSigningKeys = false` para no enmascarar la rotación.
 - **Diagnóstico:** decodificar header/payload del token (`alg`, `kid`, `iss`, `aud`) y compararlos con `Firebase__ProjectId`. Si `kid` no está en `https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com`, es rotación.
 - **Contexto:** 2026-12-01 — ADR-013, `docs/plans/2026-12-01-firebase-google-auth/`.
+
+## ERR-BE-014 — `OutOfMemoryException` en `GET /api/tutors`: `TimeOnly.AddHours` envuelve a las 24 h
+
+- **Nombre:** bucle infinito en `SlotGenerationService.GenerateSlots`
+- **Síntoma:** el catálogo público (`GET /api/tutors`, anónimo) devuelve 500 y el contenedor muere por falta de memoria. El log muestra `System.OutOfMemoryException` con el stack `List.AddWithResize` → `SlotGenerationService.GenerateSlots ... line 116` → `SlotRepository.EnsureAheadInRangeAsync line 81` → `TutorService.SearchAsync line 48`. Se repite con cada petición porque el proceso reinicia y vuelve a intentarlo.
+- **Causa:** el bucle de franjas era `while (slotStart.AddHours(1) <= franja.EndLocal)` sobre `TimeOnly`. `TimeOnly.AddHours` **da la vuelta** a las 24 h (`23:00.AddHours(1) == 00:00`), así que con `EndLocal = 23:00` la condición nunca se vuelve falsa y `slots.Add` crece hasta agotar la memoria. No hacía falta ningún dato corrupto: `AvailabilityService` **acepta** `EndLocal = 23:00` (exige minuto/segundo en 0 y `<= 23:59`), así que un horario nocturno 19:00–23:00 configurado desde el panel del tutor lo dispara con una sola petición anónima.
+- **Solución:**
+  - Recorrer la franja en **minutos enteros del día** (`minute + 60 <= endMinute`) y construir la hora con `TimeOnly.FromTimeSpan`: el tope es el propio día, así que el desbordamiento es imposible por construcción.
+  - Fijar `EndAt = StartAt.AddHours(1)` en UTC en vez de convertir el fin desde la hora local (evita slots con `end < start` y duraciones de 0/2 h en los cambios de horario).
+  - Usar `zone.IsInvalidTime(...)` antes de `ConvertTimeToUtc`: en el salto de primavera la hora local no existe y el BCL lanza `ArgumentException` (un tutor en `Europe/Madrid` con franja 02:00–04:00 tumbaba el catálogo).
+  - Aplicar el mismo criterio en la purga de `SlotRepository` vía `SlotGenerationService.IsInsideAvailability` (tenía el mismo `AddHours` y nunca purgaba el slot de 23:00).
+  - Acotar la ventana del ensure-ahead a `SlotGenerationService.MaxWindowDays` (56, espejo del validador de `booking_rules`): `GET /api/tutors/{id}/slots` es anónimo y acepta `?to=` arbitrario, así que `?to=3000-01-01` también producía un OOM sin autenticación.
+- **Regla general:** no usar `TimeOnly.Add*` como condición de avance de un bucle; el tipo representa una hora del día y **envuelve**. Comparar en `TimeSpan`/minutos, o llevar el día en el `DateTime`.
+- **Diagnóstico:** `psql "$DATABASE_URL" -f api/scripts/verify-slot-oom.sql` (solo lectura) lista las franjas con `end_local = '23:00'`, el volumen de slots por tutor y cualquier slot con `end_at <= start_at`.
+- **Contexto:** 2026-12-04 — incidente en producción (`docs/plans/2026-12-04-slot-generation-oom/`); latente desde ADR-005.

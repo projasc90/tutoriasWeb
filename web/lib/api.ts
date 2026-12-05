@@ -23,6 +23,7 @@ import type {
   UpdateReviewPayload,
 } from "@/lib/types/review";
 import type { LandingContent } from "@/lib/types/landing";
+import { normalizeLandingContent } from "@/lib/landing/defaults";
 
 // ── Contratos (espejo de los DTOs del backend) ─────────────────────
 
@@ -2321,7 +2322,7 @@ export async function fetchLandingContent(): Promise<ApiResult<LandingContent>> 
       return { ok: false, error: "No se pudo cargar el contenido de la página de inicio." };
     }
     const data = (await res.json()) as LandingContent;
-    return { ok: true, data };
+    return { ok: true, data: normalizeLandingContent(data) };
   } catch {
     return { ok: false, error: "No se pudo conectar con el servidor" };
   }
@@ -2374,7 +2375,7 @@ export async function updateLandingContent(
       return { ok: false, error: "No se pudo guardar el contenido de la página." };
     }
     const data = (await res.json()) as LandingContent;
-    return { ok: true, data };
+    return { ok: true, data: normalizeLandingContent(data) };
   } catch {
     return { ok: false, error: "No se pudo conectar con el servidor" };
   }

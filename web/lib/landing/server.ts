@@ -7,7 +7,7 @@
  * o caída del backend nunca rompen la portada).
  */
 
-import { LANDING_DEFAULTS } from "@/lib/landing/defaults";
+import { LANDING_DEFAULTS, normalizeLandingContent } from "@/lib/landing/defaults";
 import type { LandingContent } from "@/lib/types/landing";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5037";
@@ -27,7 +27,7 @@ export async function getLandingContent(): Promise<LandingContent> {
     if (!res.ok) return LANDING_DEFAULTS;
 
     const content = (await res.json()) as LandingContent;
-    return isLandingContent(content) ? content : LANDING_DEFAULTS;
+    return isLandingContent(content) ? normalizeLandingContent(content) : LANDING_DEFAULTS;
   } catch {
     return LANDING_DEFAULTS;
   }

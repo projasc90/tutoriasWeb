@@ -295,3 +295,35 @@ Formato: **Contexto → Error observado → Causa → Solución → Aprendido en
   con el id del usuario es el control de acceso (mismo criterio que
   `web/app/api/blob/upload/route.ts` al firmar la subida).
 - **Aprendido en:** 2026-12-04 (plan `2026-12-04-booking-validation-toasts`).
+
+## GOTCHA-038 — Añadir un campo a un record posicional del CMS rompe todos los `new(...)`
+
+- **Contexto:** `LandingContentDto` y compañía son `record` **posicionales**: el orden de
+  parámetros es el contrato. El documento también se deserializa desde JSON, así que un orden
+  distinto cambia también el mapeo.
+- **Riesgo:** insertar el nodo nuevo en medio obliga a reescribir cada construcción y cada
+  `with`; y si se añade **después de `UpdatedAt`**, el JSON gana un campo tras la marca de
+  tiempo y las pruebas de round-trip se vuelven confusas.
+- **Solución:** añadir el nodo **inmediatamente antes de `UpdatedAt`** y, cuando puede faltar
+  en filas ya guardadas, normalizarlo en el servicio (`WithBlanks`) en **lectura y escritura**.
+  Un campo aditivo en un documento JSON no necesita migración.
+- **Aprendido en:** 2026-12-04 (plan `2026-12-04-content-editor-postular`).
+
+## GOTCHA-039 — `TimeOnly`/`DateOnly` **envuelven**: nunca como condición de avance de un bucle
+
+- **Contexto:** cualquier bucle que recorra horas del día (`while (t.AddHours(1) <= fin)`) o
+  sume duraciones a un `TimeOnly` en `api/`.
+- **Error observado:** `OutOfMemoryException` en producción. `GET /api/tutors` (anónimo) moría
+  con `List.AddWithResize` dentro de `SlotGenerationService`. Con `EndLocal = 23:00`,
+  `23:00.AddHours(1)` devuelve `00:00`, que sigue siendo `<= 23:00` → el bucle no terminaba.
+- **Causa:** `TimeOnly` representa una hora **del día** y `Add*`/`Subtract` **dan la vuelta** a
+  las 24 h (documentado por Microsoft, con `wrappedDays` como parámetro `out` en
+  `AddHours(value, out int)`). No es un dato corrupto: `AvailabilityService` acepta
+  `EndLocal = 23:00`, así que un horario nocturno normal lo dispara. El mismo
+  `AddHours` estaba en la purga de `SlotRepository` y fallaba en el borde del día.
+- **Solución:** recorrer en `TimeSpan`/minutos enteros (`for (var m = ini; m + 60 <= fin; m += 60)`
+  con `TimeOnly.FromTimeSpan`) y fijar el fin en UTC (`StartAt.AddHours(1)`), no convirtiendo
+  la hora local de fin. Si el horario puede cruzar medianoche, llevar el día en el `DateTime`,
+  no en el `TimeOnly`. Criterios de negocio compartidos → función estática testeable
+  (`SlotGenerationService.IsInsideAvailability`), no lógica duplicada en el repositorio.
+- **Aprendido en:** 2026-12-04 (incidente `ERR-BE-014`, plan `2026-12-04-slot-generation-oom`).

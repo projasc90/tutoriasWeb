@@ -20,3 +20,17 @@ export const LANDING_DEFAULTS: LandingContent = {
 export function cloneLandingDefaults(): LandingContent {
   return JSON.parse(JSON.stringify(LANDING_DEFAULTS)) as LandingContent;
 }
+
+/**
+ * Completa un documento venido del API con los nodos que se añadieron después
+ * de su último guardado (hoy: `postular`). Sin esto, un documento antiguo en BD
+ * dejaría la página de postulación sin textos. La normalización definitiva la
+ * hace el backend; esto evita además parpadeos mientras se despliega.
+ */
+export function normalizeLandingContent(content: LandingContent): LandingContent {
+  return {
+    ...LANDING_DEFAULTS,
+    ...content,
+    postular: content.postular ?? LANDING_DEFAULTS.postular,
+  };
+}

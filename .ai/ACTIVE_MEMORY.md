@@ -9,44 +9,40 @@ maxLines: 120
 
 > Máximo 5 entradas. La más reciente arriba con detalle; las anteriores en tabla compacta.
 
-## Sprint actual — Incidente del bloque, comprobante con archivo y toasts (0.25.0)
+## Sprint actual — OOM en el catálogo por `TimeOnly.AddHours` (0.26.1)
 
-**Periodo:** 2026-12-04 · **frontend 0.25.0** · **ADR-022** · `docs/plans/2026-12-04-booking-validation-toasts/`
+**Periodo:** 2026-12-04 · **frontend 0.26.1** · **ERR-BE-014 / GOTCHA-039** · `docs/plans/2026-12-04-slot-generation-oom/`
 
-### El incidente
-- `POST /api/reservations/block` fallaba con **500 `22001 value too long for character
-  varying(100)`**: la clave de idempotencia concatenaba los ids de los slots (1 sesión =
-  **101** caracteres; la versión previa daba 100 exactos).
-- **Segundo bug oculto:** `ux_reservations_idempotency_key` era único **global** y las N
-  reservas del bloque comparten clave → habría dado `23505` al arreglar el primero.
-- **Arreglo:** clave `block-<uuid>` (longitud fija), validación 422 en el servicio e índice
-  **parcial** `WHERE booking_group_id IS NULL`.
+### Qué motivó el cambio
+- `GET /api/tutors` devolvía 500 y el contenedor moría con `OutOfMemoryException`. El stack
+  apuntaba a `SlotGenerationService.GenerateSlots` línea 116 (`slots.Add`) dentro de
+  `EnsureAheadAsync` ← `TutorService.SearchAsync`.
+- No era un dato corrupto ni un pico de tráfico: la causa estaba en el propio bucle.
 
 ### Hecho
-- **Comprobante del estudiante con archivo obligatorio**: columnas `comprobante_*`, contrato
-  único `ComprobanteAttachmentRequest` (pago y giro), validación de metadatos reales y de
-  que la ruta cuelgue del estudiante, endpoint multipart para dev, y visor para el Admin en
-  `/admin/pagos`. El dropzone muerto pasa a `<input type="file">` real.
-- **Materia validada y persistida** (`reservations.subject`), comparada contra las del tutor.
-- **Sin auto-selección de hora** al cambiar de día (`viewDayKey` vs `activeDayKey`).
-- **Toasts globales** con `@base-ui/react/toast` (ya instalado): `ToastProvider` en el layout
-  raíz + `useToast()`, integrados en reserva, checkout, tutor y admin. **Conviven** con los
-  inline.
+- **Causa:** `while (slotStart.AddHours(1) <= franja.EndLocal)` sobre `TimeOnly`. `AddHours`
+  **envuelve** a las 24 h (`23:00.AddHours(1) == 00:00`), así que con fin 23:00 la condición
+  nunca era falsa. `AvailabilityService` acepta 19:00–23:00 → un horario nocturno normal
+  tumbaba el proceso con una petición anónima.
+- **Generación** por minutos enteros del día (máx. 23/día; desbordamiento imposible) y fin
+  `StartAt.AddHours(1)` en UTC. `zone.IsInvalidTime` omite los cupos del hueco DST (antes
+  `ConvertTimeToUtc` lanzaba `ArgumentException` para tutores en Madrid/New York).
+- **Purga** de `SlotRepository` delega en `IsInsideAvailability` (mismo `AddHours` defectuoso).
+- **Entrada:** `EnsureAheadAsync` acota la ventana a `MaxWindowDays = 56`; `SlotsController`
+  responde **400 `INVALID_RANGE`**. El endpoint es anónimo y aceptaba `?to=3000-01-01`.
 
 ### Pendiente
-- Mostrar el comprobante al estudiante en `/estudiante/reservas` (hoy solo el Admin lo ve).
-- `WalletEntryReason` propio para las compensaciones de carrera del monedero.
+- Correr `api/scripts/verify-slot-oom.sql` contra Neon (aquí no había Postgres ni Docker):
+  franjas con `end_local = '23:00'`, volumen por tutor y slots con `end_at <= start_at`.
+- Deuda: franjas que crucen medianoche (22:00–02:00) no están soportadas por el modelo.
 
 ## Entradas anteriores
 
 | Versión | Tema | ADR / plan |
 |---|---|---|
+| 0.26.0 | Contenido de `/postular` en el CMS + editor en dos columnas | ADR-016 · `2026-12-04-content-editor-postular/` |
+| 0.25.0 | Incidente del bloque, comprobante con archivo, materia y toasts | ADR-022 · `2026-12-04-booking-validation-toasts/` |
 | 0.24.0 | Comprobantes del tutor, cards rellenas, slots libres y bloques continuos | ADR-021 · `2026-12-03-booking-blocks-tutor-proofs/` |
 | 0.23.0 | Panel Admin: cuentas desactivables, comisión y liquidación al tutor | ADR-019/020 · `2026-12-03-admin-panel-payouts/` |
-| 0.22.1 | CORS multi-origen (`www` es origen distinto; preflight en el edge) | ADR-009 · `2026-12-03-cors-multiorigen/` |
-| 0.22.0 | Foto de Google en `users.photo_url` + `UserMenu` + rejilla de sesiones | ADR-018 · `2026-12-03-header-auth-sessions-grid/` |
-| 0.21.0 | Google Meet por reserva (cuenta de plataforma, al confirmar pago) | ADR-017 · `2026-12-02-google-meet-sessions/` |
-| 0.20.0 | Landing CMS en `landing_settings` + editor `/admin/landing` | ADR-016 · `2026-12-02-landing-cms/` |
-| 0.19.0 | Reseñas post-sesión; `tutors.rating` derivado | ADR-015 · `2026-12-01-tutor-reviews/` |
-| 0.18.0 | Mono-moneda ₡ + SINPE único método | ADR-014 · `2026-12-01-mono-moneda-sinpe/` |
-| 0.17.0 | Login solo con Google (Firebase) | ADR-013 · `2026-12-01-firebase-google-auth/` |
+
+> Entradas ≤ v0.22.1 en `.ai/archive/active-memory-historico.md`.

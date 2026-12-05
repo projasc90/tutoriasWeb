@@ -32,6 +32,7 @@ public class LandingContentValidator : AbstractValidator<LandingContentDto>
         RuleFor(x => x.TutorCta).Custom(ValidateTutorCta);
         RuleFor(x => x.Faq).Custom(ValidateFaq);
         RuleFor(x => x.FinalCta).Custom(ValidateFinalCta);
+        RuleFor(x => x.Postular).Custom(ValidatePostular);
         RuleFor(x => x).Custom(ValidateIcons);
         RuleFor(x => x).Custom(ValidateTones);
         RuleFor(x => x).Custom(ValidateTexts);
@@ -276,6 +277,20 @@ public class LandingContentValidator : AbstractValidator<LandingContentDto>
         EnsureHrefs(ctx, "finalCta", [finalCta.PrimaryHref, finalCta.SecondaryHref]);
     }
 
+    // ── Postulación (página /postular) ───────────────────────────────
+
+    private static void ValidatePostular(LandingPostularDto? postular, ValidationContext<LandingContentDto> ctx)
+    {
+        if (postular is null)
+        {
+            Fail(ctx, "postular", LandingContentErrors.Invalid, "Falta el contenido de la página de postulación.");
+            return;
+        }
+
+        if (!InRange(postular.Perks?.Count, 1, 6))
+            FailCount(ctx, "postular.perks", "La página de postulación admite entre 1 y 6 ventajas.");
+    }
+
     // ── Iconos y tonos ───────────────────────────────────────────────
 
     private static void ValidateIcons(LandingContentDto content, ValidationContext<LandingContentDto> ctx)
@@ -329,6 +344,9 @@ public class LandingContentValidator : AbstractValidator<LandingContentDto>
 
         foreach (var (step, i) in (content.Steps?.Items ?? []).Select((s, i) => (s, i)))
             yield return ($"steps.items[{i}].icon", step.Icon);
+
+        foreach (var (perk, i) in (content.Postular?.Perks ?? []).Select((p, i) => (p, i)))
+            yield return ($"postular.perks[{i}].icon", perk.Icon);
     }
 
     private static IEnumerable<(string Path, string? Tone)> Tones(LandingContentDto content)
@@ -513,6 +531,13 @@ public class LandingContentValidator : AbstractValidator<LandingContentDto>
         yield return ("finalCta.description", finalCta?.Description, MaxLong, true);
         yield return ("finalCta.primaryLabel", finalCta?.PrimaryLabel, MaxShort, true);
         yield return ("finalCta.secondaryLabel", finalCta?.SecondaryLabel, MaxShort, true);
+
+        var postular = content.Postular;
+        yield return ("postular.badge", postular?.Badge, MaxShort, true);
+        yield return ("postular.title", postular?.Title, MaxTitle, true);
+        yield return ("postular.description", postular?.Description, MaxLong, true);
+        foreach (var (perk, i) in (postular?.Perks ?? []).Select((x, i) => (x, i)))
+            yield return ($"postular.perks[{i}].text", perk.Text, MaxShort, true);
     }
 
     // ── Helpers ──────────────────────────────────────────────────────

@@ -392,4 +392,125 @@ public class SlotGenerationServiceTests
         // Fallback CR: 09:00–11:00 CR = 2 slots
         Assert.Equal(2, slots.Count);
     }
+
+    // ── Fin de franja a las 23:00: regresión del OutOfMemoryException ─────
+    //
+    // TimeOnly.AddHours envuelve a las 24 h (23:00 + 1 h == 00:00), así que un bucle
+    // `while (slotStart.AddHours(1) <= franja.EndLocal)` con fin 23:00 nunca terminaba
+    // y consumía memoria hasta OutOfMemoryException (ERR-BE-014). 19:00–23:00 es un
+    // horario nocturno perfectamente válido: AvailabilityService lo acepta.
+
+    /// <summary>
+    /// Ejecuta la generación con un límite de tiempo para que una regresión del bucle
+    /// infinito falle como test, no como cuelgue de la suite.
+    /// </summary>
+    private static async Task<IReadOnlyList<Slot>> GenerateSlotsConTimeoutAsync(
+        TimeSpan timeout, Func<IReadOnlyList<Slot>> generar)
+    {
+        var tarea = Task.Run(generar);
+        return await tarea.WaitAsync(timeout);
+    }
+
+    private static (DateTime From, DateTime To) VentanaDeUnDia(DayOfWeek dia, int zonaOffsetDias = 7)
+    {
+        var crZone = TimeZoneInfo.FindSystemTimeZoneById("America/Costa_Rica");
+        var hoyCr = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, crZone).Date;
+        var diasHasta = ((dia - hoyCr.DayOfWeek) + 7) % 7;
+        var primerDia = hoyCr.AddDays(zonaOffsetDias + diasHasta);
+        return (
+            TimeZoneInfo.ConvertTimeToUtc(primerDia, crZone),
+            TimeZoneInfo.ConvertTimeToUtc(primerDia.AddDays(1), crZone));
+    }
+
+    [Fact]
+    public async Task GenerateSlots_franja_que_termina_a_las_23_no_entra_en_bucle_infinito()
+    {
+        var tutorId = Guid.NewGuid();
+        var regla = ReglaSimple(tutorId, weekday: (int)DayOfWeek.Thursday, inicio: "19:00", fin: "23:00");
+        var (from, to) = VentanaDeUnDia(DayOfWeek.Thursday);
+
+        var slots = await GenerateSlotsConTimeoutAsync(
+            TimeSpan.FromSeconds(10),
+            () => SlotGenerationService.GenerateSlots(tutorId, from, to, [regla]));
+
+        // 19-20, 20-21, 21-22, 22-23 → 4 horas, ninguna cruzando medianoche
+        Assert.Equal(4, slots.Count);
+        Assert.All(slots, s => Assert.True(s.EndAt > s.StartAt, "El slot debe terminar después de empezar."));
+
+        var crZone = TimeZoneInfo.FindSystemTimeZoneById("America/Costa_Rica");
+        Assert.All(slots, s =>
+        {
+            var local = TimeZoneInfo.ConvertTimeFromUtc(s.StartAt, crZone);
+            Assert.InRange(local.Hour, 19, 22);
+            Assert.Equal(DayOfWeek.Thursday, local.DayOfWeek);
+        });
+    }
+
+    [Fact]
+    public async Task GenerateSlots_jornada_completa_00_a_23_genera_23_slots()
+    {
+        var tutorId = Guid.NewGuid();
+        var regla = ReglaSimple(tutorId, weekday: (int)DayOfWeek.Thursday, inicio: "00:00", fin: "23:00");
+        var (from, to) = VentanaDeUnDia(DayOfWeek.Thursday);
+
+        var slots = await GenerateSlotsConTimeoutAsync(
+            TimeSpan.FromSeconds(10),
+            () => SlotGenerationService.GenerateSlots(tutorId, from, to, [regla]));
+
+        Assert.Equal(23, slots.Count);
+    }
+
+    [Fact]
+    public void GenerateSlots_hora_inexistente_por_dst_se_omite_sin_lanzar()
+    {
+        var tutorId = Guid.NewGuid();
+        // Madrid (DST europeo) franja 02:00–04:00; el 28/03/2027 las 02:00–03:00 no existen
+        // (el reloj salta a las 03:00). Fecha futura para que no la descarte el filtro de pasado.
+        var regla = ReglaSimple(tutorId, weekday: (int)DayOfWeek.Sunday, inicio: "02:00", fin: "04:00");
+        var madrid = TimeZoneInfo.FindSystemTimeZoneById("Europe/Madrid");
+        var primavera = new DateTime(2027, 3, 28);
+        var from = TimeZoneInfo.ConvertTimeToUtc(primavera, madrid);
+        var to = TimeZoneInfo.ConvertTimeToUtc(primavera.AddDays(1), madrid);
+
+        // Antes del fix, ConvertTimeToUtc lanzaba ArgumentException aquí (500 público).
+        var slots = SlotGenerationService.GenerateSlots(
+            tutorId, from, to, [regla], timeZoneId: "Europe/Madrid");
+
+        // Solo el cupo de 03:00–04:00 existe ese día.
+        Assert.Single(slots);
+        Assert.All(slots, s => Assert.Equal(1, (s.EndAt - s.StartAt).TotalHours));
+    }
+
+    // ── Criterio de purga (IsInsideAvailability) ────────────────────
+
+    [Fact]
+    public void IsInsideAvailability_acepta_un_slot_que_empieza_a_las_23_en_franja_que_termina_a_las_23()
+    {
+        var tutorId = Guid.NewGuid();
+        var regla = ReglaSimple(tutorId, weekday: (int)DayOfWeek.Thursday, inicio: "19:00", fin: "23:00");
+        var fecha = new DateOnly(2026, 12, 10); // jueves
+
+        // 22:00–23:00 está dentro; antes se clasificaba mal y el slot no se purgaba nunca.
+        Assert.True(SlotGenerationService.IsInsideAvailability(
+            [regla], (int)DayOfWeek.Thursday, new TimeOnly(22, 0), fecha, isExceptionDay: false));
+
+        // 23:00–24:00 queda fuera de una franja que termina a las 23:00.
+        Assert.False(SlotGenerationService.IsInsideAvailability(
+            [regla], (int)DayOfWeek.Thursday, new TimeOnly(23, 0), fecha, isExceptionDay: false));
+    }
+
+    [Fact]
+    public void IsInsideAvailability_rechaza_dia_de_excepcion_y_horario_deshabilitado()
+    {
+        var tutorId = Guid.NewGuid();
+        var regla = ReglaSimple(tutorId, weekday: (int)DayOfWeek.Thursday, inicio: "09:00", fin: "12:00");
+        var fecha = new DateOnly(2026, 12, 10);
+
+        Assert.False(SlotGenerationService.IsInsideAvailability(
+            [regla], (int)DayOfWeek.Thursday, new TimeOnly(10, 0), fecha, isExceptionDay: true));
+
+        var deshabilitada = ReglaSimple(tutorId, weekday: (int)DayOfWeek.Thursday, inicio: "09:00", fin: "12:00", weeklyEnabled: false);
+        Assert.False(SlotGenerationService.IsInsideAvailability(
+            [deshabilitada], (int)DayOfWeek.Thursday, new TimeOnly(10, 0), fecha, isExceptionDay: false));
+    }
 }

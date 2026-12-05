@@ -8,7 +8,26 @@ maxLines: 70
 # Version Changes — TutHoras
 
 Changelog por versión. Clasificación permitida: `feat`, `fix`, `refactor`, `db`, `test`, `docs`.
-> Solo las **4 versiones más recientes**; el histórico (≤ v0.17.0) vive en `.ai/archive/version-changes-historico.md`.
+> Solo las **4 versiones más recientes**; el histórico (≤ v0.22.1) vive en `.ai/archive/version-changes-historico.md`.
+
+## v0.26.1 — 2026-12-04
+
+- **fix(slots):** `OutOfMemoryException` en producción al listar el catálogo (`GET /api/tutors`, anónimo). El bucle de `SlotGenerationService.GenerateSlots` era `while (slotStart.AddHours(1) <= franja.EndLocal)` sobre `TimeOnly`; `AddHours` **envuelve** a las 24 h (`23:00 + 1 h == 00:00`), así que con `EndLocal = 23:00` no terminaba nunca. `AvailabilityService` acepta esa franja (horario nocturno normal), de modo que el fallo era alcanzable desde el panel del tutor. `docs/plans/2026-12-04-slot-generation-oom/`, **ERR-BE-014**, **GOTCHA-039**.
+  - **fix(gen):** recorrido de la franja en **minutos enteros** del día (`minute + 60 <= endMinute`): desbordamiento imposible por construcción (máx. 23/día). `EndAt = StartAt.AddHours(1)` en UTC en vez de convertir el fin desde la hora local — antes 23:00 producía `end < start` y los cambios de horario daban duraciones de 0/2 h.
+  - **fix(dst):** `zone.IsInvalidTime` antes de `ConvertTimeToUtc`; en el salto de primavera la hora no existe y el BCL lanza `ArgumentException`, que tumbaba el catálogo de un tutor en `Europe/Madrid` o `America/New_York` con franja 02:00–04:00. La hora se omite en vez de inventar el cupo.
+  - **fix(purga):** `SlotRepository` delega en el nuevo `SlotGenerationService.IsInsideAvailability`; su `localTime.AddHours(1) <= f.EndLocal` tenía el mismo defecto y nunca purgaba el slot de 23:00. El caso «horario deshabilitado» desaparece: ninguna franja `WeeklyEnabled` casa.
+  - **fix(seguridad):** `EnsureAheadAsync` acota la ventana a `SlotGenerationService.MaxWindowDays` (56, espejo de `booking_rules`). El endpoint de slots es **anónimo** y aceptaba `?to=3000-01-01` → OOM sin autenticación. `SlotsController` responde **400 `INVALID_RANGE`** si `from`/`to` son incoherentes.
+  - Testing gate: `dotnet build` 0 warnings, `dotnet test` **378/378** (7 nuevos), incluida una regresión con timeout para que un retorno del bucle infinito falle como test y no cuelgue la suite. Frontend sin cambios funcionales.
+  - **Deuda:** sin soporte de franjas que crucen medianoche (22:00–02:00) — el día tendría que vivir en el `DateTime`, no en el `TimeOnly`. Verificación SQL pendiente contra Neon: `api/scripts/verify-slot-oom.sql`.
+
+## v0.26.0 — 2026-12-04
+
+- **feat(cms):** el documento de contenido cubre también la página `/postular` y el editor se reorganiza en dos columnas (ADR-016 ampliado, `docs/plans/2026-12-04-content-editor-postular/`).
+  - **feat(postular):** nuevo nodo `postular` (insignia, titular, párrafo y hasta 6 ventajas con icono) en `LandingContentDto`, **antes de `UpdatedAt`** (record posicional). `LandingContentService.WithBlanks()` rellena el nodo con los defaults cuando la fila guardada no lo tiene → **sin migración** y sin romper el `PUT` del editor anterior. `ValidatePostular` exige 1-6 ventajas y los iconos entran en la whitelist compartida.
+  - **fix(postular):** la página deja de tener textos hardcodeados y **se elimina el bloque «Ingresos promedio estimados / ₡380.000»**. Pasa a server component `async` con `getLandingContent()` (ISR 60 s) y recibe `chrome` en el header.
+  - **refactor(admin):** `/admin/landing` usa `lg:grid-cols-[300px_minmax(0,1fr)]`. Nuevo `content-sidebar.tsx` (lista plana de 12 entradas: 10 secciones con número, flechas y visibilidad + «Página Postular» y «Menú y pie de página»); se eliminan las píldoras, la tarjeta «Secciones y orden» y `section-list-editor.tsx`. El chrome solo se muestra bajo su entrada.
+  - Testing gate: `dotnet build` 0 warnings, `dotnet test` **371/371** (4 nuevos), `npm run lint` 0 errores, `tsc` limpio, `npm run build` OK (25 rutas, `/postular` ISR).
+  - **Verificado sobre datos reales:** la fila en `landing_settings` (`2026-12-02`, 13 754 bytes) **no** contenía `postular` y el `GET /api/landing` lo devuelve completo (backfill en lectura).
 
 ## v0.25.0 — 2026-12-04
 
@@ -45,64 +64,3 @@ Changelog por versión. Clasificación permitida: `feat`, `fix`, `refactor`, `db
   - **frontend:** menú del Admin en **dos grupos** («Administración» + «Mi panel de tutor» si tiene perfil); `app/admin/layout.tsx` + `AdminSubnav` (se retira `<SiteHeader />` de las 5 páginas); `/admin/usuarios` con editar/rol/desactivar y `/admin/estudiantes` → redirect; `/admin/liquidaciones` con tabs, selección múltiple, total reactivo y `PayoutDialog`; tarjeta de Ganancias en `/tutor/sesiones`. `Admin` aceptado en las rutas de tutor (backend y `/tutor/disponibilidad`).
   - Testing gate: `dotnet build` 0 warnings, `dotnet test` **339/339** (30 nuevos), `npm run lint` 0 errores (8 warnings preexistentes), `tsc --noEmit` limpio, `npm run build` OK (rutas `/admin/usuarios` y `/admin/liquidaciones`).
   - **Deuda:** el comprobante **del estudiante** sigue sin subida de archivo (el dropzone del checkout es UI muerta); desactivar un tutor no cancela sus reservas futuras.
-
-## v0.22.1 — 2026-12-03
-
-- **fix(cors):** el API acepta los tres orígenes del producto — `https://tuthoras.study`, `https://www.tuthoras.study` y `https://tutorias-web.vercel.app` (`docs/plans/2026-12-03-cors-multiorigen/`).
-  - **Causa:** `www` es un origen distinto para CORS y `api/vercel.json` declaraba un único `Access-Control-Allow-Origin`; el preflight lo responde el **edge** de Vercel, así que `Cors__Origins` sola no cambiaba nada (ERR-BE-010 / GOTCHA-017).
-  - **edge:** `api/vercel.json` pasa a **una entrada `headers` por origen** (`has` → `origin` con `eq`), ACAO exacto + `Vary: Origin`; se retira `Access-Control-Allow-Credentials` (la sesión usa `Authorization`, no cookies).
-  - **backend:** nueva `Infrastructure/Configuration/CorsSettings.cs` (normaliza trim/`/` final/dedupe y falla al arrancar con un origen no absoluto `http`/`https` sin ruta); `Program.cs` loguea `[auralearn] CORS N origen(es): …` y avisa si queda vacía fuera de Development. Sin variable: `http://localhost:3000` en Development, vacío en Production.
-  - **docs:** `deploy-guide.md` documenta que un dominio nuevo se sincroniza en **tres** sitios (`Cors__Origins`, `api/vercel.json`, Firebase *Authorized domains*); `infra.instructions.md`, ERR-BE-010 y GOTCHA-017 ampliados.
-  - Testing gate: `dotnet build` 0 warnings, `dotnet test` **308/308** (14 nuevos), `jq . api/vercel.json` válido.
-
-## v0.22.0 — 2026-12-03
-
-- **feat(auth/ui):** identidad visible en el header y paneles con sesiones en rejilla (ADR-018, `docs/plans/2026-12-03-header-auth-sessions-grid/`).
-  - **db:** `users` suma `photo_url` (`varchar(500)`, nullable) con la migración `AddUserPhotoUrl` (solo la columna + rollback manual; se descartaron 24 `UpdateData` de `tutors.subjects` que propuso el scaffolder, mismo drift de ADR-012).
-  - **backend:** el claim `picture` del ID token de Firebase viaja en `ExternalIdentity.PhotoUrl`, saneado en `FirebaseIdTokenValidator` (solo `http`/`https`, ≤500 chars); `AuthService` la persiste en el alta, en la vinculación por email y la refresca si cambió, **sin borrarla** cuando el token no la trae. `AuthResponse.PhotoUrl`; `GET /api/auth/me` pasa a leer de BD (devuelve `email`, `fullName` y `photoUrl` reales).
-  - **frontend:** el header pierde la CTA «Reservar un Tutor» (y `chrome.nav.ctaLabel` sale de `landing-defaults.json`, del seed generado, de `LandingNavDto`, del validador, de `lib/types/landing.ts` y del editor `/admin/landing`). Sin sesión queda un botón **primario** «Iniciar sesión» visible en móvil; con sesión, `UserMenu` (avatar + nombre, rutas por rol y «Cerrar sesión» al final) con cierre por Escape/clic fuera/navegación. Nuevo `use-user-avatar` con prioridad **foto de tutor → foto de Google → iniciales** usando el `Avatar` de base-nova (antes sin uso).
-  - **layout:** `/estudiante/reservas`, `/tutor/sesiones` y `/admin/pagos` pasan de lista vertical a `grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3` con tarjetas `h-full` y acciones al pie; contenedores a `max-w-7xl` alineados con los subnavs. La tarjeta de pagos reorganiza metadatos a 2 columnas y botones en fila.
-  - **fix:** `ProfilePhotoCard` estaba importado pero no renderizado en `/tutor/perfil`: la foto de perfil del tutor no se podía subir desde la UI. Ahora aparece junto a la tarjeta de verificación.
-  - Testing gate: `dotnet build` 0 warnings, `dotnet test` **294/294** (9 nuevos), `npm run lint` 0 errores (8 warnings preexistentes), `tsc --noEmit` limpio, `npm run build` 23 rutas.
-
-## v0.21.0 — 2026-12-02
-
-- **feat(sessions):** cada reserva confirmada obtiene su **reunion de Google Meet**, visible para estudiante y tutor (ADR-017, `docs/plans/2026-12-02-google-meet-sessions/`).
-  - **db:** `reservations` suma `meet_link`, `meet_event_id`, `meet_created_at`, `meet_sync_error` (todas nullable); migración `AddReservationMeetLink` + rollback manual. Se descartaron las 24 `UpdateData` de `tutors.subjects` que propuso el scaffolding (drift conocido, ADR-012).
-  - **backend:** puerto `IMeetingScheduler`, `GoogleCalendarSettings` (opcional; falla si está a medias), `GoogleCalendarMeetingScheduler` (refresh token cacheado, `events.insert?conferenceDataVersion=1&sendUpdates=all` con `hangoutsMeet`, polling del `entryPoint` de video, delete) y `DisabledMeetingScheduler`. `ReservationMeetCoordinator` orquesta en los **dos** caminos a `Confirmed` (monedero y approve del Admin), nunca lanza, es idempotente y persiste `meet_sync_error`. `ReservationDto` suma `MeetLink`/`MeetSyncError`; `POST /api/reservations/{id}/meet` (Admin o tutor dueño) reintenta (409 sin confirmar, 503 sin configurar).
-  - **frontend:** `Reservation.meetLink`, `retryMeetLink()`, `web/lib/sessions.ts` (ventana 15 min antes / 30 después) y `components/sessions/join-session.tsx` con «Unirse a la sesión» (target `_blank`), estados «Aún no abre»/«Finalizada» y «Generar enlace» para el tutor. Integrado en `/estudiante/reservas`, `/tutor/sesiones` y la confirmación del checkout; el copy del placeholder deja de prometer algo que no ocurre.
-  - **decidido:** cuenta de plataforma con refresh token (no OAuth por tutor), creación al confirmar el pago (no al reservar), fallo de Google best-effort con reintento manual, borrado del evento al cancelar y invitación por correo a tutor y estudiante.
-  - Testing gate: `dotnet build` 0 warnings, `dotnet test` **284/284** (18 nuevos), `npm run lint` 0 errores (9 warnings preexistentes), `tsc --noEmit` limpio.
-  - **Pendiente manual:** Fase 0 (spike real del `conferenceData` con la cuenta organizadora) y definir `GoogleCalendar__*` en Vercel — ver `docs/plans/2026-12-02-google-meet-sessions/deploy.md`.
-
-## v0.20.0 — 2026-12-02
-
-- **feat(cms):** la página de inicio pasa a ser **editable desde el panel** (ADR-016, `docs/plans/2026-12-02-landing-cms/`).
-  - **db:** nueva fila única `landing_settings` (`…0002`) con `content text`, `updated_at`, `updated_by_user_id`; migración `AddLandingSettings` (solo crea la tabla + rollback manual). Sin seed: el contenido por defecto vive en `LandingContentDefaults.SeedJson`.
-  - **backend:** `LandingContentDto` tipado por sección + `Sections[]` (el índice es el orden); `LandingContentValidator` (10 claves sin repetir, hero obligatorio, conteos, longitudes, iconos/tonos en listas cerradas, enlaces internos); `LandingContentService`/`LandingContentRepository` con auditoría; `GET /api/landing` (anónimo) y `PUT /api/admin/landing` (Admin, 422 `LANDING_CONTENT_*`).
-  - **frontend:** `web/lib/types/landing.ts`; `web/lib/landing/{defaults,tones,icons,server}.ts`; `use-landing-content` (caché de módulo); 13 componentes de `components/landing/` con props tipadas; `app/page.tsx` async con ISR de **60 s**; editor `/admin/landing` (visibilidad + reordenar, 10 secciones, «Restaurar textos actuales») y entrada «Contenido de inicio» en «Mi Panel».
-  - **decidido:** iconos y tonos se guardan como **claves** (`verified`, `tertiaryFixed`) y se traducen a clases Tailwind literales (JIT; el panel no puede inyectar CSS). «Mostrar reseñas» oculta solo la sección de testimonios.
-  - **scripts:** `web/scripts/export-landing-defaults.mjs` mantiene sincronizado `landing-defaults.json` ↔ `LandingContentDefaults.generated.cs`.
-  - Testing gate: `dotnet build` 0 warnings, `dotnet test` **267/267**, `npm run lint` 0 errores, `tsc --noEmit` limpio, `npm run build` 23 rutas, smoke API+UI verificado.
-
-## v0.19.0 — 2026-12-01
-
-- **feat(reviews):** el estudiante califica (1-5 estrellas + comentario) las sesiones finalizadas y esas reseñas alimentan el rating del tutor (ADR-015).
-  - **Backend:** nueva entidad `Review` + migración `AddReviews` (tabla `reviews`, `ux_reviews_reservation_id` único, `ck_reviews_stars_range`, 3 FKs `Restrict`, rollback manual). `IReviewRepository`/`ReviewRepository` y `ReviewService` con la regla `Completed || Slot.EndAt + 1h`, edición 24 h, `DisplayName` («Mariana C.») calculado en servidor y recomputo idempotente de `tutors.rating`/`tutors.reviews`.
-  - **API:** `ReviewsController` → `POST /api/reviews` (201/400/403/404/409/422), `PUT /api/reviews/{id}`, `GET /api/reviews/mine`, `GET /api/reviews/tutor/{id}` paginado y público.
-  - **Seed:** los 12 tutores pasan de ratings ficticios (4.76-5.00 con 39-201 reseñas) a `0/0`; el catálogo los ordena después de los tutores con reseñas.
-  - **Frontend:** `TutorRating`/`StarRow`, `StarRatingInput`, `ReviewDialog`, hooks `use-tutor-reviews`/`use-my-reviews`; modal «Calificar/Editar reseña» en `/estudiante/reservas` y listado real con «Ver más» en `/tutores/[id]` (elimina la reseña hardcodeada).
-  - **db/docs:** ADR-015, `docs/plans/2026-12-01-tutor-reviews/`, `.ai/CURRENT_STATE.md`, `.ai/ACTIVE_MEMORY.md`.
-  - Testing gate: `dotnet build` 0 warnings, `dotnet test` **253/253**, `npm run lint` 0 errores, `tsc --noEmit` limpio, `npm run build` OK.
-
-## v0.18.0 — 2026-12-01
-
-- **feat(payments):** la plataforma pasa a **mono-moneda (₡ CRC) con SINPE Móvil como único método de pago** (ADR-014).
-  - **Config única:** nuevo `web/lib/payments.ts` con `PLATFORM_CURRENCY`, `PLATFORM_CURRENCY_SYMBOL`, `ENABLED_PAYMENT_METHODS = ["sinpe"]`, `PAYMENT_METHOD_LABELS` y `crcToUsdReference()`. Reemplaza las **4 copias** de `Math.round(priceCrc / 520)` que había en `profile-form`, `step-subjects`, `step-review` y `onboarding-wizard`.
-  - **Header:** eliminado el toggle `CRC ₡ / USD $` (era decorativo: `aria-pressed` fijo, sin estado ni conversión). `components/landing/currency-toggle.tsx` → `site-header.tsx` (el archivo siempre exportó `SiteHeader`); **13 imports** migrados. Eliminados los exports sin consumidores `IconBadge`, `MiniTrustBadge` y `StarGlyph`.
-  - **Checkout:** `PaymentMethodCard` pierde el selector de 3 tabs —sin tarjeta ni IBAN, que solo mostraban «próximamente»— y queda una única tarjeta SINPE Móvil con la marca «Único método disponible».
-  - **UI sin dólares:** retiradas las props `priceUsd` y los textos `~$X USD` de `tutores`, `mentors`, `application-card`, `subject-cards`, `booking-engine`, `order-summary` y las páginas que los pasaban. `booking-engine` deja de listar «Visa / Mastercard» y «Transferencia IBAN».
-  - **Copy:** `rigor`, `steps`, `footer`, `tutor-cta`, `/postular`, `save-action-bar` y `availability-chrome` dejan de prometer tarjeta internacional, IBAN o USD.
-  - **Contrato intacto (deuda explícita):** el API sigue exigiendo `PriceUsd` (`1..100`) en la postulación y en el perfil; el frontend lo envía derivado de `crcToUsdReference()` pero **no lo muestra en ninguna parte**. Retirarlo requiere tocar DTOs, servicios, entidad y migración (fuera de este alcance).
-  - **docs:** ADR-014, `docs/plans/2026-12-01-mono-moneda-sinpe/`, README, `Instrucciones.md`, `CONTEXT_INDEX`, `PROJECT_MAP` y skill `sinpe-payments`.
-  - Testing gate: `npm run lint` 0 errores (9 warnings preexistentes), `tsc --noEmit` limpio, `npm run build` OK.

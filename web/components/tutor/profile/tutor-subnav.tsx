@@ -2,7 +2,7 @@
 
 /**
  * Sub-navegación del panel del tutor (/tutor/*): Perfil · Disponibilidad ·
- * Sesiones · Documentos. Resaltado por ruta activa con usePathname.
+ * Sesiones · Monedero · Documentos. Resaltado por ruta activa con usePathname.
  */
 
 import Link from "next/link";
@@ -13,6 +13,7 @@ const LINKS = [
   { href: "/tutor/perfil", label: "Mi perfil", icon: "badge" },
   { href: "/tutor/disponibilidad", label: "Disponibilidad", icon: "edit_calendar" },
   { href: "/tutor/sesiones", label: "Sesiones", icon: "school" },
+  { href: "/tutor/monedero", label: "Monedero", icon: "account_balance_wallet" },
   { href: "/tutor/documentos", label: "Documentos", icon: "folder_open" },
 ];
 

@@ -38,6 +38,7 @@ const ADMIN_ITEMS: PanelItem[] = [
 const TUTOR_ITEMS: PanelItem[] = [
   { label: "Mi perfil de tutor", href: "/tutor/perfil", icon: "badge" },
   { label: "Mis sesiones", href: "/tutor/sesiones", icon: "school" },
+  { label: "Mi monedero", href: "/tutor/monedero", icon: "account_balance_wallet" },
   { label: "Gestor de disponibilidad", href: "/tutor/disponibilidad", icon: "edit_calendar" },
   { label: "Mis documentos", href: "/tutor/documentos", icon: "folder_open" },
 ];

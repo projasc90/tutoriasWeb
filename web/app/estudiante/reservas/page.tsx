@@ -20,27 +20,11 @@ import { useMyReviews } from "@/hooks/use-my-reviews";
 import { useReservation } from "@/hooks/use-reservation";
 import { useBookingRules } from "@/hooks/use-booking-rules";
 import { BOOKING_RULES_DEFAULTS, createReview, updateReview } from "@/lib/api";
+import { RESERVATION_STATUS_LABEL, RESERVATION_STATUS_TONE } from "@/lib/reservation-status";
 import { canEditReview, canReview } from "@/lib/reviews";
+import { groupSessions } from "@/lib/session-order";
 import { formatCrc, formatSlotEsCr } from "@/lib/time";
-import type { Reservation, ReservationStatus } from "@/lib/api";
-
-const STATUS_LABEL: Record<ReservationStatus, string> = {
-  PendingPayment: "Esperando pago",
-  Confirmed: "Confirmada",
-  Rejected: "Rechazada",
-  Expired: "Expirada",
-  Cancelled: "Cancelada",
-  Completed: "Completada",
-};
-
-const STATUS_TONE: Record<ReservationStatus, string> = {
-  PendingPayment: "bg-tertiary-container text-on-tertiary-container",
-  Confirmed: "bg-primary-container text-on-primary-container",
-  Rejected: "bg-error-container text-on-error-container",
-  Expired: "bg-surface-container-high text-on-surface-variant",
-  Cancelled: "bg-surface-container-high text-on-surface-variant",
-  Completed: "bg-primary-container text-on-primary-container",
-};
+import type { Reservation } from "@/lib/api";
 
 function hoursUntil(isoUtc: string): number {
   return (new Date(isoUtc).getTime() - Date.now()) / 3_600_000;
@@ -73,6 +57,14 @@ export default function StudentReservasPage() {
   const existingReview = useMemo(
     () => (reviewTarget ? byReservation.get(reviewTarget.id) ?? null : null),
     [reviewTarget, byReservation],
+  );
+
+  // Orden de presentación: pendientes de pago, próximas (la más cercana arriba),
+  // anteriores y al final las canceladas/rechazadas/expiradas.
+  const sessions = state.status === "success" ? state.data : null;
+  const groups = useMemo(
+    () => (sessions ? groupSessions(sessions, { role: "student" }) : []),
+    [sessions],
   );
 
   useEffect(() => {
@@ -146,7 +138,7 @@ export default function StudentReservasPage() {
         ) : state.status === "error" ? (
           <p className="text-body-lg text-error">{state.error}</p>
         ) : state.status === "success" && state.data.length === 0 ? (
-          <div className="rounded-xl bg-surface-container-lowest p-12 text-center shadow-sm">
+          <div className="rounded-xl border border-outline-variant bg-surface-container-lowest p-12 text-center">
             <MaterialIcon name="event_available" className="text-[40px] text-on-surface-variant" />
             <p className="mt-2 text-body-md text-on-surface-variant">Aún no tienes reservas.</p>
             <Link href="/tutores" className="mt-4 inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-3 text-on-primary text-label-md font-bold">
@@ -154,95 +146,109 @@ export default function StudentReservasPage() {
             </Link>
           </div>
         ) : state.status === "success" ? (
-          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
-            {state.data.map((r) => {
-              const hrs = hoursUntil(r.startAt);
-              const canCancel = (r.status === "PendingPayment" || r.status === "Confirmed") && hrs > 0;
-              const review = byReservation.get(r.id) ?? null;
-              const reviewable = !review && canReview(r.status, r.endAt);
-              const editable = review !== null && canEditReview(review.createdAt);
-              const cancelPolicy =
-                r.status === "PendingPayment"
-                  ? hrs > 0
-                    ? "Sin pago confirmado: cancelar no genera crédito."
-                    : "La ventana de pago ya venció."
-                  : hrs >= noticeHoras
-                    ? `Cancelación con ≥${noticeHoras} h: el monto vuelve a tu monedero.`
-                    : hrs > 0
-                      ? `Cancelación con <${noticeHoras} h: el tutor ya reservó su tiempo, no hay reembolso.`
-                      : "La sesión ya pasó.";
-              return (
-                <article key={r.id} className="flex h-full flex-col rounded-xl bg-surface-container-lowest p-5 shadow-sm">
-                  <div className="flex flex-wrap items-center gap-3">
-                    <h3 className="text-title-md font-bold text-on-surface">{r.tutorName}</h3>
-                    <span className={`rounded-full px-2.5 py-0.5 text-label-sm font-semibold ${STATUS_TONE[r.status]}`}>
-                      {STATUS_LABEL[r.status]}
-                    </span>
-                  </div>
-                  <p className="mt-1 text-body-md text-on-surface">
-                    {formatSlotEsCr(r.startAt)}
-                  </p>
-                  <p className="font-numeric text-label-md text-on-surface-variant">
-                    Reserva #{r.id.slice(0, 8)} · <span className="text-numeric-table">{formatCrc(r.priceCrc)}</span>
-                  </p>
-                  {r.status === "Rejected" && r.decisionReason && (
-                    <p className="mt-2 text-label-md text-error">Motivo: {r.decisionReason}</p>
-                  )}
-                  {(r.status === "Confirmed" || r.status === "Completed") && r.meetLink && (
-                    <div className="mt-4">
-                      <JoinSession reservation={r} />
-                    </div>
-                  )}
-                  <div className="mt-auto flex flex-wrap gap-2 pt-4">
-                    {r.status === "PendingPayment" && (
-                      <Link href={`/checkout/${r.id}`} className="rounded-lg bg-primary px-4 py-2 text-on-primary text-label-md font-bold hover:bg-on-primary-fixed-variant">
-                        Completar pago
-                      </Link>
-                    )}
-                    {canCancel && (
-                      <button
-                        type="button"
-                        onClick={() => { setConfirmCancel(r); setActionError(null); }}
-                        className="rounded-lg border border-error px-4 py-2 text-error text-label-md font-bold hover:bg-error hover:text-on-error"
-                      >
-                        Cancelar reserva
-                      </button>
-                    )}
-                    {reviewable && (
-                      <button
-                        type="button"
-                        onClick={() => { setReviewTarget(r); setReviewError(null); }}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-tertiary px-4 py-2 text-label-md font-bold text-on-tertiary hover:bg-tertiary/90"
-                      >
-                        <MaterialIcon name="star" className="text-[16px]" />
-                        Calificar sesión
-                      </button>
-                    )}
-                    {editable && (
-                      <button
-                        type="button"
-                        onClick={() => { setReviewTarget(r); setReviewError(null); }}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-primary px-4 py-2 text-label-md font-bold text-primary hover:bg-primary hover:text-on-primary"
-                      >
-                        <MaterialIcon name="edit" className="text-[16px]" />
-                        Editar reseña
-                      </button>
-                    )}
-                  </div>
-                  {review && (
-                    <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg bg-surface-container-low px-3 py-2">
-                      <StarRow stars={review.stars} />
-                      <span className="text-label-sm text-on-surface-variant">
-                        Tu reseña{review.comment ? `: «${review.comment}»` : ""}
-                      </span>
-                    </div>
-                  )}
-                  {canCancel && (
-                    <p className="mt-2 text-label-sm text-on-surface-variant">{cancelPolicy}</p>
-                  )}
-                </article>
-              );
-            })}
+          <div className="space-y-10">
+            {groups.map((group) => (
+              <section key={group.key} aria-labelledby={`group-${group.key}`}>
+                <div className="mb-3 flex items-center gap-2">
+                  <h2 id={`group-${group.key}`} className="text-title-lg font-bold text-on-surface">
+                    {group.title}
+                  </h2>
+                  <span className="rounded-full bg-surface-container-high px-2.5 py-0.5 text-label-sm font-semibold text-on-surface-variant">
+                    {group.items.length}
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+                  {group.items.map((r) => {
+                    const hrs = hoursUntil(r.startAt);
+                    const canCancel = (r.status === "PendingPayment" || r.status === "Confirmed") && hrs > 0;
+                    const review = byReservation.get(r.id) ?? null;
+                    const reviewable = !review && canReview(r.status, r.endAt);
+                    const editable = review !== null && canEditReview(review.createdAt);
+                    const cancelPolicy =
+                      r.status === "PendingPayment"
+                        ? hrs > 0
+                          ? "Sin pago confirmado: cancelar no genera crédito."
+                          : "La ventana de pago ya venció."
+                        : hrs >= noticeHoras
+                          ? `Cancelación con ≥${noticeHoras} h: el monto vuelve a tu monedero.`
+                          : hrs > 0
+                            ? `Cancelación con <${noticeHoras} h: el tutor ya reservó su tiempo, no hay reembolso.`
+                            : "La sesión ya pasó.";
+                    return (
+                      <article key={r.id} className="flex h-full flex-col rounded-xl border border-outline-variant bg-surface-container-lowest p-5">
+                        <div className="flex flex-wrap items-center gap-3">
+                          <h3 className="text-title-md font-bold text-on-surface">{r.tutorName}</h3>
+                          <span className={`rounded-full px-2.5 py-0.5 text-label-sm font-semibold ${RESERVATION_STATUS_TONE[r.status]}`}>
+                            {RESERVATION_STATUS_LABEL[r.status]}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-body-md text-on-surface">
+                          {formatSlotEsCr(r.startAt)}
+                        </p>
+                        <p className="font-numeric text-label-md text-on-surface-variant">
+                          Reserva #{r.id.slice(0, 8)} · <span className="text-numeric-table">{formatCrc(r.priceCrc)}</span>
+                        </p>
+                        {r.status === "Rejected" && r.decisionReason && (
+                          <p className="mt-2 text-label-md text-error">Motivo: {r.decisionReason}</p>
+                        )}
+                        {(r.status === "Confirmed" || r.status === "Completed") && r.meetLink && (
+                          <div className="mt-4">
+                            <JoinSession reservation={r} />
+                          </div>
+                        )}
+                        <div className="mt-auto flex flex-wrap gap-2 pt-4">
+                          {r.status === "PendingPayment" && (
+                            <Link href={`/checkout/${r.id}`} className="rounded-lg bg-primary px-4 py-2 text-on-primary text-label-md font-bold hover:bg-on-primary-fixed-variant">
+                              Completar pago
+                            </Link>
+                          )}
+                          {canCancel && (
+                            <button
+                              type="button"
+                              onClick={() => { setConfirmCancel(r); setActionError(null); }}
+                              className="rounded-lg border border-error px-4 py-2 text-error text-label-md font-bold hover:bg-error hover:text-on-error"
+                            >
+                              Cancelar reserva
+                            </button>
+                          )}
+                          {reviewable && (
+                            <button
+                              type="button"
+                              onClick={() => { setReviewTarget(r); setReviewError(null); }}
+                              className="inline-flex items-center gap-1.5 rounded-lg bg-tertiary px-4 py-2 text-label-md font-bold text-on-tertiary hover:bg-tertiary/90"
+                            >
+                              <MaterialIcon name="star" className="text-[16px]" />
+                              Calificar sesión
+                            </button>
+                          )}
+                          {editable && (
+                            <button
+                              type="button"
+                              onClick={() => { setReviewTarget(r); setReviewError(null); }}
+                              className="inline-flex items-center gap-1.5 rounded-lg border border-primary px-4 py-2 text-label-md font-bold text-primary hover:bg-primary hover:text-on-primary"
+                            >
+                              <MaterialIcon name="edit" className="text-[16px]" />
+                              Editar reseña
+                            </button>
+                          )}
+                        </div>
+                        {review && (
+                          <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg bg-surface-container-low px-3 py-2">
+                            <StarRow stars={review.stars} />
+                            <span className="text-label-sm text-on-surface-variant">
+                              Tu reseña{review.comment ? `: «${review.comment}»` : ""}
+                            </span>
+                          </div>
+                        )}
+                        {canCancel && (
+                          <p className="mt-2 text-label-sm text-on-surface-variant">{cancelPolicy}</p>
+                        )}
+                      </article>
+                    );
+                  })}
+                </div>
+              </section>
+            ))}
           </div>
         ) : null}
       </section>

@@ -68,7 +68,7 @@ export default function StudentMonederoPage() {
       </section>
 
       <section className="mx-auto max-w-4xl space-y-6 px-6 py-10 lg:px-12">
-        <div className="flex items-center gap-4 rounded-xl bg-surface-container-lowest p-6 shadow-sm">
+        <div className="flex items-center gap-4 rounded-xl border border-outline-variant border-l-4 border-l-primary bg-surface-container-lowest p-6">
           <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-primary-fixed text-primary">
             <MaterialIcon name="account_balance_wallet" className="text-[28px]" />
           </div>
@@ -84,7 +84,7 @@ export default function StudentMonederoPage() {
           </div>
         </div>
 
-        <div className="space-y-3 rounded-xl bg-surface-container-lowest p-6 shadow-sm">
+        <div className="space-y-3 rounded-xl border border-outline-variant bg-surface-container-lowest p-6">
           <h2 className="flex items-center gap-2 text-title-md font-bold text-on-surface">
             <MaterialIcon name="info" className="text-[20px] text-primary" />
             ¿Cómo se acredita el saldo?

@@ -10,6 +10,14 @@ maxLines: 70
 Changelog por versión. Clasificación permitida: `feat`, `fix`, `refactor`, `db`, `test`, `docs`.
 > Solo las **4 versiones más recientes**; el histórico (≤ v0.22.1) vive en `.ai/archive/version-changes-historico.md`.
 
+## v0.27.0 — 2026-12-04
+
+- **feat(tutor):** el monedero y las liquidaciones recibidas salen de `/tutor/sesiones` y pasan a una página propia, `/tutor/monedero` (`docs/plans/2026-12-04-session-order-wallet/`). `fetchTutorEarnings` + `openPayoutComprobante(token, id, "tutor")` se mueven sin cambios de contrato; el header de sesiones deja de usar `HeaderMetric` y pasa a un **enlace con el saldo** a la página nueva. Ruta registrada en `tutor-subnav.tsx` y en `TUTOR_ITEMS` de `user-menu.tsx`.
+- **feat(sesiones):** las listas de sesiones se agrupan y ordenan en el cliente con `web/lib/session-order.ts` (`groupSessions`), compartido por tutor y estudiante. Bloques: **Esperando pago** (por `expiresAt` ASC, caducan en 60 min) → **Por cerrar** (solo tutor: `Confirmed` con `endAt` pasado, `endAt` DESC) → **Próximas** (`startAt` ASC) → **Completadas / anteriores** (`endAt` DESC) → **Canceladas y expiradas** al final. Antes el tutor recibía `OrderByDescending(Slot.StartAt)` (la más lejana arriba) y el estudiante por `CreatedAt`. Los `OrderBy` del repositorio se conservan: el API no cambia.
+- **refactor(ui):** los mapas de estado se centralizan en `web/lib/reservation-status.ts` (`RESERVATION_STATUS_LABEL` / `RESERVATION_STATUS_TONE`). El tutor usaba un ternario inline con **todos** los badges en gris y `Rejected` cayendo en el `else`; ahora coincide con el estudiante.
+- **style(saldos):** las cards de saldo pasan de relleno a **fondo neutro con borde de color**. `EarningsCard` se extrae a `web/components/tutor/earnings-card.tsx`: `border border-outline-variant border-l-4` + acento `border-l-primary` / `border-l-success` / `border-l-on-surface-variant`, icono en badge tonal y valor con `font-numeric`; sin `shadow-*`. La card del estudiante (`/estudiante/monedero`) aplica el mismo criterio con `border-l-primary`.
+- Testing gate: `npm run lint` **0 errores** (8 warnings previos), `tsc --noEmit` limpio, `npm run build` OK (**26 rutas**, `/tutor/monedero` estática). Sin cambios en `api/`: el gate backend no aplica.
+
 ## v0.26.1 — 2026-12-04
 
 - **fix(slots):** `OutOfMemoryException` en producción al listar el catálogo (`GET /api/tutors`, anónimo). El bucle de `SlotGenerationService.GenerateSlots` era `while (slotStart.AddHours(1) <= franja.EndLocal)` sobre `TimeOnly`; `AddHours` **envuelve** a las 24 h (`23:00 + 1 h == 00:00`), así que con `EndLocal = 23:00` no terminaba nunca. `AvailabilityService` acepta esa franja (horario nocturno normal), de modo que el fallo era alcanzable desde el panel del tutor. `docs/plans/2026-12-04-slot-generation-oom/`, **ERR-BE-014**, **GOTCHA-039**.

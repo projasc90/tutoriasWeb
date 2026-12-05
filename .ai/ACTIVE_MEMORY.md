@@ -9,7 +9,38 @@ maxLines: 120
 
 > Máximo 5 entradas. La más reciente arriba con detalle; las anteriores en tabla compacta.
 
-## Sprint actual — OOM en el catálogo por `TimeOnly.AddHours` (0.26.1)
+## Sprint actual — Monedero del tutor + orden de sesiones (0.27.0)
+
+**Periodo:** 2026-12-04 · **frontend 0.27.0** · `docs/plans/2026-12-04-session-order-wallet/`
+
+### Qué motivó el cambio
+- El tutor veía sus sesiones con `OrderByDescending(Slot.StartAt)`: la **más lejana** arriba, las
+  canceladas mezcladas y las pasadas al final sin criterio. El estudiante se ordenaba por
+  `CreatedAt`, así que ambos roles veían órdenes distintos e incoherentes entre sí.
+- El monedero y las liquidaciones vivían **incrustados** en `/tutor/sesiones`, compitiendo con la
+  lista de sesiones, sin una entrada propia en el menú.
+- Las cards de saldo eran bloques rellenos (`bg-primary` / `bg-success` / `bg-inverse-surface`)
+  con texto blanco: mucho peso visual para un dato de consulta.
+
+### Hecho
+- **`web/lib/session-order.ts`** → `groupSessions(sessions, { role, now })`: agrupa y ordena sin
+  mutar el array y descarta grupos vacíos. Orden: `pendingPayment` (`expiresAt` ASC) → `toClose`
+  (solo tutor, `endAt` DESC) → `upcoming` (`startAt` ASC) → `past` (`endAt` DESC) → `closed`
+  (al final). Un `PendingPayment` con la ventana vencida cae en `closed` (la expiración es
+  perezosa: puede no haberse barrido en BD). El `now` se inyecta para poder probarlo.
+- **`web/lib/reservation-status.ts`**: etiquetas y tonos compartidos; elimina el ternario inline
+  del tutor donde `Rejected` caía en el `else`.
+- **`/tutor/monedero`** (ruta nueva): `fetchTutorEarnings` + «Liquidaciones recibidas» con
+  `openPayoutComprobante(..., "tutor")`. `/tutor/sesiones` queda solo con sesiones y su header
+  enlaza al monedero con el saldo.
+- **`EarningsCard`** extraída a `components/tutor/earnings-card.tsx` con estilo **solo borde**
+  (`border-l-4` acentuado, sin sombra).
+
+### Pendiente
+- Revisión visual manual con un tutor real y un estudiante real (no hay runner de tests en `web/`).
+- Si se quiere cubrir `groupSessions` con tests unitarios hace falta introducir Vitest (ADR aparte).
+
+## Sprint anterior — OOM en el catálogo por `TimeOnly.AddHours` (0.26.1)
 
 **Periodo:** 2026-12-04 · **frontend 0.26.1** · **ERR-BE-014 / GOTCHA-039** · `docs/plans/2026-12-04-slot-generation-oom/`
 

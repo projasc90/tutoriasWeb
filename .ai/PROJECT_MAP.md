@@ -46,9 +46,10 @@ tutoriasWeb/  (monorepo raíz)
     │   ├── tutores/[id]/page.tsx  # Perfil + motor de reserva + listado real de reseñas (paginado)
     │   ├── checkout/[id]/page.tsx # Checkout SINPE (polling 3 s, formulario comprobante)
     │   ├── mis-tutorias/page.tsx  # Panel estudiante: reservas, monedero, cancelar/reprogramar
-    │   ├── tutor/sesiones/page.tsx       # Panel tutor: completar sesiones (liquidación)
+    │   ├── tutor/sesiones/page.tsx       # Panel tutor: sesiones agrupadas (por pagar/próximas/completadas/canceladas)
+    │   ├── tutor/monedero/page.tsx       # Monedero del tutor: saldo, devengado, girado y liquidaciones recibidas
     │   ├── tutor/disponibilidad/page.tsx # Editor de franjas semanales (PUT)
-    │   ├── tutor/layout.tsx      # Layout /tutor/*: SiteHeader + TutorSubnav (Perfil·Disponibilidad·Sesiones)
+    │   ├── tutor/layout.tsx      # Layout /tutor/*: SiteHeader + TutorSubnav (Perfil·Disponibilidad·Sesiones·Monedero)
     │   ├── tutor/page.tsx        # Índice /tutor → redirect a /tutor/perfil
     │   ├── tutor/perfil/page.tsx # Mi perfil de tutor: datos de alta + estado de verificación
     │   ├── tutores/[id]/page.tsx     # Perfil + motor de reserva (1-4 horas continuas, un solo pago)

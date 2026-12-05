@@ -61,11 +61,12 @@ function HeroShowcase({ showcase }: { showcase: LandingHero["showcase"] }) {
   const showSessionCard = showcase.showSessionCard ?? true;
   const imagePath = showcase.imagePath ?? null;
 
-  // Ruta del storage → endpoint público del API; URL absoluta → tal cual.
+  // Ruta del storage → endpoint público del API (versionado por la propia ruta
+  // para que reemplazar la imagen invalide la caché); URL absoluta → tal cual.
   const imageSrc = imagePath
     ? /^https?:\/\//i.test(imagePath)
       ? imagePath
-      : `${process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5037"}/api/landing/hero-image`
+      : `${process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5037"}/api/landing/hero-image?v=${encodeURIComponent(imagePath)}`
     : null;
 
   return (

@@ -5,12 +5,12 @@
  * instituciones y pilares de excelencia.
  */
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { MaterialIcon } from "@/components/material-icon";
 import { IconPicker, KeySelect } from "./icon-picker";
 import { EditorCard, ItemList, StringListField, TextField, ToggleField } from "./fields";
 import { INSTITUTION_TONE_OPTIONS } from "@/lib/landing/tones";
-import { uploadLandingHeroImage } from "@/lib/api";
+import { landingHeroImageUrl, uploadLandingHeroImage } from "@/lib/api";
 import type { LandingHero, LandingRigor, LandingTrustStrip } from "@/lib/types/landing";
 
 /** Tipos aceptados por la whitelist del blob y el validador del API. */
@@ -36,15 +36,30 @@ export function HeroEditor({
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [imageError, setImageError] = useState<string | null>(null);
+  /**
+   * Vista previa inmediata del archivo recién subido. La ruta del storage aún no
+   * está en el documento guardado, así que el endpoint público devolvería 404
+   * hasta guardar: sin esto el Admin creía que la subida había fallado.
+   */
+  const [localPreview, setLocalPreview] = useState<string | null>(null);
+
+  // Libera el object URL anterior al reemplazarlo o al desmontar.
+  useEffect(() => {
+    return () => {
+      if (localPreview) URL.revokeObjectURL(localPreview);
+    };
+  }, [localPreview]);
 
   const imagePath = hero.showcase.imagePath ?? null;
-  // Si el Admin pegó una URL externa, el preview apunta al origen remoto; si es
-  // una ruta del storage, al endpoint público que la sirve.
-  const previewSrc = imagePath
-    ? /^https?:\/\//i.test(imagePath)
-      ? imagePath
-      : `${process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5037"}/api/landing/hero-image`
-    : null;
+  // Prioridad: archivo recién subido → URL externa → endpoint que sirve la
+  // imagen vigente del documento.
+  const previewSrc = localPreview
+    ? localPreview
+    : imagePath
+      ? /^https?:\/\//i.test(imagePath)
+        ? imagePath
+        : landingHeroImageUrl(imagePath)
+      : null;
 
   const handleFile = async (file: File | null) => {
     setImageError(null);
@@ -69,6 +84,7 @@ export function HeroEditor({
       return;
     }
 
+    setLocalPreview(URL.createObjectURL(file));
     setShowcase({ imagePath: result.data.storagePath });
     // Permite volver a elegir el mismo archivo (el input conserva el valor).
     if (inputRef.current) inputRef.current.value = "";
@@ -145,7 +161,13 @@ export function HeroEditor({
             {imagePath ? (
               <button
                 type="button"
-                onClick={() => setShowcase({ imagePath: null })}
+                onClick={() => {
+                  if (localPreview) {
+                    URL.revokeObjectURL(localPreview);
+                    setLocalPreview(null);
+                  }
+                  setShowcase({ imagePath: null });
+                }}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-outline-variant px-4 py-2 text-label-md font-semibold text-on-surface hover:bg-surface-container-low"
               >
                 <MaterialIcon name="delete" className="text-[18px]" />
@@ -157,6 +179,11 @@ export function HeroEditor({
           <p className="text-label-sm text-on-surface-variant">
             JPEG, PNG o WebP de hasta 5 MB. La imagen es pública (se ve en la portada).
           </p>
+          {localPreview ? (
+            <p className="text-label-sm font-semibold text-primary">
+              Imagen subida. Pulsa «Guardar cambios» para publicarla en la portada.
+            </p>
+          ) : null}
           {imageError ? (
             <p role="alert" className="text-label-md text-error">{imageError}</p>
           ) : null}

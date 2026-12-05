@@ -2407,9 +2407,16 @@ export async function updateLandingContent(
 
 // ── Imagen del recuadro del hero ────────────────────────────────
 
-/** Ruta pública de la imagen vigente del hero (la sirve el API, sin auth). */
-export function landingHeroImageUrl(): string {
-  return `${BASE_URL}/api/landing/hero-image`;
+/**
+ * Ruta pública de la imagen vigente del hero (la sirve el API, sin auth).
+ *
+ * `version` (normalmente la ruta del storage) se añade como query para
+ * invalidar la caché del navegador y del `[ResponseCache]` del API cuando el
+ * Admin reemplaza la imagen.
+ */
+export function landingHeroImageUrl(version?: string | null): string {
+  const base = `${BASE_URL}/api/landing/hero-image`;
+  return version ? `${base}?v=${encodeURIComponent(version)}` : base;
 }
 
 /**

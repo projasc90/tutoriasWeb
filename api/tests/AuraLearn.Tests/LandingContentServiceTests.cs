@@ -524,4 +524,50 @@ public class LandingContentServiceTests
         var fieldError = Assert.Single(result.Errors!);
         Assert.Equal("hero.showcase.imagePath", fieldError.Property);
     }
+
+    [Theory]
+    [InlineData("a1b2c3d4e5f60718293a4b5c6d7e8f90/landing/hero.png")]
+    [InlineData("a1b2c3d4e5f60718293a4b5c6d7e8f90/landing/foto.webp")]
+    [InlineData("/api/landing/hero-image")]
+    [InlineData("https://cdn.example.com/hero.jpg")]
+    public async Task Update_acepta_la_ruta_que_devuelve_el_storage_al_subir_la_imagen(string imagePath)
+    {
+        // Regresión: la ruta del storage es «{guid:N}/landing/{archivo}», SIN
+        // barra inicial. Se validaba con la regla de enlaces y se rechazaba, así
+        // que una imagen recién subida no se podía guardar nunca.
+        var content = LandingContentJson.Defaults(DateTime.MinValue);
+        var withImage = content with
+        {
+            Hero = content.Hero with
+            {
+                Showcase = content.Hero.Showcase with { ImagePath = imagePath },
+            },
+        };
+
+        var result = await _service.UpdateAsync(withImage, Guid.NewGuid(), default);
+
+        Assert.False(result.IsInvalid, result.ErrorMessage);
+    }
+
+    [Theory]
+    [InlineData("a1b2c3d4e5f60718293a4b5c6d7e8f90/comprobante/recibo.png")]
+    [InlineData("../landing/hero.png")]
+    [InlineData("landing/hero.png")]
+    [InlineData("a1b2c3d4e5f60718293a4b5c6d7e8f90/landing/sub/hero.png")]
+    public async Task Update_rechaza_una_ruta_de_imagen_que_no_es_de_la_categoria_landing(string imagePath)
+    {
+        var content = LandingContentJson.Defaults(DateTime.MinValue);
+        var bad = content with
+        {
+            Hero = content.Hero with
+            {
+                Showcase = content.Hero.Showcase with { ImagePath = imagePath },
+            },
+        };
+
+        var result = await _service.UpdateAsync(bad, Guid.NewGuid(), default);
+
+        Assert.True(result.IsInvalid);
+        Assert.Equal(LandingContentErrors.InvalidHref, result.ErrorCode);
+    }
 }

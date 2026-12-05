@@ -605,20 +605,46 @@ public class LandingContentValidator : AbstractValidator<LandingContentDto>
     }
 
     /// <summary>
-    /// Imagen del recuadro del hero: vacía (sin imagen), ruta de storage relativa
+    /// Imagen del recuadro del hero: vacía (sin imagen), ruta del almacenamiento
     /// o URL absoluta http(s). Cualquier otro esquema se rechaza antes de
     /// persistirlo, porque el valor acaba en un <c>src</c> del navegador.
+    ///
+    /// La ruta que devuelve <see cref="Interfaces.IFileStorage.SaveLandingImageAsync"/>
+    /// es <c>{ownerId:N}/landing/{archivo}</c>: **sin barra inicial**, por eso no
+    /// puede validarse con <see cref="IsAllowedNavHref"/> (que exige «/», «#» o
+    /// http). Ese desajuste hacía que una imagen recién subida se rechazara al
+    /// guardar con el mensaje de «URL».
     /// </summary>
     private static void EnsureLandingImage(
         ValidationContext<LandingContentDto> ctx, string property, string? imagePath)
     {
         if (string.IsNullOrWhiteSpace(imagePath)) return;
 
-        if (imagePath.Length > MaxUrl || !IsAllowedNavHref(imagePath))
+        if (imagePath.Length > MaxUrl || !IsAllowedImagePath(imagePath))
         {
             Fail(ctx, property, LandingContentErrors.InvalidHref,
-                "La imagen debe ser una ruta del almacenamiento («/…») o una URL https://…");
+                "La imagen debe subirse desde un archivo (JPEG, PNG o WebP) o ser una URL https://…");
         }
+    }
+
+    /// <summary>URL absoluta http(s), ruta interna o ruta de storage de la categoría <c>landing</c>.</summary>
+    private static bool IsAllowedImagePath(string imagePath)
+    {
+        if (imagePath.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
+            || imagePath.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
+            return true;
+
+        // Ruta interna servida por el propio sitio.
+        if (imagePath.StartsWith('/'))
+            return !imagePath.StartsWith("//", StringComparison.Ordinal)
+                && !imagePath.Contains("://", StringComparison.Ordinal);
+
+        // Ruta relativa del storage: {ownerId:N}/landing/{archivo}.{ext}
+        var segments = imagePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        return segments.Length == 3
+            && segments[0].Length == 32
+            && segments[0].All(char.IsAsciiHexDigit)
+            && segments[1] == LandingImageService.Category;
     }
 
     private static void FailCount(ValidationContext<LandingContentDto> ctx, string property, string message) =>

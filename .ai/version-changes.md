@@ -10,6 +10,15 @@ maxLines: 70
 Changelog por versión. Clasificación permitida: `feat`, `fix`, `refactor`, `db`, `test`, `docs`.
 > Solo las **4 versiones más recientes**; el histórico (≤ v0.22.1) vive en `.ai/archive/version-changes-historico.md`.
 
+## v0.28.2 — 2026-12-05
+
+- **fix(cms):** la imagen del recuadro del hero no se podía publicar aunque la subida terminara bien (**GOTCHA-043/044**, `docs/plans/2026-12-05-landing-save-consistency/`).
+  - **Causa:** `IFileStorage.SaveLandingImageAsync` devuelve `{ownerId:N}/landing/{archivo}` **sin barra inicial**, pero `EnsureLandingImage` lo validaba con `IsAllowedNavHref`, que solo acepta `/…`, `#…` o `http(s)://…`. Una imagen recién subida se rechazaba **siempre** al guardar, con un mensaje que parecía pedir una URL.
+  - **fix(validador):** nuevo `IsAllowedImagePath` con las tres formas válidas: URL `http(s)`, ruta interna `/…` y ruta relativa del storage con categoría `landing` (`{32 hex}/landing/{archivo}`). Cubierto con dos `[Theory]` (4 rutas aceptadas / 4 rechazadas, incluidas `comprobante`, `../` y subcarpetas).
+  - **fix(preview):** tras subir, la vista previa usaba el endpoint público, que lee la imagen **vigente del documento guardado**; como aún no se había guardado, devolvía 404 y parecía un fallo de subida. Ahora se muestra un `URL.createObjectURL(file)` inmediato (liberado al reemplazar o desmontar) con el aviso «Imagen subida. Pulsa Guardar cambios».
+  - **fix(caché):** `landingHeroImageUrl(version)` y el `<img>` de la portada añaden `?v=<ruta>` para invalidar la caché del navegador y del `[ResponseCache]` al reemplazar la imagen.
+  - Testing gate: `dotnet test` **413/413** (8 nuevos), `npm run lint` 0 errores, `tsc` limpio, `npm run build` OK (26 rutas).
+
 ## v0.28.1 — 2026-12-05
 
 - **fix(cms):** el editor de contenido perdía cambios y rechazaba enlaces intactos (`docs/plans/2026-12-05-landing-save-consistency/`, **GOTCHA-040/041/042**).

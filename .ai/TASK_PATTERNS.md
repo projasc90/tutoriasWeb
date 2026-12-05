@@ -371,3 +371,32 @@ Formato: **Contexto → Error observado → Causa → Solución → Aprendido en
   que el tamaño y el tipo reales coincidan, y que la ruta cuelgue del usuario autenticado (mismo
   patrón que la foto del tutor). Aplicado a la imagen del hero en `LandingImageService.ConfirmAsync`.
 - **Aprendido en:** 2026-12-05 (fix `2026-12-05-landing-save-consistency`).
+
+## GOTCHA-043 — Validar una ruta de storage con la regla de enlaces la rechaza siempre
+
+- **Contexto:** campos que guardan una **ruta de storage** (`{ownerId:N}/categoria/archivo.ext`)
+  y que pasan por un validador pensado para enlaces de navegación.
+- **Error observado:** el Admin subía la imagen del hero, la subida terminaba bien y al guardar
+  aparecía «la imagen debe ser una ruta del almacenamiento («/…») o una URL https://…», como si
+  pidiera una URL. Nunca se podía publicar una imagen subida desde archivo.
+- **Causa:** `IFileStorage.SaveLandingImageAsync` devuelve `{guid:N}/landing/{archivo}` **sin barra
+  inicial**, mientras que `IsAllowedNavHref` solo acepta `/…`, `#…` o `http(s)://…`; la ruta real
+  no cumple ninguna y se rechaza siempre. El mensaje culpaba al usuario de no usar una URL.
+- **Solución:** validador propio (`IsAllowedImagePath`) que reconoce **tres** formas: URL http(s),
+  ruta interna servida por el sitio (`/…`) y ruta relativa del storage con la categoría correcta
+  (`{32 hex}/landing/{archivo}`). Nunca reutilizar la regla de `href` para valores que no son
+  enlaces. Regresión cubierta con `[Theory]` sobre la ruta real del storage.
+- **Aprendido en:** 2026-12-05 (fix de la imagen del recuadro del hero).
+
+## GOTCHA-044 — La vista previa de un archivo recién subido no puede depender del documento guardado
+
+- **Contexto:** editores que suben un archivo y guardan solo la **referencia** en un documento que
+  se persiste aparte (botón «Guardar cambios»).
+- **Error observado:** tras subir la imagen del hero, el recuadro de vista previa quedaba roto y
+  parecía que la subida había fallado, aunque la ruta ya estaba en el estado del formulario.
+- **Causa:** la vista previa pedía el endpoint público, que lee la imagen **vigente del documento
+  guardado**; como el documento aún no se había guardado, no había nada que servir.
+- **Solución:** `URL.createObjectURL(file)` como vista previa inmediata (liberándolo al reemplazar o
+  desmontar) y un aviso «Imagen subida. Pulsa Guardar cambios». Versionar la URL del endpoint por
+  la ruta del storage (`?v=`) para invalidar su caché al reemplazar.
+- **Aprendido en:** 2026-12-05 (fix de la imagen del recuadro del hero).

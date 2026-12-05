@@ -327,3 +327,47 @@ Formato: **Contexto → Error observado → Causa → Solución → Aprendido en
   no en el `TimeOnly`. Criterios de negocio compartidos → función estática testeable
   (`SlotGenerationService.IsInsideAvailability`), no lógica duplicada en el repositorio.
 - **Aprendido en:** 2026-12-04 (incidente `ERR-BE-014`, plan `2026-12-04-slot-generation-oom`).
+
+## GOTCHA-040 — Un editor con `setState({ ...props, x })` dentro de un helper de render pierde cambios
+
+- **Contexto:** editores grandes que delegan el formulario a una función (`renderEditor(content,
+  setContent, active)`) en lugar de a un componente, con editores hijos que reciben
+  `onChange={(x) => setContent({ ...content, x })}`.
+- **Error observado:** en `/admin/landing`, editar un bloque descartaba lo escrito en otro, y al
+  cambiar de sección el formulario **volvía a los textos anteriores**. Además el `PUT` fallaba con
+  un enlace inválido que el usuario nunca tocó, porque el documento enviado mezclaba versiones.
+- **Causa:** el helper devuelve elementos con closures que capturan el `content` del render en que
+  se **invocó** la función. Como el árbol no se recrea por identidad de componente, esos `onChange`
+  escriben sobre una copia obsoleta del documento y pisan lo demás.
+- **Solución:** `setState` **funcional** en todos los handlers (`setContent(prev => ({ ...prev, x }))`)
+  y convertir el helper en un componente React real para que React gestione los closures. Regla
+  general: nunca cerrar sobre el estado al escribir; derivar siempre de `prev`.
+- **Aprendido en:** 2026-12-05 (fix `2026-12-05-landing-save-consistency`).
+
+## GOTCHA-041 — `fetch` del editor cacheado + caché de módulo = «el menú no cambia»
+
+- **Contexto:** documentos de contenido compartidos entre el panel de admin y el sitio público
+  (`GET /api/landing` consumido por `fetchLandingContent`, `useLandingContent` y la portada ISR).
+- **Error observado:** tras guardar, el header y el pie de las demás páginas seguían mostrando el
+  contenido anterior; recargar el editor mostraba datos viejos.
+- **Causa:** tres cachés en serie sin invalidación: la de `fetch` de Next (sin `cache: "no-store"`),
+  la variable de módulo `cached` de `useLandingContent` (nadie la resetea) y el ISR de 60 s de la
+  portada (intencional).
+- **Solución:** `no-store` en el GET del **editor**; llamar `refresh()` del hook compartido tras un
+  guardado correcto; dejar el ISR (`LANDING_REVALIDATE_SECONDS`) solo para la portada pública.
+  Regla: si un documento se edita y se consume en otro árbol de React, el guardado debe invalidar
+  la caché del consumidor.
+- **Aprendido en:** 2026-12-05 (fix `2026-12-05-landing-save-consistency`).
+
+## GOTCHA-042 — Subida directa al store: la ruta devuelta no prueba que el archivo exista
+
+- **Contexto:** subidas cliente→Blob con token firmado (`app/api/blob/upload`) donde el API solo
+  recibe la referencia después.
+- **Error observado:** se persistía `imagePath` y la imagen no se servía (store privado o subida
+  interrumpida), sin ningún error visible al guardar.
+- **Causa:** el SDK del cliente devuelve el `pathname` sin confirmación del servidor; solo la
+  whitelist MIME/tamaño del token protege la escritura, no la existencia ni el tamaño real.
+- **Solución:** endpoint `attach` (`POST .../attach`) que llama a `IFileStorage.GetInfoAsync` y exige
+  que el tamaño y el tipo reales coincidan, y que la ruta cuelgue del usuario autenticado (mismo
+  patrón que la foto del tutor). Aplicado a la imagen del hero en `LandingImageService.ConfirmAsync`.
+- **Aprendido en:** 2026-12-05 (fix `2026-12-05-landing-save-consistency`).

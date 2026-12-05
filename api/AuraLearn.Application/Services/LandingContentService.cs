@@ -40,9 +40,12 @@ public class LandingContentService(
         var validation = validator.Validate(WithBlanks(request));
         if (!validation.IsValid)
         {
-            var failure = validation.Errors[0];
-            return LandingContentResult.Invalid(
-                failure.ErrorCode ?? LandingContentErrors.Invalid, failure.ErrorMessage);
+            return LandingContentResult.Invalid(validation.Errors
+                .Select(error => new LandingFieldError(
+                    error.PropertyName,
+                    error.ErrorCode ?? LandingContentErrors.Invalid,
+                    error.ErrorMessage))
+                .ToList());
         }
 
         var now = DateTime.UtcNow;
@@ -124,14 +127,29 @@ public class LandingContentService(
 }
 
 /// <summary>Resultado tipado de la edición del contenido de la landing.</summary>
+/// <param name="Errors">
+/// Todas las violaciones, cada una con el campo culpable (<c>chrome.nav.items[2]</c>,
+/// <c>hero.showcase.imagePath</c>…). Antes solo se devolvía la primera, así que un
+/// error de la imagen se reportaba con el mensaje genérico de enlaces.
+/// </param>
 public record LandingContentResult(
     bool IsInvalid,
     string? ErrorCode = null,
     string? ErrorMessage = null,
-    LandingContentDto? Value = null)
+    LandingContentDto? Value = null,
+    IReadOnlyList<LandingFieldError>? Errors = null)
 {
     public static LandingContentResult Ok(LandingContentDto value) => new(false, null, null, value);
 
     public static LandingContentResult Invalid(string? code = null, string? message = null) =>
         new(true, code ?? LandingContentErrors.Invalid, message ?? "Contenido de la landing inválido.");
+
+    public static LandingContentResult Invalid(IReadOnlyList<LandingFieldError> errors)
+    {
+        var first = errors[0];
+        return new(true, first.Code, first.Message, null, errors);
+    }
 }
+
+/// <summary>Una violación de validación con el campo que la provoca.</summary>
+public record LandingFieldError(string Property, string Code, string Message);

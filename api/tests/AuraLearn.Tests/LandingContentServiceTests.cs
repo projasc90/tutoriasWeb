@@ -469,4 +469,59 @@ public class LandingContentServiceTests
 
         Assert.False(result.IsInvalid);
     }
+
+    // ── Reporte de errores: todos, con su campo ──────────────────────
+
+    [Fact]
+    public async Task Update_devuelve_todos_los_errores_con_el_campo_que_los_provoca()
+    {
+        // Dos enlaces inválidos en lugares distintos: antes solo se reportaba el
+        // primero y con un mensaje genérico.
+        var content = LandingContentJson.Defaults(DateTime.MinValue);
+        var broken = content with
+        {
+            Chrome = content.Chrome with
+            {
+                Nav = content.Chrome.Nav with
+                {
+                    Items = [new LandingNavItemDto("Malo", "javascript:alert(1)")],
+                },
+                Footer = content.Chrome.Footer with
+                {
+                    Columns =
+                    [
+                        new LandingFooterColumnDto("Columna", [new LandingLinkDto("Malo", "//evil.test")]),
+                    ],
+                },
+            },
+        };
+
+        var result = await _service.UpdateAsync(broken, Guid.NewGuid(), default);
+
+        Assert.True(result.IsInvalid);
+        Assert.NotNull(result.Errors);
+        Assert.True(result.Errors!.Count >= 2);
+        Assert.Contains(result.Errors, e => e.Property == "chrome.nav.items");
+        Assert.Contains(result.Errors, e => e.Property == "chrome.footer.columns[0].links");
+        Assert.All(result.Errors, e => Assert.Equal(LandingContentErrors.InvalidHref, e.Code));
+    }
+
+    [Fact]
+    public async Task Update_el_error_de_la_imagen_apunta_al_campo_de_la_imagen_no_a_los_enlaces()
+    {
+        var content = LandingContentJson.Defaults(DateTime.MinValue);
+        var broken = content with
+        {
+            Hero = content.Hero with
+            {
+                Showcase = content.Hero.Showcase with { ImagePath = "javascript:alert(1)" },
+            },
+        };
+
+        var result = await _service.UpdateAsync(broken, Guid.NewGuid(), default);
+
+        Assert.True(result.IsInvalid);
+        var fieldError = Assert.Single(result.Errors!);
+        Assert.Equal("hero.showcase.imagePath", fieldError.Property);
+    }
 }

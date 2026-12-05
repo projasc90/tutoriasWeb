@@ -135,4 +135,71 @@ public class LandingImageServiceTests
         Assert.False(result.IsInvalid);
         Assert.Equal("ruta/landing/hero.png", result.StoragePath);
     }
+
+    // ── Confirmación de una subida directa (ADR-009) ─────────────────
+
+    [Fact]
+    public async Task Confirm_acepta_un_blob_que_existe_con_el_tamano_declarado()
+    {
+        var adminId = Guid.NewGuid();
+        var path = $"{adminId:N}/landing/hero.png";
+        _storage.GetInfoAsync(path, Arg.Any<CancellationToken>())
+            .Returns(new StoredFileInfo(2048, "image/png"));
+
+        var result = await _service.ConfirmAsync(adminId, path, 2048, "image/png", default);
+
+        Assert.False(result.IsInvalid);
+        Assert.Equal(path, result.StoragePath);
+    }
+
+    [Fact]
+    public async Task Confirm_rechaza_un_blob_que_no_existe_en_el_store()
+    {
+        var adminId = Guid.NewGuid();
+        var path = $"{adminId:N}/landing/hero.png";
+        // Store privado o subida interrumpida: la ruta no resuelve.
+        _storage.GetInfoAsync(path, Arg.Any<CancellationToken>()).Returns((StoredFileInfo?)null);
+
+        var result = await _service.ConfirmAsync(adminId, path, 2048, "image/png", default);
+
+        Assert.True(result.IsInvalid);
+    }
+
+    [Fact]
+    public async Task Confirm_rechaza_una_ruta_de_otro_usuario()
+    {
+        var adminId = Guid.NewGuid();
+        var path = $"{Guid.NewGuid():N}/landing/hero.png";
+
+        var result = await _service.ConfirmAsync(adminId, path, 2048, "image/png", default);
+
+        Assert.True(result.IsInvalid);
+        await _storage.DidNotReceive().GetInfoAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Confirm_rechaza_un_blob_con_tamano_distinto_al_declarado()
+    {
+        var adminId = Guid.NewGuid();
+        var path = $"{adminId:N}/landing/hero.png";
+        _storage.GetInfoAsync(path, Arg.Any<CancellationToken>())
+            .Returns(new StoredFileInfo(999_999, "image/png"));
+
+        var result = await _service.ConfirmAsync(adminId, path, 2048, "image/png", default);
+
+        Assert.True(result.IsInvalid);
+    }
+
+    [Fact]
+    public async Task Confirm_rechaza_un_blob_que_no_es_imagen()
+    {
+        var adminId = Guid.NewGuid();
+        var path = $"{adminId:N}/landing/hero.pdf";
+        _storage.GetInfoAsync(path, Arg.Any<CancellationToken>())
+            .Returns(new StoredFileInfo(2048, "application/pdf"));
+
+        var result = await _service.ConfirmAsync(adminId, path, 2048, "application/pdf", default);
+
+        Assert.True(result.IsInvalid);
+    }
 }

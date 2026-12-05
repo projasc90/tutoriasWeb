@@ -50,6 +50,41 @@ public class LandingImageService(IFileStorage storage, ILandingContentRepository
     }
 
     /// <summary>
+    /// Confirma una subida directa desde el navegador (ADR-009): el archivo ya
+    /// está en el store y aquí solo se valida que exista de verdad, con el
+    /// tamaño y tipo reales.
+    ///
+    /// Sin esta comprobación se persistía una ruta que podía no existir (store
+    /// privado, token sin permiso o subida interrumpida) y el recuadro del hero
+    /// fallaba al servirla, sin ningún error visible al guardar.
+    /// </summary>
+    public async Task<LandingImageResult> ConfirmAsync(
+        Guid adminUserId, string storagePath, long sizeBytes, string contentType, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(storagePath)) return LandingImageResult.Invalid();
+        if (!OwnsPath(adminUserId, storagePath)) return LandingImageResult.Invalid();
+        if (sizeBytes <= 0 || sizeBytes > MaxSizeBytes) return LandingImageResult.Invalid();
+
+        var info = await storage.GetInfoAsync(storagePath, ct);
+        if (info is null || info.SizeBytes != sizeBytes || !IsImageContentType(info.ContentType))
+            return LandingImageResult.Invalid();
+
+        return LandingImageResult.Uploaded(storagePath);
+    }
+
+    /// <summary>Ruta relativa que cuelga del Admin que la subió (o URL externa).</summary>
+    public static bool OwnsPath(Guid adminUserId, string? imagePath)
+    {
+        if (string.IsNullOrWhiteSpace(imagePath)) return false;
+        if (IsExternalUrl(imagePath)) return false;
+
+        return imagePath.StartsWith($"{adminUserId:N}/{Category}/", StringComparison.Ordinal);
+    }
+
+    private static bool IsImageContentType(string contentType) =>
+        contentType is "image/jpeg" or "image/png" or "image/webp";
+
+    /// <summary>
     /// Imagen vigente del recuadro. Devuelve <c>null</c> cuando el documento no
     /// tiene imagen, cuando apunta a una URL externa (la sirve el origen remoto)
     /// o cuando el archivo ya no está en el storage.

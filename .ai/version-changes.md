@@ -10,6 +10,16 @@ maxLines: 70
 Changelog por versión. Clasificación permitida: `feat`, `fix`, `refactor`, `db`, `test`, `docs`.
 > Solo las **4 versiones más recientes**; el histórico (≤ v0.22.1) vive en `.ai/archive/version-changes-historico.md`.
 
+## v0.28.1 — 2026-12-05
+
+- **fix(cms):** el editor de contenido perdía cambios y rechazaba enlaces intactos (`docs/plans/2026-12-05-landing-save-consistency/`, **GOTCHA-040/041/042**).
+  - **Causa raíz:** `renderEditor(content, setContent, active)` era una **llamada de función**, no un componente. Los `onChange` de los editores hijos cerraban sobre el `content` del render en que se invocó el helper, así que editar un bloque reconstruía el documento desde una copia obsoleta: se descartaba lo escrito en otro bloque, reaparecían textos anteriores y el `PUT` enviaba un documento mezclado que el validador rechazaba por enlaces que el usuario nunca tocó.
+  - **fix(estado):** `updateContent(updater)` con `setContent(prev => updater(prev))` y `renderEditor` → componente `SectionEditor` con los once casos en forma funcional. `ContentSidebar` y «Restaurar textos actuales» igual.
+  - **fix(errores):** `LandingContentResult` gana `Errors` (`{property, code, message}`) y `UpdateAsync` devuelve **todos** los errores de FluentValidation (antes solo `Errors[0]`, así que el fallo de la imagen se reportaba con el mensaje de enlaces). El 422 incluye `errors[]`; la UI los pinta con `describeLandingField()` («Menú · enlace 3»).
+  - **fix(imagen):** `LandingImageService.ConfirmAsync` valida con `GetInfoAsync` que el blob existe, pesa lo declarado y es imagen; nuevo `POST /api/admin/landing/hero-image/attach`. Sin esta confirmación se persistía una ruta inexistente y el recuadro fallaba al servirla, sin error al guardar.
+  - **fix(caché):** `fetchLandingContent` con `cache: "no-store"` (GET del editor) y `refresh()` de `useLandingContent` tras guardar. El ISR de 60 s se mantiene solo para la portada.
+  - Testing gate: `dotnet build` 0 warnings, `dotnet test` **405/405** (7 nuevos), `npm run lint` 0 errores, `tsc` limpio, `npm run build` OK (26 rutas).
+
 ## v0.28.0 — 2026-12-05
 
 - **feat(cms):** el menú y el pie de la portada pasan de listas fijas a contenido con **visibilidad por enlace** y **destinos sugeridos** (`docs/plans/2026-12-05-landing-nav-hero-image/`).

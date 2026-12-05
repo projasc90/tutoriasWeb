@@ -37,6 +37,9 @@ public class LandingController(LandingContentService service, LandingImageServic
             {
                 error = result.ErrorCode ?? LandingContentErrors.Invalid,
                 message = result.ErrorMessage,
+                // Lista completa: la UI marca los campos y dice cuál falla, en
+                // vez de un mensaje genérico que apunta al bloque equivocado.
+                errors = result.Errors ?? [],
             });
         }
 
@@ -91,6 +94,32 @@ public class LandingController(LandingContentService service, LandingImageServic
             return BadRequest(new ProblemDetails
             {
                 Title = "Imagen inválida: JPEG/PNG/WebP, ≤ 5 MB",
+                Status = StatusCodes.Status400BadRequest,
+            });
+
+        return Ok(new { storagePath = result.StoragePath });
+    }
+
+    /// <summary>
+    /// Confirma una subida directa al store (ADR-009): el navegador sube el
+    /// archivo y aquí solo se envían las referencias. Se valida con los
+    /// metadatos reales del blob antes de aceptar la ruta.
+    /// </summary>
+    [HttpPost("api/admin/landing/hero-image/attach")]
+    [Authorize(Roles = "Admin")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult> ConfirmHeroImage(
+        [FromBody] ConfirmLandingImageRequest request, CancellationToken ct)
+    {
+        var result = await images.ConfirmAsync(
+            GetUserId(), request.StoragePath, request.SizeBytes, request.ContentType, ct);
+
+        if (result.IsInvalid)
+            return BadRequest(new ProblemDetails
+            {
+                Title = "La imagen no está disponible en el almacenamiento (JPEG/PNG/WebP, ≤ 5 MB).",
                 Status = StatusCodes.Status400BadRequest,
             });
 

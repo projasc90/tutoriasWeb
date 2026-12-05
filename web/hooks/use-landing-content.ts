@@ -33,6 +33,19 @@ function loadOnce(): Promise<LandingContent | null> {
   return inflight;
 }
 
+/**
+ * Invalida la caché compartida. Lo llama el editor de contenido tras guardar:
+ * sin esto, el header y el pie de las demás páginas seguirían mostrando el
+ * menú anterior hasta recargar (GOTCHA-041).
+ *
+ * No dispara ninguna petición: el próximo montaje de `useLandingContent` vuelve
+ * a pedir el documento.
+ */
+export function invalidateLandingContentCache(): void {
+  cached = null;
+  inflight = null;
+}
+
 export function useLandingContent(): {
   content: LandingContent;
   refresh: () => void;
@@ -52,8 +65,7 @@ export function useLandingContent(): {
   }, []);
 
   const refresh = useCallback(() => {
-    cached = null;
-    inflight = null;
+    invalidateLandingContentCache();
     void loadOnce().then((loaded) => {
       if (loaded) setContent(loaded);
     });

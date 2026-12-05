@@ -147,7 +147,20 @@ export type TutorSearchParams = {
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5037";
 
 /** Resultado de una llamada: éxito con datos o error con mensaje accionable. */
-export type ApiResult<T> = { ok: true; data: T } | { ok: false; error: string };
+/**
+ * Error de validación ligado a un campo del contrato
+ * (`chrome.nav.items[2]`, `hero.showcase.imagePath`…). Lo devuelve el API en el
+ * 422 y permite señalar el campo culpable en lugar de un mensaje genérico.
+ */
+export type ApiFieldError = {
+  property: string;
+  code: string;
+  message: string;
+};
+
+export type ApiResult<T> =
+  | { ok: true; data: T }
+  | { ok: false; error: string; fieldErrors?: ApiFieldError[] };
 
 /** Clave de la sesión en localStorage (token JWT del backend). */
 export const AUTH_STORAGE_KEY = "auralearn.auth";
@@ -2314,10 +2327,13 @@ export async function updateReview(
 /**
  * GET /api/landing — documento de contenido de la portada (endpoint público).
  * Devuelve los textos por defecto mientras el Admin no guarde los suyos.
+ *
+ * `no-store`: lo consume el editor, que debe ver siempre el documento vigente.
+ * La portada (server component) usa su propia ventana ISR de 60 s.
  */
 export async function fetchLandingContent(): Promise<ApiResult<LandingContent>> {
   try {
-    const res = await fetch(`${BASE_URL}/api/landing`);
+    const res = await fetch(`${BASE_URL}/api/landing`, { cache: "no-store" });
     if (!res.ok) {
       return { ok: false, error: "No se pudo cargar el contenido de la página de inicio." };
     }
@@ -2350,29 +2366,33 @@ export async function updateLandingContent(
     }
     if (res.status === 422) {
       const body = (await res.json().catch(() => null)) as
-        | { error?: string; message?: string }
+        | { error?: string; message?: string; errors?: ApiFieldError[] }
         | null;
+      // Los errores por campo viajan aparte del mensaje: la UI los pinta junto
+      // al bloque afectado en vez de un texto genérico.
+      const fieldErrors = body?.errors ?? [];
       switch (body?.error) {
         case "LANDING_CONTENT_INVALID_SECTIONS":
-          return { ok: false, error: "Deben estar todas las secciones y la portada no se puede ocultar." };
+          return { ok: false, error: "Deben estar todas las secciones y la portada no se puede ocultar.", fieldErrors };
         case "LANDING_CONTENT_INVALID_COUNT":
-          return { ok: false, error: body?.message ?? "Hay una lista con demasiados o muy pocos elementos." };
+          return { ok: false, error: body?.message ?? "Hay una lista con demasiados o muy pocos elementos.", fieldErrors };
         case "LANDING_CONTENT_INVALID_ICON":
-          return { ok: false, error: "Hay un icono que no está en el catálogo permitido." };
+          return { ok: false, error: "Hay un icono que no está en el catálogo permitido.", fieldErrors };
         case "LANDING_CONTENT_INVALID_TONE":
-          return { ok: false, error: "Hay un color que no está en la lista permitida." };
+          return { ok: false, error: "Hay un color que no está en la lista permitida.", fieldErrors };
         case "LANDING_CONTENT_INVALID_VARIANT":
-          return { ok: false, error: "Una tarjeta tiene una variante no permitida." };
+          return { ok: false, error: "Una tarjeta tiene una variante no permitida.", fieldErrors };
         case "LANDING_CONTENT_INVALID_HREF":
           return {
             ok: false,
             error:
               "En el menú y el pie se admiten rutas internas («/tutores»), anclas («#seccion») o URLs https://…; el buscador solo rutas internas.",
+            fieldErrors,
           };
         case "LANDING_CONTENT_INVALID_LENGTH":
-          return { ok: false, error: body?.message ?? "Algún texto es obligatorio o supera el largo permitido." };
+          return { ok: false, error: body?.message ?? "Algún texto es obligatorio o supera el largo permitido.", fieldErrors };
         default:
-          return { ok: false, error: body?.message ?? "El contenido tiene valores no válidos." };
+          return { ok: false, error: body?.message ?? "El contenido tiene valores no válidos.", fieldErrors };
       }
     }
     if (!res.ok) {
@@ -2410,7 +2430,19 @@ export async function uploadLandingHeroImage(
     const pathname = buildBlobPathname(token, ["landing"], file);
     if (pathname) {
       const direct = await uploadDirect(token, pathname, file);
-      if (direct.ok) return { ok: true, data: { storagePath: direct.pathname } };
+      if (direct.ok) {
+        // El store no confirma nada al cliente: el API comprueba que el blob
+        // exista de verdad antes de aceptar la ruta (si no, el hero mostraría
+        // una imagen rota sin error al guardar).
+        const confirmed = await confirmLandingHeroImage(
+          token,
+          direct.pathname,
+          file.size,
+          file.type,
+        );
+        if (confirmed.ok) return confirmed;
+        return { ok: false, error: confirmed.error };
+      }
       if (!direct.disabled) return { ok: false, error: direct.error };
     }
   }
@@ -2437,6 +2469,41 @@ export async function uploadLandingHeroImage(
     }
     const data = (await res.json()) as { storagePath: string };
     return { ok: true, data };
+  } catch {
+    return { ok: false, error: "No se pudo conectar con el servidor" };
+  }
+}
+
+/** POST /api/admin/landing/hero-image/attach — confirma una subida directa. */
+async function confirmLandingHeroImage(
+  token: string,
+  storagePath: string,
+  sizeBytes: number,
+  contentType: string,
+): Promise<ApiResult<{ storagePath: string }>> {
+  try {
+    const res = await fetch(`${BASE_URL}/api/admin/landing/hero-image/attach`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ storagePath, sizeBytes, contentType }),
+    });
+    if (res.status === 400) {
+      return {
+        ok: false,
+        error:
+          "La imagen no se guardó en el almacenamiento. Revisa la conexión del store e inténtalo de nuevo.",
+      };
+    }
+    if (res.status === 401) {
+      return { ok: false, error: "Tu sesión expiró. Vuelve a iniciar sesión." };
+    }
+    if (res.status === 403) {
+      return { ok: false, error: "No tienes permisos de administrador." };
+    }
+    if (!res.ok) {
+      return { ok: false, error: "No se pudo confirmar la imagen subida." };
+    }
+    return { ok: true, data: (await res.json()) as { storagePath: string } };
   } catch {
     return { ok: false, error: "No se pudo conectar con el servidor" };
   }

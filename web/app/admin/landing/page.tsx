@@ -15,7 +15,7 @@
  */
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { MaterialIcon } from "@/components/material-icon";
 import { ChromeEditor } from "@/components/admin/landing/chrome-editor";
 import { ContentSidebar } from "@/components/admin/landing/content-sidebar";
@@ -38,8 +38,10 @@ import {
 } from "@/components/admin/landing/section-editors-bottom";
 import type { ContentEntryKey } from "@/components/admin/landing/content-sidebar";
 import { useAuth } from "@/hooks/use-auth";
+import { invalidateLandingContentCache } from "@/hooks/use-landing-content";
 import { fetchLandingContent, updateLandingContent } from "@/lib/api";
 import { cloneLandingDefaults } from "@/lib/landing/defaults";
+import type { ApiFieldError } from "@/lib/api";
 import type { LandingContent } from "@/lib/types/landing";
 
 export default function AdminLandingPage() {
@@ -53,7 +55,21 @@ export default function AdminLandingPage() {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<ApiFieldError[]>([]);
   const [activeEntry, setActiveEntry] = useState<ContentEntryKey>("hero");
+
+  /**
+   * Actualización funcional del documento. Imprescindible: los editores aplican
+   * cambios parciales y deben partir **siempre** del estado más reciente; con
+   * un `setContent({ ...content, x })` sobre la copia capturada por el closure, editar un bloque
+   * descartaba lo escrito en otro y hacía reaparecer textos anteriores.
+   */
+  const updateContent = useCallback(
+    (updater: (previous: LandingContent) => LandingContent) => {
+      setContent((previous) => (previous ? updater(previous) : previous));
+    },
+    [],
+  );
 
   useEffect(() => {
     if (!isAdmin) return;
@@ -82,13 +98,18 @@ export default function AdminLandingPage() {
     setSaving(true);
     setSaved(false);
     setSaveError(null);
+    setFieldErrors([]);
     const result = await updateLandingContent(token, content);
     setSaving(false);
     if (result.ok) {
       setContent(result.data);
       setSaved(true);
+      // El header y el pie de todas las páginas leen de una caché de módulo:
+      // hay que invalidarla al guardar o seguirían mostrando el menú anterior.
+      invalidateLandingContentCache();
     } else {
       setSaveError(result.error);
+      setFieldErrors(result.fieldErrors ?? []);
     }
   };
 
@@ -99,6 +120,7 @@ export default function AdminLandingPage() {
     );
     setSaved(false);
     setSaveError(null);
+    setFieldErrors([]);
   };
 
   return (
@@ -150,16 +172,33 @@ export default function AdminLandingPage() {
               sections={content.sections}
               activeEntry={activeEntry}
               onSelect={setActiveEntry}
-              onSectionsChange={(sections) => setContent({ ...content, sections })}
+              onSectionsChange={(sections) => updateContent((previous) => ({ ...previous, sections }))}
             />
 
             <div className="flex min-w-0 flex-col gap-6">
-              {renderEditor(content, setContent, activeEntry, token)}
+              <SectionEditor
+                content={content}
+                onChange={updateContent}
+                active={activeEntry}
+                token={token}
+              />
 
               {saveError ? (
-                <p role="alert" className="rounded-lg bg-error-container p-3 text-label-md text-on-error-container">
-                  {saveError}
-                </p>
+                <div role="alert" className="rounded-lg bg-error-container p-3 text-on-error-container">
+                  <p className="text-label-md font-semibold">{saveError}</p>
+                  {fieldErrors.length > 0 ? (
+                    <ul className="mt-2 flex flex-col gap-1">
+                      {fieldErrors.map((fieldError) => (
+                        <li key={`${fieldError.property}-${fieldError.code}`} className="text-label-sm">
+                          <code className="rounded bg-on-error-container/10 px-1.5 py-0.5 font-numeric">
+                            {describeLandingField(fieldError.property)}
+                          </code>{" "}
+                          {fieldError.message}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </div>
               ) : null}
               {saved ? (
                 <p className="rounded-lg bg-primary-container p-3 text-label-md text-on-primary-container">
@@ -201,19 +240,55 @@ export default function AdminLandingPage() {
   );
 }
 
-/** Formulario del bloque seleccionado en el menú lateral. */
-function renderEditor(
-  content: LandingContent,
-  setContent: (content: LandingContent) => void,
-  active: ContentEntryKey,
-  token: string,
-) {
+/**
+ * Traduce la ruta del contrato (`chrome.nav.items[2]`) a algo que el Admin
+ * reconozca («Menú y pie · enlace 3 del menú»), para que el error señale el
+ * campo real en vez de un bloque genérico.
+ */
+function describeLandingField(property: string): string {
+  const navItem = /^chrome\.nav\.items\[(\d+)\]/.exec(property);
+  if (navItem) return `Menú · enlace ${Number(navItem[1]) + 1}`;
+
+  const footerLink = /^chrome\.footer\.columns\[(\d+)\]\.links\[(\d+)\]/.exec(property);
+  if (footerLink) {
+    return `Pie · columna ${Number(footerLink[1]) + 1}, enlace ${Number(footerLink[2]) + 1}`;
+  }
+
+  const known: Record<string, string> = {
+    "hero.showcase.imagePath": "Hero · imagen del recuadro",
+    "hero.showcase.sessionInitials": "Hero · iniciales de la sesión",
+    "hero.search.submitHref": "Hero · destino del botón del buscador",
+    "chrome.nav.items": "Menú",
+    "chrome.footer.columns": "Pie de página",
+  };
+
+  return known[property] ?? property;
+}
+
+/**
+ * Formulario del bloque seleccionado en el menú lateral.
+ *
+ * Es un **componente** (no un helper que devuelve JSX) a propósito: React debe
+ * volver a crearlo en cada render para que los `onChange` de cada editor
+ * capturen el `content` vigente.
+ */
+function SectionEditor({
+  content,
+  onChange,
+  active,
+  token,
+}: {
+  content: LandingContent;
+  onChange: (updater: (previous: LandingContent) => LandingContent) => void;
+  active: ContentEntryKey;
+  token: string;
+}) {
   switch (active) {
     case "hero":
       return (
         <HeroEditor
           hero={content.hero}
-          onChange={(hero) => setContent({ ...content, hero })}
+          onChange={(hero) => onChange((previous) => ({ ...previous, hero }))}
           token={token}
         />
       );
@@ -221,62 +296,77 @@ function renderEditor(
       return (
         <TrustStripEditor
           trust={content.trustStrip}
-          onChange={(trustStrip) => setContent({ ...content, trustStrip })}
+          onChange={(trustStrip) => onChange((previous) => ({ ...previous, trustStrip }))}
         />
       );
     case "rigor":
-      return <RigorEditor rigor={content.rigor} onChange={(rigor) => setContent({ ...content, rigor })} />;
+      return (
+        <RigorEditor
+          rigor={content.rigor}
+          onChange={(rigor) => onChange((previous) => ({ ...previous, rigor }))}
+        />
+      );
     case "disciplines":
       return (
         <DisciplinesEditor
           disciplines={content.disciplines}
-          onChange={(disciplines) => setContent({ ...content, disciplines })}
+          onChange={(disciplines) => onChange((previous) => ({ ...previous, disciplines }))}
         />
       );
     case "mentors":
       return (
         <MentorsEditor
           mentors={content.mentors}
-          onChange={(mentors) => setContent({ ...content, mentors })}
+          onChange={(mentors) => onChange((previous) => ({ ...previous, mentors }))}
         />
       );
     case "steps":
-      return <StepsEditor steps={content.steps} onChange={(steps) => setContent({ ...content, steps })} />;
+      return (
+        <StepsEditor
+          steps={content.steps}
+          onChange={(steps) => onChange((previous) => ({ ...previous, steps }))}
+        />
+      );
     case "testimonials":
       return (
         <TestimonialsEditor
           testimonials={content.testimonials}
-          onChange={(testimonials) => setContent({ ...content, testimonials })}
+          onChange={(testimonials) => onChange((previous) => ({ ...previous, testimonials }))}
         />
       );
     case "tutorCta":
       return (
         <TutorCtaEditor
           tutorCta={content.tutorCta}
-          onChange={(tutorCta) => setContent({ ...content, tutorCta })}
+          onChange={(tutorCta) => onChange((previous) => ({ ...previous, tutorCta }))}
         />
       );
     case "faq":
-      return <FaqEditor faq={content.faq} onChange={(faq) => setContent({ ...content, faq })} />;
+      return (
+        <FaqEditor
+          faq={content.faq}
+          onChange={(faq) => onChange((previous) => ({ ...previous, faq }))}
+        />
+      );
     case "finalCta":
       return (
         <FinalCtaEditor
           finalCta={content.finalCta}
-          onChange={(finalCta) => setContent({ ...content, finalCta })}
+          onChange={(finalCta) => onChange((previous) => ({ ...previous, finalCta }))}
         />
       );
     case "postular":
       return (
         <PostularEditor
           postular={content.postular}
-          onChange={(postular) => setContent({ ...content, postular })}
+          onChange={(postular) => onChange((previous) => ({ ...previous, postular }))}
         />
       );
     case "chrome":
       return (
         <ChromeEditor
           chrome={content.chrome}
-          onChange={(chrome) => setContent({ ...content, chrome })}
+          onChange={(chrome) => onChange((previous) => ({ ...previous, chrome }))}
         />
       );
     default:

@@ -253,6 +253,13 @@ public record LandingPostularDto(
 /// <summary>Ventaja de la postulación: icono Material de la lista permitida + texto.</summary>
 public record LandingPostularPerkDto(string Icon, string Text);
 
+/// <summary>
+/// Referencia a una imagen de la landing ya subida directamente al store
+/// (ADR-009). El API valida tamaño y tipo reales con <c>GetInfoAsync</c> antes
+/// de aceptarla, igual que los documentos de verificación del tutor.
+/// </summary>
+public record ConfirmLandingImageRequest(string StoragePath, long SizeBytes, string ContentType);
+
 /// <summary>Claves estables de las secciones (contrato con el frontend).</summary>
 public static class LandingSectionKeys
 {

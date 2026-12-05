@@ -36,6 +36,9 @@ const ALLOWED_CONTENT_TYPES: Record<string, string[]> = {
   // Comprobante del giro SINPE al tutor (ADR-019). Cuelga del id del Admin que
   // registra el giro, no del tutor: el archivo es evidencia de la salida de dinero.
   comprobante: ["application/pdf", "image/jpeg", "image/png"],
+  // Imagen del recuadro del hero de la portada. Cuelga del id del Admin que la
+  // sube; el documento de la landing solo guarda la ruta relativa.
+  landing: ["image/jpeg", "image/png", "image/webp"],
 };
 
 /** El backend guarda los ids sin guiones; el pathname usa el mismo formato. */

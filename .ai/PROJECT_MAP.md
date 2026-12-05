@@ -46,8 +46,7 @@ tutoriasWeb/  (monorepo raíz)
     │   ├── tutores/[id]/page.tsx  # Perfil + motor de reserva + listado real de reseñas (paginado)
     │   ├── checkout/[id]/page.tsx # Checkout SINPE (polling 3 s, formulario comprobante)
     │   ├── mis-tutorias/page.tsx  # Panel estudiante: reservas, monedero, cancelar/reprogramar
-    │   ├── tutor/sesiones/page.tsx       # Panel tutor: sesiones agrupadas (por pagar/próximas/completadas/canceladas)
-    │   ├── tutor/monedero/page.tsx       # Monedero del tutor: saldo, devengado, girado y liquidaciones recibidas
+    │   ├── tutor/sesiones/page.tsx       # Panel tutor: sesiones agrupadas (por pagar/próximas/completadas/canceladas)    │   ├── tutor/monedero/page.tsx       # Monedero del tutor: saldo, devengado, girado y liquidaciones recibidas
     │   ├── tutor/disponibilidad/page.tsx # Editor de franjas semanales (PUT)
     │   ├── tutor/layout.tsx      # Layout /tutor/*: SiteHeader + TutorSubnav (Perfil·Disponibilidad·Sesiones·Monedero)
     │   ├── tutor/page.tsx        # Índice /tutor → redirect a /tutor/perfil
@@ -72,8 +71,9 @@ tutoriasWeb/  (monorepo raíz)
     │   │                   # faq, final-cta, footer, site-header (SiteHeader + chrome opcional),
     │   │                   # section-eyebrow (eyebrow/título/subtítulo reutilizables)
     │   ├── admin/landing/  # Editor del contenido: content-sidebar (menú de 12 bloques),
-    │   │                   # postular-editor, chrome-editor, fields, icon-picker y
-    │   │                   # section-editors-{top,middle,bottom}
+    │   │                   # postular-editor, chrome-editor (destinos sugeridos + visibilidad
+    │   │                   # por enlace), fields (TextField, HrefField, ToggleField, ItemList),
+    │   │                   # icon-picker y section-editors-{top,middle,bottom} (hero: imagen + toggles)
     │   └── onboarding/      # Wizard /postular (5 pasos): onboarding-wizard (orquestador + submit
     │                       # JSON + uploads + reintento), step-account, step-profile, step-subjects,
     │                       # step-documents (subida título/certificaciones/identificación),

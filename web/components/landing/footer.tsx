@@ -56,11 +56,15 @@ export function SiteFooter({ footer }: { footer: LandingFooter }) {
 }
 
 function FooterColumn({ title, items }: { title: string; items: LandingLink[] }) {
+  // Los enlaces ocultos desde el editor se conservan en el documento pero no
+  // se pintan; una columna sin enlaces visibles mantiene su título.
+  const visibleItems = items.filter((item) => !item.hidden);
+
   return (
     <div className="flex flex-col gap-3">
       <h3 className="text-on-surface text-title-md font-bold">{title}</h3>
       <ul className="flex flex-col gap-2">
-        {items.map((item, index) => (
+        {visibleItems.map((item, index) => (
           <li key={`${item.label}-${index}`}>
             {item.href ? (
               <Link

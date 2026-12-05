@@ -79,7 +79,7 @@ public class LandingContentValidator : AbstractValidator<LandingContentDto>
         var nav = chrome.Nav;
         if (!InRange(nav.Items?.Count, 1, 8))
             FailCount(ctx, "chrome.nav.items", "El menú debe tener entre 1 y 8 enlaces.");
-        EnsureHrefs(ctx, "chrome.nav.items", nav.Items?.Select(i => i.Href));
+        EnsureHrefsAllowExternal(ctx, "chrome.nav.items", nav.Items?.Select(i => i.Href));
         if (!InRange(nav.BrandLetter?.Length, 1, 2))
         {
             Fail(ctx, "chrome.nav.brandLetter", LandingContentErrors.InvalidLength,
@@ -96,7 +96,8 @@ public class LandingContentValidator : AbstractValidator<LandingContentDto>
         {
             if (!InRange(column.Links?.Count, 0, 8))
                 FailCount(ctx, $"chrome.footer.columns[{index}].links", "Cada columna admite hasta 8 enlaces.");
-            EnsureHrefs(ctx, $"chrome.footer.columns[{index}].links", column.Links?.Select(l => l.Href));
+            EnsureHrefsAllowExternal(
+                ctx, $"chrome.footer.columns[{index}].links", column.Links?.Select(l => l.Href));
         }
 
         if (!InRange(footer.BrandLetter?.Length, 1, 2))
@@ -131,6 +132,8 @@ public class LandingContentValidator : AbstractValidator<LandingContentDto>
             Fail(ctx, "hero.showcase.sessionInitials", LandingContentErrors.InvalidLength,
                 "Las iniciales de la sesión deben tener entre 1 y 4 caracteres.");
         }
+
+        EnsureLandingImage(ctx, "hero.showcase.imagePath", hero.Showcase.ImagePath);
     }
 
     // ── Franja de instituciones ──────────────────────────────────────
@@ -560,6 +563,61 @@ public class LandingContentValidator : AbstractValidator<LandingContentDto>
                     "Los enlaces deben ser rutas internas («/tutores») o anclas («#disciplinas»).");
                 return;
             }
+        }
+    }
+
+    /// <summary>
+    /// Enlaces de navegación (menú y pie): además de rutas internas y anclas
+    /// admiten URLs absolutas <c>http(s)</c>, para enlazar redes sociales,
+    /// documentación externa o el blog.
+    ///
+    /// Se rechaza cualquier otro esquema (<c>javascript:</c>, <c>data:</c>,
+    /// <c>mailto:</c>…) y las URLs protocol-relative (<c>//host</c>), que heredan
+    /// el esquema de la página y son un vector clásico de open redirect.
+    /// </summary>
+    private static void EnsureHrefsAllowExternal(
+        ValidationContext<LandingContentDto> ctx, string property, IEnumerable<string?>? hrefs)
+    {
+        foreach (var href in hrefs ?? [])
+        {
+            if (string.IsNullOrWhiteSpace(href)) continue;
+
+            if (href.Length > MaxUrl || !IsAllowedNavHref(href))
+            {
+                Fail(ctx, property, LandingContentErrors.InvalidHref,
+                    "Los enlaces deben ser rutas internas («/tutores»), anclas («#disciplinas») o URLs https://…");
+                return;
+            }
+        }
+    }
+
+    /// <summary>Ruta interna, ancla de la portada o URL absoluta http/https.</summary>
+    private static bool IsAllowedNavHref(string href)
+    {
+        if (href.StartsWith('#')) return true;
+
+        // «//host» es protocol-relative: empieza por «/» pero no es una ruta interna.
+        if (href.StartsWith("//", StringComparison.Ordinal)) return false;
+        if (href.StartsWith('/')) return !href.Contains("://", StringComparison.Ordinal);
+
+        return href.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
+            || href.StartsWith("http://", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// Imagen del recuadro del hero: vacía (sin imagen), ruta de storage relativa
+    /// o URL absoluta http(s). Cualquier otro esquema se rechaza antes de
+    /// persistirlo, porque el valor acaba en un <c>src</c> del navegador.
+    /// </summary>
+    private static void EnsureLandingImage(
+        ValidationContext<LandingContentDto> ctx, string property, string? imagePath)
+    {
+        if (string.IsNullOrWhiteSpace(imagePath)) return;
+
+        if (imagePath.Length > MaxUrl || !IsAllowedNavHref(imagePath))
+        {
+            Fail(ctx, property, LandingContentErrors.InvalidHref,
+                "La imagen debe ser una ruta del almacenamiento («/…») o una URL https://…");
         }
     }
 

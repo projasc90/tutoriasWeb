@@ -62,14 +62,65 @@ public class LandingContentService(
     }
 
     /// <summary>
-    /// Rellena los nodos añadidos después del primer guardado. Un documento en
-    /// BD que aún no tenga <c>postular</c> (o futuros nodos opcionales) hereda el
-    /// contenido por defecto en vez de viajar como <c>null</c> al editor.
+    /// Rellena los campos añadidos después del primer guardado, para que un
+    /// documento antiguo no llegue al editor con <c>null</c> en valores que la
+    /// UI trata como booleanos.
+    ///
+    /// <para>
+    /// Es el único punto de compatibilidad hacia atrás: los records usan
+    /// parámetros opcionales y aquí se resuelven sus valores por defecto, así
+    /// el seed JSON y los tests existentes siguen siendo válidos sin tocarlos.
+    /// </para>
     /// </summary>
-    private static LandingContentDto WithBlanks(LandingContentDto content) =>
-        content.Postular is null
-            ? content with { Postular = LandingContentJson.Defaults(DateTime.MinValue).Postular }
-            : content;
+    private static LandingContentDto WithBlanks(LandingContentDto content)
+    {
+        var defaults = LandingContentJson.Defaults(DateTime.MinValue);
+
+        var postular = content.Postular ?? defaults.Postular;
+        var chrome = NormalizeChrome(content.Chrome ?? defaults.Chrome);
+        var hero = NormalizeHero(content.Hero ?? defaults.Hero, defaults.Hero);
+
+        return content with { Postular = postular, Chrome = chrome, Hero = hero };
+    }
+
+    /// <summary>Resuelve <c>Hidden</c> a <c>false</c> en menú y columnas del pie.</summary>
+    private static LandingChromeDto NormalizeChrome(LandingChromeDto chrome)
+    {
+        var nav = chrome.Nav with
+        {
+            Items = (chrome.Nav.Items ?? [])
+                .Select(item => item with { Hidden = item.Hidden ?? false })
+                .ToList(),
+        };
+
+        var footer = chrome.Footer with
+        {
+            Columns = (chrome.Footer.Columns ?? [])
+                .Select(column => column with
+                {
+                    Links = (column.Links ?? [])
+                        .Select(link => link with { Hidden = link.Hidden ?? false })
+                        .ToList(),
+                })
+                .ToList(),
+        };
+
+        return new LandingChromeDto(nav, footer);
+    }
+
+    /// <summary>Resuelve los dos interruptores del recuadro a <c>true</c>.</summary>
+    private static LandingHeroDto NormalizeHero(LandingHeroDto hero, LandingHeroDto fallback)
+    {
+        if (hero.Showcase is null) return hero with { Showcase = fallback.Showcase };
+
+        var showcase = hero.Showcase with
+        {
+            ShowLiveLabel = hero.Showcase.ShowLiveLabel ?? true,
+            ShowSessionCard = hero.Showcase.ShowSessionCard ?? true,
+        };
+
+        return hero with { Showcase = showcase };
+    }
 }
 
 /// <summary>Resultado tipado de la edición del contenido de la landing.</summary>

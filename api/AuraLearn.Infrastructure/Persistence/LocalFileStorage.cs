@@ -43,8 +43,22 @@ public class LocalFileStorage(string root) : IFileStorage
         return relativePath;
     }
 
-    public Task<Stream?> OpenAsync(string storagePath, CancellationToken ct)
+    public async Task<string> SaveLandingImageAsync(
+        Guid ownerId, string fileName, Stream content, CancellationToken ct)
     {
+        var extension = Path.GetExtension(fileName).ToLowerInvariant();
+        var relativePath = $"{ownerId:N}/landing/{Guid.NewGuid():N}{extension}";
+
+        var absolutePath = ToAbsolutePath(relativePath);
+        Directory.CreateDirectory(Path.GetDirectoryName(absolutePath)!);
+
+        await using var fileStream = new FileStream(absolutePath, FileMode.CreateNew, FileAccess.Write);
+        await content.CopyToAsync(fileStream, ct);
+
+        return relativePath;
+    }
+
+    public Task<Stream?> OpenAsync(string storagePath, CancellationToken ct)    {
         var absolutePath = ToAbsolutePath(storagePath);
         if (!File.Exists(absolutePath))
             return Task.FromResult<Stream?>(null);

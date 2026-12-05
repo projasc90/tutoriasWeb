@@ -8,6 +8,7 @@
  */
 
 import { MaterialIcon } from "@/components/material-icon";
+import { LANDING_ROUTE_GROUPS, isSuggestedRoute } from "@/lib/landing/routes";
 
 export function TextField({
   label,
@@ -242,6 +243,127 @@ export function swap<T>(items: T[], from: number, to: number): T[] {
   const [item] = copy.splice(from, 1);
   copy.splice(to, 0, item);
   return copy;
+}
+
+/** Valor del desplegable cuando el destino no es ninguna ruta sugerida. */
+const CUSTOM_HREF = "__custom__";
+
+/**
+ * Campo de destino de un enlace: desplegable con las rutas internas y anclas
+ * reales del sitio, más la opción «Otra ruta o URL» que abre el texto libre.
+ *
+ * El Admin no conoce los slugs, así que se le sugieren; pero un enlace externo
+ * (`https://…`) sigue siendo válido y el validador del backend lo acepta.
+ */
+export function HrefField({
+  label,
+  value,
+  onChange,
+  hint,
+  allowEmpty = true,
+}: {
+  label: string;
+  value: string | null;
+  onChange: (href: string | null) => void;
+  hint?: string;
+  /** Permite dejar el destino vacío (texto no clicable). */
+  allowEmpty?: boolean;
+}) {
+  const id = `href-${label.replace(/\s+/g, "-").toLowerCase()}`;
+  const suggested = isSuggestedRoute(value);
+  const showCustom = !suggested && (value !== null || !allowEmpty && value === null);
+
+  const handleSelect = (next: string) => {
+    if (next === CUSTOM_HREF) {
+      // Al pasar a texto libre se parte de un valor vacío para no arrastrar
+      // una ruta sugerida que el Admin acaba de descartar.
+      if (suggested) onChange("");
+      return;
+    }
+    onChange(next === "" ? null : next);
+  };
+
+  return (
+    <div className="flex flex-col gap-1">
+      <label htmlFor={id} className="text-label-md font-semibold text-on-surface">
+        {label}
+      </label>
+      <select
+        id={id}
+        value={showCustom ? CUSTOM_HREF : (value ?? "")}
+        onChange={(e) => handleSelect(e.target.value)}
+        className="w-full rounded-lg border border-outline bg-surface-container-lowest px-3 py-2 text-body-md text-on-surface focus-visible:ring-2 focus-visible:ring-primary focus:outline-none"
+      >
+        {allowEmpty ? <option value="">— Sin destino (solo texto) —</option> : null}
+        {LANDING_ROUTE_GROUPS.map(({ group, options }) => (
+          <optgroup key={group} label={group}>
+            {options.map((option) => (
+              <option key={option.href} value={option.href}>
+                {option.label}
+              </option>
+            ))}
+          </optgroup>
+        ))}
+        <option value={CUSTOM_HREF}>Otra ruta o URL…</option>
+      </select>
+
+      {showCustom ? (
+        <input
+          type="text"
+          value={value ?? ""}
+          maxLength={300}
+          placeholder="/tutores, #disciplinas o https://…"
+          aria-label={`${label} (valor libre)`}
+          onChange={(e) => onChange(e.target.value.trim() === "" ? null : e.target.value)}
+          className="w-full rounded-lg border border-outline bg-surface-container-lowest px-3 py-2 text-body-md text-on-surface focus-visible:ring-2 focus-visible:ring-primary focus:outline-none"
+        />
+      ) : null}
+
+      <span className="text-label-sm text-on-surface-variant">
+        {hint ?? "Ruta interna, ancla de la portada o URL https://…"}
+      </span>
+    </div>
+  );
+}
+
+/** Interruptor de visibilidad (oculta sin borrar el contenido). */
+export function ToggleField({
+  label,
+  description,
+  checked,
+  onChange,
+}: {
+  label: string;
+  description?: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <div className="flex items-start justify-between gap-4 rounded-lg border border-outline-variant bg-surface-container-low p-3">
+      <div className="min-w-0">
+        <p className="text-label-md font-semibold text-on-surface">{label}</p>
+        {description ? (
+          <p className="mt-0.5 text-label-sm text-on-surface-variant">{description}</p>
+        ) : null}
+      </div>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        aria-label={label}
+        onClick={() => onChange(!checked)}
+        className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${
+          checked ? "bg-primary" : "bg-surface-container-highest"
+        }`}
+      >
+        <span
+          className={`absolute top-0.5 h-5 w-5 rounded-full bg-surface-container-lowest shadow-sm transition-all ${
+            checked ? "left-[1.375rem]" : "left-0.5"
+          }`}
+        />
+      </button>
+    </div>
+  );
 }
 
 /** Tarjeta con título para agrupar un bloque del editor. */

@@ -5,23 +5,74 @@
  * instituciones y pilares de excelencia.
  */
 
+import { useRef, useState } from "react";
+import { MaterialIcon } from "@/components/material-icon";
 import { IconPicker, KeySelect } from "./icon-picker";
-import { EditorCard, ItemList, StringListField, TextField } from "./fields";
+import { EditorCard, ItemList, StringListField, TextField, ToggleField } from "./fields";
 import { INSTITUTION_TONE_OPTIONS } from "@/lib/landing/tones";
+import { uploadLandingHeroImage } from "@/lib/api";
 import type { LandingHero, LandingRigor, LandingTrustStrip } from "@/lib/types/landing";
+
+/** Tipos aceptados por la whitelist del blob y el validador del API. */
+const ACCEPTED_IMAGE_EXTENSIONS = [".jpg", ".jpeg", ".png", ".webp"];
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
 export function HeroEditor({
   hero,
   onChange,
+  token,
 }: {
   hero: LandingHero;
   onChange: (hero: LandingHero) => void;
+  /** JWT del Admin: necesario para subir la imagen del recuadro. */
+  token: string;
 }) {
   const setSearch = (patch: Partial<LandingHero["search"]>) =>
     onChange({ ...hero, search: { ...hero.search, ...patch } });
 
   const setShowcase = (patch: Partial<LandingHero["showcase"]>) =>
     onChange({ ...hero, showcase: { ...hero.showcase, ...patch } });
+
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [uploading, setUploading] = useState(false);
+  const [imageError, setImageError] = useState<string | null>(null);
+
+  const imagePath = hero.showcase.imagePath ?? null;
+  // Si el Admin pegó una URL externa, el preview apunta al origen remoto; si es
+  // una ruta del storage, al endpoint público que la sirve.
+  const previewSrc = imagePath
+    ? /^https?:\/\//i.test(imagePath)
+      ? imagePath
+      : `${process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5037"}/api/landing/hero-image`
+    : null;
+
+  const handleFile = async (file: File | null) => {
+    setImageError(null);
+    if (!file) return;
+
+    const extension = `.${file.name.split(".").pop()?.toLowerCase() ?? ""}`;
+    if (!ACCEPTED_IMAGE_EXTENSIONS.includes(extension)) {
+      setImageError("Formato no permitido: usa JPEG, PNG o WebP.");
+      return;
+    }
+    if (file.size > MAX_IMAGE_BYTES) {
+      setImageError("La imagen supera el máximo de 5 MB.");
+      return;
+    }
+
+    setUploading(true);
+    const result = await uploadLandingHeroImage(token, file);
+    setUploading(false);
+
+    if (!result.ok) {
+      setImageError(result.error);
+      return;
+    }
+
+    setShowcase({ imagePath: result.data.storagePath });
+    // Permite volver a elegir el mismo archivo (el input conserva el valor).
+    if (inputRef.current) inputRef.current.value = "";
+  };
 
   return (
     <div className="flex flex-col gap-4">
@@ -46,6 +97,82 @@ export function HeroEditor({
               <IconPicker value={badge.icon} allowEmpty={false} onChange={(icon) => update({ icon: icon ?? "check_circle" })} />
             </div>
           )}
+        />
+      </EditorCard>
+
+      <EditorCard
+        title="Recuadro del hero"
+        description="Imagen y contenido de la tarjeta que acompaña al titular."
+      >
+        <div className="flex flex-col gap-3">
+          <span className="text-label-md font-semibold text-on-surface">Imagen</span>
+
+          {previewSrc ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={previewSrc}
+              alt="Vista previa de la imagen del recuadro"
+              className="h-40 w-full rounded-lg border border-outline-variant object-cover"
+            />
+          ) : (
+            <div className="flex h-40 w-full flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-outline-variant bg-surface-container-low text-on-surface-variant">
+              <MaterialIcon name="image" className="text-[28px]" aria-hidden="true" />
+              <span className="text-label-sm">Sin imagen: se usa el degradado de la portada.</span>
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              ref={inputRef}
+              id="hero-image-file"
+              type="file"
+              accept={ACCEPTED_IMAGE_EXTENSIONS.join(",")}
+              className="sr-only"
+              onChange={(e) => void handleFile(e.target.files?.[0] ?? null)}
+            />
+            <button
+              type="button"
+              onClick={() => inputRef.current?.click()}
+              disabled={uploading}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-label-md font-bold text-on-primary hover:bg-on-primary-fixed-variant disabled:opacity-60"
+            >
+              <MaterialIcon
+                name={uploading ? "progress_activity" : "upload"}
+                className={`text-[18px] ${uploading ? "animate-spin" : ""}`}
+              />
+              {uploading ? "Subiendo…" : imagePath ? "Reemplazar imagen" : "Subir imagen"}
+            </button>
+            {imagePath ? (
+              <button
+                type="button"
+                onClick={() => setShowcase({ imagePath: null })}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-outline-variant px-4 py-2 text-label-md font-semibold text-on-surface hover:bg-surface-container-low"
+              >
+                <MaterialIcon name="delete" className="text-[18px]" />
+                Quitar imagen
+              </button>
+            ) : null}
+          </div>
+
+          <p className="text-label-sm text-on-surface-variant">
+            JPEG, PNG o WebP de hasta 5 MB. La imagen es pública (se ve en la portada).
+          </p>
+          {imageError ? (
+            <p role="alert" className="text-label-md text-error">{imageError}</p>
+          ) : null}
+        </div>
+
+        <ToggleField
+          label="Píldora «En Vivo»"
+          description="El distintivo rojo con la etiqueta de sesión en directo."
+          checked={hero.showcase.showLiveLabel ?? true}
+          onChange={(showLiveLabel) => setShowcase({ showLiveLabel })}
+        />
+        <ToggleField
+          label="Tarjeta de la sesión"
+          description="El recuadro inferior con iniciales, materia y estado."
+          checked={hero.showcase.showSessionCard ?? true}
+          onChange={(showSessionCard) => setShowcase({ showSessionCard })}
         />
       </EditorCard>
 

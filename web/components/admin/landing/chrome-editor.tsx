@@ -5,8 +5,8 @@
  */
 
 import { IconPicker } from "./icon-picker";
-import { EditorCard, ItemList, TextField } from "./fields";
-import type { LandingChrome } from "@/lib/types/landing";
+import { EditorCard, HrefField, ItemList, TextField, ToggleField } from "./fields";
+import type { LandingChrome, LandingLink, LandingNavItem } from "@/lib/types/landing";
 
 export function ChromeEditor({
   chrome,
@@ -36,21 +36,11 @@ export function ChromeEditor({
           title="Enlaces del menú"
           items={chrome.nav.items}
           onChange={(items) => setNav({ items })}
-          createItem={() => ({ label: "", href: "/tutores" })}
+          createItem={() => ({ label: "", href: "/tutores", hidden: false })}
           max={8}
           addLabel="Añadir enlace"
           renderItem={(item, update) => (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <TextField label="Texto" value={item.label} maxLength={120} onChange={(label) => update({ label })} />
-              <TextField
-                label="Destino"
-                value={item.href ?? ""}
-                maxLength={300}
-                placeholder="/tutores o #disciplinas"
-                hint="Rutas internas («/…») o anclas («#…»)."
-                onChange={(href) => update({ href: href.trim() === "" ? null : href })}
-              />
-            </div>
+            <NavItemFields item={item} update={update} />
           )}
         />
       </EditorCard>
@@ -99,26 +89,74 @@ export function ChromeEditor({
                 title="Enlaces"
                 items={column.links}
                 onChange={(links) => update({ links })}
-                createItem={() => ({ label: "", href: null })}
+                createItem={() => ({ label: "", href: null, hidden: false })}
                 max={8}
                 addLabel="Añadir enlace"
                 renderItem={(link, updateLink) => (
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <TextField label="Texto" value={link.label} maxLength={120} onChange={(label) => updateLink({ label })} />
-                    <TextField
-                      label="Destino"
-                      value={link.href ?? ""}
-                      maxLength={300}
-                      placeholder="Vacío = solo texto"
-                      onChange={(href) => updateLink({ href: href.trim() === "" ? null : href })}
-                    />
-                  </div>
+                  <FooterLinkFields link={link} update={updateLink} />
                 )}
               />
             </div>
           )}
         />
       </EditorCard>
+    </div>
+  );
+}
+
+/** Texto + destino + visibilidad de un enlace del menú. */
+function NavItemFields({
+  item,
+  update,
+}: {
+  item: LandingNavItem;
+  update: (patch: Partial<LandingNavItem>) => void;
+}) {
+  const hidden = item.hidden ?? false;
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <TextField label="Texto" value={item.label} maxLength={120} onChange={(label) => update({ label })} />
+        <HrefField label="Destino" value={item.href} onChange={(href) => update({ href })} />
+      </div>
+      <ToggleField
+        label="Visible en el sitio"
+        description="Apagado: el enlace se conserva aquí pero no se muestra en el menú."
+        checked={!hidden}
+        onChange={(visible) => update({ hidden: !visible })}
+      />
+    </div>
+  );
+}
+
+/** Texto + destino + visibilidad de un enlace del pie. */
+function FooterLinkFields({
+  link,
+  update,
+}: {
+  link: LandingLink;
+  update: (patch: Partial<LandingLink>) => void;
+}) {
+  const hidden = link.hidden ?? false;
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <TextField label="Texto" value={link.label} maxLength={120} onChange={(label) => update({ label })} />
+        <HrefField
+          label="Destino"
+          value={link.href}
+          hint="Vacío = solo texto (sin enlace)."
+          onChange={(href) => update({ href })}
+        />
+      </div>
+      <ToggleField
+        label="Visible en el sitio"
+        description="Apagado: el enlace se conserva aquí pero no se muestra en el pie."
+        checked={!hidden}
+        onChange={(visible) => update({ hidden: !visible })}
+      />
     </div>
   );
 }

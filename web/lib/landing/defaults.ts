@@ -22,15 +22,31 @@ export function cloneLandingDefaults(): LandingContent {
 }
 
 /**
- * Completa un documento venido del API con los nodos que se añadieron después
- * de su último guardado (hoy: `postular`). Sin esto, un documento antiguo en BD
- * dejaría la página de postulación sin textos. La normalización definitiva la
- * hace el backend; esto evita además parpadeos mientras se despliega.
+ * Completa un documento venido del API con los campos que se añadieron después
+ * de su último guardado (`postular` y los interruptores del recuadro del hero).
+ * Sin esto, un documento antiguo en BD llegaría con `undefined` al editor y al
+ * render público. La normalización definitiva la hace el backend; esto evita
+ * además parpadeos mientras se despliega.
  */
 export function normalizeLandingContent(content: LandingContent): LandingContent {
+  const showcase = content.hero?.showcase;
+
   return {
     ...LANDING_DEFAULTS,
     ...content,
     postular: content.postular ?? LANDING_DEFAULTS.postular,
+    hero: content.hero
+      ? {
+          ...content.hero,
+          showcase: showcase
+            ? {
+                ...showcase,
+                imagePath: showcase.imagePath ?? null,
+                showLiveLabel: showcase.showLiveLabel ?? true,
+                showSessionCard: showcase.showSessionCard ?? true,
+              }
+            : content.hero.showcase,
+        }
+      : LANDING_DEFAULTS.hero,
   };
 }

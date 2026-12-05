@@ -2364,7 +2364,11 @@ export async function updateLandingContent(
         case "LANDING_CONTENT_INVALID_VARIANT":
           return { ok: false, error: "Una tarjeta tiene una variante no permitida." };
         case "LANDING_CONTENT_INVALID_HREF":
-          return { ok: false, error: "Los enlaces deben ser rutas internas («/tutores») o anclas («#seccion»)." };
+          return {
+            ok: false,
+            error:
+              "En el menú y el pie se admiten rutas internas («/tutores»), anclas («#seccion») o URLs https://…; el buscador solo rutas internas.",
+          };
         case "LANDING_CONTENT_INVALID_LENGTH":
           return { ok: false, error: body?.message ?? "Algún texto es obligatorio o supera el largo permitido." };
         default:
@@ -2376,6 +2380,63 @@ export async function updateLandingContent(
     }
     const data = (await res.json()) as LandingContent;
     return { ok: true, data: normalizeLandingContent(data) };
+  } catch {
+    return { ok: false, error: "No se pudo conectar con el servidor" };
+  }
+}
+
+// ── Imagen del recuadro del hero ────────────────────────────────
+
+/** Ruta pública de la imagen vigente del hero (la sirve el API, sin auth). */
+export function landingHeroImageUrl(): string {
+  return `${BASE_URL}/api/landing/hero-image`;
+}
+
+/**
+ * POST /api/admin/landing/hero-image — sube la imagen del recuadro (Admin).
+ *
+ * Preferente: subida directa al store + ruta relativa (evita el límite de
+ * 4.5 MB de Vercel Functions). Respaldo: multipart contra el API .NET, que
+ * funciona en dev local con `LocalFileStorage`.
+ *
+ * Devuelve la ruta a persistir en `hero.showcase.imagePath`; el documento se
+ * guarda aparte con el botón «Guardar cambios».
+ */
+export async function uploadLandingHeroImage(
+  token: string,
+  file: File,
+): Promise<ApiResult<{ storagePath: string }>> {
+  if (await isBlobEnabled()) {
+    const pathname = buildBlobPathname(token, ["landing"], file);
+    if (pathname) {
+      const direct = await uploadDirect(token, pathname, file);
+      if (direct.ok) return { ok: true, data: { storagePath: direct.pathname } };
+      if (!direct.disabled) return { ok: false, error: direct.error };
+    }
+  }
+
+  try {
+    const form = new FormData();
+    form.append("file", file);
+    const res = await fetch(`${BASE_URL}/api/admin/landing/hero-image`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      body: form,
+    });
+    if (res.status === 401) {
+      return { ok: false, error: "Tu sesión expiró. Vuelve a iniciar sesión." };
+    }
+    if (res.status === 403) {
+      return { ok: false, error: "No tienes permisos de administrador." };
+    }
+    if (res.status === 400) {
+      return { ok: false, error: "Imagen inválida: usa JPEG, PNG o WebP de hasta 5 MB." };
+    }
+    if (!res.ok) {
+      return { ok: false, error: "No se pudo subir la imagen." };
+    }
+    const data = (await res.json()) as { storagePath: string };
+    return { ok: true, data };
   } catch {
     return { ok: false, error: "No se pudo conectar con el servidor" };
   }

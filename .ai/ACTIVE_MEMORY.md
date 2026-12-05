@@ -9,36 +9,34 @@ maxLines: 120
 
 > Máximo 5 entradas. La más reciente arriba con detalle; las anteriores en tabla compacta.
 
-## Sprint actual — Monedero del tutor + orden de sesiones (0.27.0)
+## Sprint actual — Menú con visibilidad, rutas sugeridas e imagen del hero (0.28.0)
 
-**Periodo:** 2026-12-04 · **frontend 0.27.0** · `docs/plans/2026-12-04-session-order-wallet/`
+**Periodo:** 2026-12-05 · **frontend 0.28.0** · `docs/plans/2026-12-05-landing-nav-hero-image/`
 
 ### Qué motivó el cambio
-- El tutor veía sus sesiones con `OrderByDescending(Slot.StartAt)`: la **más lejana** arriba, las
-  canceladas mezcladas y las pasadas al final sin criterio. El estudiante se ordenaba por
-  `CreatedAt`, así que ambos roles veían órdenes distintos e incoherentes entre sí.
-- El monedero y las liquidaciones vivían **incrustados** en `/tutor/sesiones`, compitiendo con la
-  lista de sesiones, sin una entrada propia en el menú.
-- Las cards de saldo eran bloques rellenos (`bg-primary` / `bg-success` / `bg-inverse-surface`)
-  con texto blanco: mucho peso visual para un dato de consulta.
+- El Admin no conocía los slugs del sitio: el «Destino» de cada enlace era un `<input>`
+  de texto libre y había que escribir `/tutores` o `#disciplinas` de memoria.
+- No había forma de **quitar** un enlace del menú sin borrarlo (perdías el texto y el orden).
+- El recuadro del hero era un `div` con degradado: la migración al CMS perdió la foto que
+  traía el diseño original, y no se podía apagar la píldora «En Vivo» ni la tarjeta de sesión.
 
 ### Hecho
-- **`web/lib/session-order.ts`** → `groupSessions(sessions, { role, now })`: agrupa y ordena sin
-  mutar el array y descarta grupos vacíos. Orden: `pendingPayment` (`expiresAt` ASC) → `toClose`
-  (solo tutor, `endAt` DESC) → `upcoming` (`startAt` ASC) → `past` (`endAt` DESC) → `closed`
-  (al final). Un `PendingPayment` con la ventana vencida cae en `closed` (la expiración es
-  perezosa: puede no haberse barrido en BD). El `now` se inyecta para poder probarlo.
-- **`web/lib/reservation-status.ts`**: etiquetas y tonos compartidos; elimina el ternario inline
-  del tutor donde `Rejected` caía en el `else`.
-- **`/tutor/monedero`** (ruta nueva): `fetchTutorEarnings` + «Liquidaciones recibidas» con
-  `openPayoutComprobante(..., "tutor")`. `/tutor/sesiones` queda solo con sesiones y su header
-  enlaza al monedero con el saldo.
-- **`EarningsCard`** extraída a `components/tutor/earnings-card.tsx` con estilo **solo borde**
-  (`border-l-4` acentuado, sin sombra).
+- **`Hidden` por enlace** en `LandingNavItemDto`/`LandingLinkDto` (`null` → `false`). Ocultar
+  conserva el ítem: el editor tiene un interruptor por enlace en menú y pie.
+- **Destinos sugeridos**: `web/lib/landing/routes.ts` + `HrefField` (desplegable por grupos +
+  «Otra ruta o URL…»). Solo rutas públicas: `/admin/*`, `/tutor/*` y `/estudiante/*` quedan fuera
+  porque exigen sesión.
+- **Validador con dos reglas**: `hero.search.submitHref` sigue siendo estricto (ruta/ancla);
+  menú y pie admiten `http(s)` y rechazan `javascript:`, `data:` y `//host`.
+- **Imagen del hero**: `hero.showcase.imagePath` + categoría `landing` en el blob + respaldo
+  multipart + `GET /api/landing/hero-image` anónimo. **El endpoint solo sirve rutas
+  `{id:N}/landing/{archivo}`** — sin ese filtro publicaría comprobantes.
+- **Dos toggles**: `showLiveLabel`, `showSessionCard`; sin tarjeta la píldora flota en la esquina.
 
 ### Pendiente
-- Revisión visual manual con un tutor real y un estudiante real (no hay runner de tests en `web/`).
-- Si se quiere cubrir `groupSessions` con tests unitarios hace falta introducir Vitest (ADR aparte).
+- Revisión visual manual: subir imagen real, apagar toggles, ocultar enlaces y comprobar el
+  menú público con y sin sesión (un `Tutor` no debe ver `/postular` aunque esté visible).
+- **Deuda**: al reemplazar la imagen no se borra el blob anterior (huérfanos en el store).
 
 ## Sprint anterior — OOM en el catálogo por `TimeOnly.AddHours` (0.26.1)
 
@@ -71,9 +69,9 @@ maxLines: 120
 
 | Versión | Tema | ADR / plan |
 |---|---|---|
+| 0.27.0 | Monedero del tutor, orden de sesiones y cards con borde | `2026-12-04-session-order-wallet/` |
 | 0.26.0 | Contenido de `/postular` en el CMS + editor en dos columnas | ADR-016 · `2026-12-04-content-editor-postular/` |
 | 0.25.0 | Incidente del bloque, comprobante con archivo, materia y toasts | ADR-022 · `2026-12-04-booking-validation-toasts/` |
 | 0.24.0 | Comprobantes del tutor, cards rellenas, slots libres y bloques continuos | ADR-021 · `2026-12-03-booking-blocks-tutor-proofs/` |
-| 0.23.0 | Panel Admin: cuentas desactivables, comisión y liquidación al tutor | ADR-019/020 · `2026-12-03-admin-panel-payouts/` |
 
 > Entradas ≤ v0.22.1 en `.ai/archive/active-memory-historico.md`.

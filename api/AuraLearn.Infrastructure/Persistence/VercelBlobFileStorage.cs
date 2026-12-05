@@ -77,6 +77,11 @@ public sealed class VercelBlobFileStorage : IFileStorage, IDisposable
         Guid ownerId, string fileName, Stream content, CancellationToken ct) =>
         PutAsync(BuildPathname(ownerId, "comprobante"), fileName, content, ct);
 
+    /// <summary>Imagen del recuadro del hero: misma mecánica que la foto del tutor.</summary>
+    public Task<string> SaveLandingImageAsync(
+        Guid ownerId, string fileName, Stream content, CancellationToken ct) =>
+        PutAsync(BuildPathname(ownerId, "landing"), fileName, content, ct);
+
     /// <summary>
     /// Descarga el contenido a memoria (documentos ≤ 5 MB). Se bufferiza a
     /// propósito: el HttpResponseMessage no debe sobrevivir al método, y el

@@ -27,12 +27,15 @@ import type { LandingNav } from "@/lib/types/landing";
 /**
  * Filtra el CTA de postulación para quienes ya no son audiencia del wizard:
  * tutores y admins logueados (el rol viene de la sesión, no del JWT crudo).
+ * Los enlaces ocultos desde el editor se descartan siempre.
  */
 function visibleNavItems(nav: LandingNav, role: string | null) {
+  const visible = nav.items.filter((item) => !item.hidden);
+
   if (role === "Tutor" || role === "Admin") {
-    return nav.items.filter((item) => item.href !== "/postular");
+    return visible.filter((item) => item.href !== "/postular");
   }
-  return nav.items;
+  return visible;
 }
 
 export function SiteHeader({ chrome }: { chrome?: LandingNav }) {

@@ -97,6 +97,7 @@ builder.Services.AddScoped<SlotAvailabilityService>();
 builder.Services.AddScoped<AvailabilityService>();
 builder.Services.AddScoped<BookingRulesService>();
 builder.Services.AddScoped<LandingContentService>();
+builder.Services.AddScoped<LandingImageService>();
 
 builder.Services.AddScoped<TutorService>();
 builder.Services.AddScoped<ReviewService>();

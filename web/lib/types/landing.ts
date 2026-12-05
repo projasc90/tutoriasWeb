@@ -54,8 +54,13 @@ export const LANDING_SECTION_LABELS: Record<LandingSectionKey, string> = {
 /** Secciones que nunca se pueden ocultar (espejo del validador del backend). */
 export const LANDING_REQUIRED_SECTIONS: LandingSectionKey[] = ["hero"];
 
-export type LandingNavItem = { label: string; href: string | null };
-export type LandingLink = { label: string; href: string | null };
+/**
+ * Enlace de navegación.
+ * - `href: null` → no navegable (el header lo pinta como texto).
+ * - `hidden` → se conserva en el documento pero no se muestra en el sitio.
+ */
+export type LandingNavItem = { label: string; href: string | null; hidden?: boolean };
+export type LandingLink = { label: string; href: string | null; hidden?: boolean };
 export type LandingBadge = { icon: string; text: string };
 
 export type LandingNav = {
@@ -104,6 +109,15 @@ export type LandingHeroShowcase = {
   ratingCaption: string;
   instantTitle: string;
   instantSubtitle: string;
+  /**
+   * Imagen del recuadro: ruta de storage o URL https. `null`/vacío mantiene el
+   * degradado de la portada como respaldo.
+   */
+  imagePath?: string | null;
+  /** Muestra la píldora «En Vivo» (por defecto sí). */
+  showLiveLabel?: boolean;
+  /** Muestra la tarjeta inferior de la sesión (por defecto sí). */
+  showSessionCard?: boolean;
 };
 
 export type LandingHero = {

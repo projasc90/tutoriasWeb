@@ -154,7 +154,7 @@ export default function AdminLandingPage() {
             />
 
             <div className="flex min-w-0 flex-col gap-6">
-              {renderEditor(content, setContent, activeEntry)}
+              {renderEditor(content, setContent, activeEntry, token)}
 
               {saveError ? (
                 <p role="alert" className="rounded-lg bg-error-container p-3 text-label-md text-on-error-container">
@@ -206,10 +206,17 @@ function renderEditor(
   content: LandingContent,
   setContent: (content: LandingContent) => void,
   active: ContentEntryKey,
+  token: string,
 ) {
   switch (active) {
     case "hero":
-      return <HeroEditor hero={content.hero} onChange={(hero) => setContent({ ...content, hero })} />;
+      return (
+        <HeroEditor
+          hero={content.hero}
+          onChange={(hero) => setContent({ ...content, hero })}
+          token={token}
+        />
+      );
     case "trust":
       return (
         <TrustStripEditor

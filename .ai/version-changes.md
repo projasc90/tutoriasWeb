@@ -10,6 +10,19 @@ maxLines: 70
 Changelog por versión. Clasificación permitida: `feat`, `fix`, `refactor`, `db`, `test`, `docs`.
 > Solo las **4 versiones más recientes**; el histórico (≤ v0.22.1) vive en `.ai/archive/version-changes-historico.md`.
 
+## v0.28.0 — 2026-12-05
+
+- **feat(cms):** el menú y el pie de la portada pasan de listas fijas a contenido con **visibilidad por enlace** y **destinos sugeridos** (`docs/plans/2026-12-05-landing-nav-hero-image/`).
+  - **feat(nav):** `LandingNavItemDto` y `LandingLinkDto` ganan `Hidden` (opcional, `null` → `false`). Ocultar **conserva** el enlace en el documento: se puede volver a mostrar sin reescribirlo. `SiteHeader.visibleNavItems` y `FooterColumn` filtran los ocultos.
+  - **feat(nav):** el validador distingue dos reglas de enlace: `hero.search.submitHref` sigue exigiendo ruta interna o ancla (su test es el guardarraíl de que la portada no enlaza fuera), mientras que menú y pie admiten además **URLs http/https** vía `EnsureHrefsAllowExternal`. Se rechazan `javascript:`, `data:`, `mailto:` y las protocol-relative (`//host`, open redirect).
+  - **feat(admin):** nuevo `web/lib/landing/routes.ts` con las rutas públicas reales (`/`, `/tutores`, `/postular`, `/registro`, `/login`) y las anclas de la portada (`#buscador`, `#como-funciona`, `#catalogo`, `#disciplinas`, `#ser-tutor`). Se excluyen `/admin/*`, `/tutor/*` y `/estudiante/*`: exigen sesión y rol. Nuevo primitivo `HrefField` (desplegable agrupado + «Otra ruta o URL…» con texto libre) y `ToggleField` (interruptor `role="switch"`).
+- **feat(hero):** el recuadro del hero deja de ser un degradado fijo.
+  - **feat(hero):** nueva **imagen propia** (`hero.showcase.imagePath`) con subida directa a Blob (categoría `landing` nueva en `app/api/blob/upload/route.ts`) y respaldo multipart `POST /api/admin/landing/hero-image`. Endpoint anónimo `GET /api/landing/hero-image` para servirla. Sin imagen → se mantiene el degradado actual (cero regresiones).
+  - **fix(security):** el endpoint público solo abre rutas con formato `{ownerId:N}/landing/{archivo}`; sin ese filtro, un documento con la ruta de un comprobante lo haría público.
+  - **feat(hero):** dos interruptores, `showLiveLabel` (píldora «En Vivo») y `showSessionCard` (tarjeta de sesión). Con la tarjeta apagada la píldora flota sola en la esquina. Las tarjetas flotantes (calificación y confirmación) siguen siempre.
+  - **feat(compat):** todo se resuelve en `LandingContentService.WithBlanks` con parámetros opcionales en los records: **sin migración**, sin tocar `landing-defaults.json` ni regenerar el `.cs` del seed, y los 378 tests previos siguen compilando sin cambios.
+- Testing gate: `dotnet build` 0 warnings, `dotnet test` **398/398** (20 nuevos: 9 de contrato/validador + 11 de la imagen), `npm run lint` 0 errores (8 warnings previos), `tsc` limpio, `npm run build` OK (26 rutas).
+
 ## v0.27.0 — 2026-12-04
 
 - **feat(tutor):** el monedero y las liquidaciones recibidas salen de `/tutor/sesiones` y pasan a una página propia, `/tutor/monedero` (`docs/plans/2026-12-04-session-order-wallet/`). `fetchTutorEarnings` + `openPayoutComprobante(token, id, "tutor")` se mueven sin cambios de contrato; el header de sesiones deja de usar `HeaderMetric` y pasa a un **enlace con el saldo** a la página nueva. Ruta registrada en `tutor-subnav.tsx` y en `TUTOR_ITEMS` de `user-menu.tsx`.

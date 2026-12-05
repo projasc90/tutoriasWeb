@@ -45,6 +45,16 @@ public interface IFileStorage
     /// comprobante de pago del estudiante (ADR-014).
     /// </summary>
     Task<string> SaveComprobanteAsync(Guid ownerId, string fileName, Stream content, CancellationToken ct);
+
+    /// <summary>
+    /// Guarda la imagen del recuadro del hero de la portada bajo el prefijo del
+    /// Admin que la sube y devuelve la ruta relativa de storage.
+    ///
+    /// Categoría propia (<c>landing</c>) para que la whitelist del blob del
+    /// frontend la restrinja por separado y no se mezcle con documentos de
+    /// verificación ni con comprobantes de pago.
+    /// </summary>
+    Task<string> SaveLandingImageAsync(Guid ownerId, string fileName, Stream content, CancellationToken ct);
 }
 
 /// <summary>Tamaño y tipo MIME reales de un archivo en el storage.</summary>

@@ -11,7 +11,7 @@ namespace AuraLearn.Api.Controllers;
 /// sesión) y edición exclusiva del Admin desde /admin/landing.
 /// </summary>
 [ApiController]
-public class LandingController(LandingContentService service) : ControllerBase
+public class LandingController(LandingContentService service, LandingImageService images) : ControllerBase
 {
     private Guid GetUserId() =>
         Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)
@@ -41,5 +41,59 @@ public class LandingController(LandingContentService service) : ControllerBase
         }
 
         return Ok(result.Value!);
+    }
+
+    /// <summary>
+    /// Imagen vigente del recuadro del hero (pública: es la portada).
+    ///
+    /// Devuelve 404 cuando el documento no define imagen o cuando el valor es
+    /// una URL externa: en ese segundo caso el propio hero carga el origen
+    /// remoto y este endpoint no debe intervenir.
+    /// </summary>
+    [HttpGet("api/landing/hero-image")]
+    [AllowAnonymous]
+    [ResponseCache(Duration = 300, Location = ResponseCacheLocation.Any)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetHeroImage(CancellationToken ct)
+    {
+        var image = await images.GetHeroImageAsync(ct);
+        if (image is null) return NotFound();
+
+        return File(image.Content, image.ContentType);
+    }
+
+    /// <summary>
+    /// Sube la imagen del recuadro (multipart, solo Admin). Es el camino de
+    /// respaldo cuando la subida directa al Blob no está disponible (dev local).
+    /// El Admin sigue siendo responsable de guardar el documento con la ruta.
+    /// </summary>
+    [HttpPost("api/admin/landing/hero-image")]
+    [Authorize(Roles = "Admin")]
+    [RequestSizeLimit(LandingImageService.MaxSizeBytes + 1024)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult> UploadHeroImage(IFormFile? file, CancellationToken ct)
+    {
+        if (file is null || file.Length == 0)
+            return BadRequest(new ProblemDetails
+            {
+                Title = "Archivo requerido (multipart: file)",
+                Status = StatusCodes.Status400BadRequest,
+            });
+
+        await using var stream = file.OpenReadStream();
+        var result = await images.UploadAsync(
+            GetUserId(), file.FileName, file.ContentType, file.Length, stream, ct);
+
+        if (result.IsInvalid)
+            return BadRequest(new ProblemDetails
+            {
+                Title = "Imagen inválida: JPEG/PNG/WebP, ≤ 5 MB",
+                Status = StatusCodes.Status400BadRequest,
+            });
+
+        return Ok(new { storagePath = result.StoragePath });
     }
 }

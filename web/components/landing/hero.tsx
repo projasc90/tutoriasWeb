@@ -57,36 +57,66 @@ export function Hero({ hero }: { hero: LandingHero }) {
 }
 
 function HeroShowcase({ showcase }: { showcase: LandingHero["showcase"] }) {
+  const showLiveLabel = showcase.showLiveLabel ?? true;
+  const showSessionCard = showcase.showSessionCard ?? true;
+  const imagePath = showcase.imagePath ?? null;
+
+  // Ruta del storage → endpoint público del API; URL absoluta → tal cual.
+  const imageSrc = imagePath
+    ? /^https?:\/\//i.test(imagePath)
+      ? imagePath
+      : `${process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5037"}/api/landing/hero-image`
+    : null;
+
   return (
     <div className="relative mx-auto max-w-md lg:max-w-none">
       <div className="absolute inset-0 translate-y-3 rotate-2 rounded-2xl bg-primary-container/10" />
       <div className="relative overflow-hidden rounded-2xl bg-surface-container-lowest shadow-elev-xl">
-        <div
-          aria-hidden
-          className="h-[460px] w-full bg-gradient-to-br from-primary-container/30 via-secondary-container/40 to-tertiary-fixed/40"
-        />
+        {imageSrc ? (
+          // eslint-disable-next-line @next/next/no-img-element -- el origen es dinámico (Blob o URL externa)
+          <img
+            src={imageSrc}
+            alt={showcase.sessionTitle}
+            className="h-[460px] w-full object-cover"
+          />
+        ) : (
+          <div
+            aria-hidden
+            className="h-[460px] w-full bg-gradient-to-br from-primary-container/30 via-secondary-container/40 to-tertiary-fixed/40"
+          />
+        )}
         <div className="absolute inset-0 bg-gradient-to-t from-inverse-surface/80 via-transparent to-transparent" />
-        <div className="absolute bottom-4 left-4 right-4 rounded-xl bg-surface-container-lowest/95 p-4 shadow-lg backdrop-blur-md">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="grid h-10 w-10 place-items-center rounded-full bg-primary-fixed text-primary font-bold">
-                {showcase.sessionInitials}
+        {showSessionCard ? (
+          <div className="absolute bottom-4 left-4 right-4 rounded-xl bg-surface-container-lowest/95 p-4 shadow-lg backdrop-blur-md">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="grid h-10 w-10 place-items-center rounded-full bg-primary-fixed text-primary font-bold">
+                  {showcase.sessionInitials}
+                </div>
+                <div>
+                  <span className="block text-label-sm uppercase tracking-wider text-primary font-bold">
+                    {showcase.sessionEyebrow}
+                  </span>
+                  <p className="text-title-md font-semibold text-on-surface">
+                    {showcase.sessionTitle}
+                  </p>
+                </div>
               </div>
-              <div>
-                <span className="block text-label-sm uppercase tracking-wider text-primary font-bold">
-                  {showcase.sessionEyebrow}
+              {showLiveLabel ? (
+                <span className="inline-flex items-center gap-1 rounded-md bg-surface-container-low px-2.5 py-1 text-on-surface-variant text-xs font-semibold">
+                  <span className="mr-1 h-2 w-2 rounded-full bg-error animate-ping" />
+                  {showcase.liveLabel}
                 </span>
-                <p className="text-title-md font-semibold text-on-surface">
-                  {showcase.sessionTitle}
-                </p>
-              </div>
+              ) : null}
             </div>
-            <span className="inline-flex items-center gap-1 rounded-md bg-surface-container-low px-2.5 py-1 text-on-surface-variant text-xs font-semibold">
-              <span className="mr-1 h-2 w-2 rounded-full bg-error animate-ping" />
-              {showcase.liveLabel}
-            </span>
           </div>
-        </div>
+        ) : showLiveLabel ? (
+          // Sin tarjeta de sesión la píldora flota sola en la esquina.
+          <span className="absolute bottom-4 right-4 inline-flex items-center gap-1 rounded-md bg-surface-container-lowest/95 px-2.5 py-1 text-on-surface-variant text-xs font-semibold shadow-lg backdrop-blur-md">
+            <span className="mr-1 h-2 w-2 rounded-full bg-error animate-ping" />
+            {showcase.liveLabel}
+          </span>
+        ) : null}
       </div>
       <div className="absolute -top-4 -right-4 sm:-right-6 flex animate-bounce items-center gap-2.5 rounded-full bg-surface-container-lowest px-4 py-2 shadow-elev-pill [animation-duration:4s]">
         <div className="grid h-7 w-7 place-items-center rounded-full bg-tertiary-fixed">

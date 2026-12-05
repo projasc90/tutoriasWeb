@@ -328,4 +328,145 @@ public class LandingContentServiceTests
         Assert.True(result.IsInvalid);
         Assert.Equal(LandingContentErrors.InvalidIcon, result.ErrorCode);
     }
+
+    // ── Navegación: visibilidad por enlace y URLs externas ───────────
+
+    [Fact]
+    public async Task Update_deja_pasar_urls_https_en_el_menu_y_el_pie()
+    {
+        var content = LandingContentJson.Defaults(DateTime.MinValue);
+        var withExternal = content with
+        {
+            Chrome = content.Chrome with
+            {
+                Nav = content.Chrome.Nav with
+                {
+                    Items =
+                    [
+                        new LandingNavItemDto("Blog", "https://tuthoras.study/blog"),
+                        .. content.Chrome.Nav.Items,
+                    ],
+                },
+            },
+        };
+
+        var result = await _service.UpdateAsync(withExternal, Guid.NewGuid(), default);
+
+        Assert.False(result.IsInvalid);
+        await _repository.Received(1).UpsertAsync(Arg.Any<LandingSettings>(), Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData("javascript:alert(1)")]
+    [InlineData("data:text/html;base64,PHNjcmlwdD4=")]
+    [InlineData("//evil.example.com/ruta")]
+    public async Task Update_rechaza_esquemas_peligrosos_en_la_navegacion(string href)
+    {
+        var content = LandingContentJson.Defaults(DateTime.MinValue);
+        var bad = content with
+        {
+            Chrome = content.Chrome with
+            {
+                Nav = content.Chrome.Nav with
+                {
+                    Items = [new LandingNavItemDto("Malicioso", href)],
+                },
+            },
+        };
+
+        var result = await _service.UpdateAsync(bad, Guid.NewGuid(), default);
+
+        Assert.True(result.IsInvalid);
+        Assert.Equal(LandingContentErrors.InvalidHref, result.ErrorCode);
+    }
+
+    [Fact]
+    public async Task Update_conserva_un_enlace_oculto_y_lo_normaliza_a_booleano()
+    {
+        var content = LandingContentJson.Defaults(DateTime.MinValue);
+        var hidden = content with
+        {
+            Chrome = content.Chrome with
+            {
+                Nav = content.Chrome.Nav with
+                {
+                    Items = [new LandingNavItemDto("Oculto", "/tutores", Hidden: true)],
+                },
+            },
+        };
+
+        var result = await _service.UpdateAsync(hidden, Guid.NewGuid(), default);
+
+        Assert.False(result.IsInvalid);
+        Assert.True(result.Value!.Chrome.Nav.Items[0].Hidden);
+    }
+
+    // ── Recuadro del hero: imagen e interruptores ──────────────────
+
+    [Fact]
+    public async Task Get_normaliza_los_interruptores_del_recuadro_a_verdadero()
+    {
+        // Documento guardado antes de existir los interruptores.
+        var legacy = LandingContentJson.Defaults(DateTime.MinValue) with
+        {
+            Hero = LandingContentJson.Defaults(DateTime.MinValue).Hero with
+            {
+                Showcase = LandingContentJson.Defaults(DateTime.MinValue).Hero.Showcase with
+                {
+                    ShowLiveLabel = null,
+                    ShowSessionCard = null,
+                },
+            },
+        };
+        _repository.GetAsync(Arg.Any<CancellationToken>()).Returns(new LandingSettings
+        {
+            Content = LandingContentJson.Serialize(legacy),
+            UpdatedAt = DateTime.UtcNow,
+        });
+
+        var content = await _service.GetAsync(default);
+
+        Assert.True(content.Hero.Showcase.ShowLiveLabel);
+        Assert.True(content.Hero.Showcase.ShowSessionCard);
+    }
+
+    [Theory]
+    [InlineData("javascript:alert(1)")]
+    [InlineData("data:image/png;base64,AAAA")]
+    public async Task Update_rechaza_una_imagen_del_hero_con_esquema_peligroso(string imagePath)
+    {
+        var content = LandingContentJson.Defaults(DateTime.MinValue);
+        var bad = content with
+        {
+            Hero = content.Hero with
+            {
+                Showcase = content.Hero.Showcase with { ImagePath = imagePath },
+            },
+        };
+
+        var result = await _service.UpdateAsync(bad, Guid.NewGuid(), default);
+
+        Assert.True(result.IsInvalid);
+        Assert.Equal(LandingContentErrors.InvalidHref, result.ErrorCode);
+    }
+
+    [Fact]
+    public async Task Update_acepta_una_imagen_del_hero_con_url_https()
+    {
+        var content = LandingContentJson.Defaults(DateTime.MinValue);
+        var withImage = content with
+        {
+            Hero = content.Hero with
+            {
+                Showcase = content.Hero.Showcase with
+                {
+                    ImagePath = "https://cdn.example.com/hero.jpg",
+                },
+            },
+        };
+
+        var result = await _service.UpdateAsync(withImage, Guid.NewGuid(), default);
+
+        Assert.False(result.IsInvalid);
+    }
 }

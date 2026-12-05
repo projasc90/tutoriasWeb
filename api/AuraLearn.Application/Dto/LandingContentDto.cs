@@ -45,7 +45,11 @@ public record LandingNavDto(
     string LogoutLabel);
 
 /// <summary>Enlace de navegación. <see cref="Href"/> null = no navegable (se pinta como texto).</summary>
-public record LandingNavItemDto(string Label, string? Href);
+/// <param name="Hidden">
+/// Oculto en el sitio público pero conservado en el documento (el Admin puede
+/// volver a mostrarlo sin reescribirlo). null en documentos antiguos → false.
+/// </param>
+public record LandingNavItemDto(string Label, string? Href, bool? Hidden = null);
 
 /// <summary>Footer: marca, descripción, distintivos y columnas de enlaces.</summary>
 public record LandingFooterDto(
@@ -61,7 +65,8 @@ public record LandingFooterDto(
 public record LandingFooterColumnDto(string Title, IReadOnlyList<LandingLinkDto> Links);
 
 /// <summary>Enlace genérico del footer. <see cref="Href"/> null = sin página aún.</summary>
-public record LandingLinkDto(string Label, string? Href);
+/// <param name="Hidden">Oculto en el pie público pero conservado en el documento.</param>
+public record LandingLinkDto(string Label, string? Href, bool? Hidden = null);
 
 /// <summary>Icono Material + texto (distintivos del hero y del footer).</summary>
 public record LandingBadgeDto(string Icon, string Text);
@@ -92,6 +97,12 @@ public record LandingHeroSearchDto(
     string SubmitHref);
 
 /// <summary>Tarjetas flotantes decorativas del hero.</summary>
+/// <param name="ImagePath">
+/// Ruta de storage (o URL https) de la imagen del recuadro. null → se mantiene
+/// el degradado de la portada como respaldo.
+/// </param>
+/// <param name="ShowLiveLabel">Muestra la píldora «En Vivo». null → true.</param>
+/// <param name="ShowSessionCard">Muestra la tarjeta inferior de la sesión. null → true.</param>
 public record LandingHeroShowcaseDto(
     string LiveLabel,
     string SessionEyebrow,
@@ -100,7 +111,10 @@ public record LandingHeroShowcaseDto(
     string RatingValue,
     string RatingCaption,
     string InstantTitle,
-    string InstantSubtitle);
+    string InstantSubtitle,
+    string? ImagePath = null,
+    bool? ShowLiveLabel = null,
+    bool? ShowSessionCard = null);
 
 /// <summary>Franja de instituciones (siglas + nombre + tono + icono opcional).</summary>
 public record LandingTrustStripDto(

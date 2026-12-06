@@ -52,10 +52,11 @@ public class AdminPayoutsController(TutorPayoutService service, IFileStorage sto
     /// Solo Admin: el archivo cuelga del id del propio Admin.
     /// </summary>
     [HttpPost("comprobante")]
+    [RequestSizeLimit(ComprobanteLimits.MaxBytes + 1024)]
     [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> UploadComprobante(
-        IFormFile file, CancellationToken ct)
+        IFormFile? file, CancellationToken ct)
     {
         if (file is null || file.Length == 0)
             return BadRequest(new { error = TutorPayoutErrors.ProofInvalid });

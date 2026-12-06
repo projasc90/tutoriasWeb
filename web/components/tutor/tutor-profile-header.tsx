@@ -92,19 +92,22 @@ export function TutorProfileHeader({ tutor, initials }: { tutor: Tutor; initials
         </div>
       </div>
 
-      {/* Feature pills */}
+      {/* Feature pills — solo lo que la plataforma hace hoy: las sesiones son
+          por Google Meet y el enlace queda guardado en la reserva. Los iconos
+          antiguos anunciaban pizarra vectorial, bitácora PDF y grabación: nada
+          de eso existe todavía y prometerlo en el perfil es publicidad falsa. */}
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-surface-container-low/60 p-3 text-on-surface">
         <div className="flex items-center gap-2 text-label-md">
-          <MaterialIcon name="cast_for_education" className="text-[20px] text-primary" />
-          <span>Pizarra interactiva vectorial</span>
+          <MaterialIcon name="videocam" className="text-[20px] text-primary" />
+          <span>Videollamada por Google Meet</span>
         </div>
         <div className="flex items-center gap-2 text-label-md">
-          <MaterialIcon name="picture_as_pdf" className="text-[20px] text-primary" />
-          <span>Bitácora de apuntes PDF</span>
+          <MaterialIcon name="event_available" className="text-[20px] text-primary" />
+          <span>Reserva en minutos</span>
         </div>
         <div className="flex items-center gap-2 text-label-md">
-          <MaterialIcon name="video_library" className="text-[20px] text-primary" />
-          <span>Grabación opcional incluida</span>
+          <MaterialIcon name="payments" className="text-[20px] text-primary" />
+          <span>Pago con SINPE Móvil</span>
         </div>
       </div>
     </div>

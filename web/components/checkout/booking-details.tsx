@@ -83,14 +83,14 @@ export function BookingDetails({
             <MaterialIcon name="video_camera_front" className="text-[22px] text-primary" />
           </div>
           <div>
-            <p className="text-title-md text-on-surface">En línea vía Google Meet + Pizarra colaborativa</p>
+            <p className="text-title-md text-on-surface">En línea vía Google Meet</p>
             <p className="text-body-md text-on-surface-variant">
               El enlace privado se habilita 15 minutos antes y queda guardado en Mis reservas.
             </p>
           </div>
         </div>
         <span className="self-start rounded bg-primary-fixed px-2.5 py-1 text-label-md font-bold text-primary sm:self-center">
-          HD &amp; Pizarra incluida
+          Enlace guardado
         </span>
       </div>
 

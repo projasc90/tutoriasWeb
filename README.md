@@ -45,19 +45,19 @@ flowchart LR
 - **Responsabilidad única:** pintar la interfaz, capturar los clics del usuario y ofrecer una experiencia fluida.
 - **No** ejecuta reglas de negocio, **no** accede directo a la base de datos, **no** valida pagos. Esos son trabajos del backend.
 - Stack: Next.js 16 (App Router), React 19, Tailwind CSS 4, shadcn/ui sobre `base-nova`, Material Symbols.
-- **Despliegue:** Vercel o Netlify (build estático/SSR).
+- **Despliegue:** Vercel (proyecto con Root Directory = `web/`, framework Next.js).
 
 ### ⚙️ Backend — .NET Core C# API
 **Ubicación:** [`api/`](./api)
 
 - **Responsabilidad:** recibe las peticiones del frontend, aplica las **reglas de negocio** (valida que la firma digital del comprobante SINPE sea correcta, que el *slot* horario no esté ocupado, que el tutor tenga credenciales verificadas, que el estudiante no haya reservado fuera de horario) y persiste la información.
-- Stack: .NET Core (C#), Entity Framework, JWT para autenticación, FluentValidation.
-- **Despliegue:** VPS (Linux con `systemd`/`nginx`) o App Service en Azure o Elastic Beanstalk en AWS.
+- Stack: .NET 10 (C#), Entity Framework Core, JWT para autenticación, FluentValidation.
+- **Despliegue:** Vercel Container Runtime (proyecto con Root Directory = `api/`, Framework Preset = Container — ADR-009).
 
 ### 🗄️ Base de datos — PostgreSQL
 - **Responsabilidad:** ser la **bóveda segura** de toda la información transaccional (usuarios, sesiones, pagos, reseñas, atestados).
-- Alojada en el mismo host del backend (VPS) o como **Azure Database for PostgreSQL Flexible Server** / **Amazon RDS for PostgreSQL** cuando se despliega en la nube.
-- Las migraciones se ejecutan al arrancar el backend con `dotnet ef database update`.
+- En producción: **Neon** (Postgres gestionado; la integración Neon ↔ Vercel inyecta `DATABASE_URL`/`PG*`). En local: el `docker-compose.yml` (puerto 5433).
+- Las migraciones **no** se aplican al arrancar el servicio: el job `migrate` de `.github/workflows/api-ci.yml` las aplica de forma one-shot (ADR-009).
 
 ---
 
@@ -89,33 +89,59 @@ flowchart LR
 ### 1. Frontend (`web/`)
 ```bash
 cd web
+cp .env.example .env.local   # ajusta NEXT_PUBLIC_API_URL y Firebase
 npm install
 npm run dev          # http://localhost:3000
-npm run build        # build de producción
 npm run lint         # eslint
+npx tsc --noEmit     # typecheck
+npm run build        # build de producción (valida env antes)
 ```
 
 ### 2. Backend (`api/`)
 ```bash
 cd api
+cp .env.example .env.local   # ajusta Jwt__Key, Cors__Origins, Sinpe__ReceptorPhone
 dotnet restore
 dotnet build
-dotnet run           # http://localhost:5000 (por defecto)
-dotnet ef database update
+dotnet test                  # 428 tests (xUnit)
+dotnet run                   # http://localhost:5037 (launchSettings)
 ```
 
-### 3. Variables de entorno
+Migraciones (desde la raíz de `api/`):
+```bash
+dotnet ef migrations add <Nombre> --project AuraLearn.Infrastructure \
+  --startup-project AuraLearn.Api --output-dir Migrations
+dotnet ef database update --project AuraLearn.Infrastructure --startup-project AuraLearn.Api
+```
 
-Configura los secretos en archivos `.env.local` (frontend) y `appsettings.Development.json` (backend). **Nunca** subas secretos al repo — usa Azure Key Vault o equivalentes en producción.
+### 3. App Flutter (`app/`)
+```bash
+cd app
+flutter pub get
+flutter run --dart-define=API_BASE_URL=http://localhost:5037
+```
+
+### 4. Variables de entorno
+
+Plantillas versionadas: `web/.env.example` y `api/.env.example`.
+
+| Entorno | Dónde se configuran |
+|---------|---------------------|
+| Local | `web/.env.local`, `api/.env.local` (ignorados por git) |
+| CI/CD | GitHub → Settings → Secrets and variables → Actions |
+| Producción | Proyectos de Vercel (web y api) + Integración Neon + Blob store |
+
+Ver `docs/ops/SECRETS.md` (matriz completa) y `docs/ops/deploy-runbook.md` (paso a paso).
+**Nunca** subas secretos al repo.
 
 ---
 
 ## 🔐 Convenciones del repo
 
 - **Conventional Commits** en los mensajes (`feat:`, `fix:`, `chore:`, `docs:`, etc.).
-- `api/` y `portal/` están reservadas con `.gitkeep` porque Git no versiona carpetas vacías.
-- Cada subproyecto mantiene su propio `.gitignore` anidado (Node, .NET, Python) y hereda los ignores comunes del `.gitignore` raíz.
-- Sin secretos en el repo: `.env` y `appsettings.*.json` (excepto `appsettings.json`) están ignorados.
+- `portal/` está reservada con `.gitkeep` porque Git no versiona carpetas vacías.
+- Cada subproyecto mantiene su propio `.gitignore` anidado (Node, .NET, Dart) y hereda los ignores comunes del `.gitignore` raíz.
+- Sin secretos en el repo: `.env*` (excepto `.env.example`) y `appsettings.*.json` (excepto `appsettings.json`) están ignorados.
 
 ---
 

@@ -1,5 +1,6 @@
 import { handleUpload, type HandleUploadBody } from "@vercel/blob/client";
 import { NextResponse } from "next/server";
+import { API_URL } from "@/lib/env";
 
 /**
  * Emisión de tokens para la subida directa a Vercel Blob (ADR-009).
@@ -17,8 +18,6 @@ import { NextResponse } from "next/server";
  */
 
 export const runtime = "nodejs";
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5037";
 
 /** Tope por archivo, espejo de TutorDocumentService/TutorPhotoService. */
 const MAX_SIZE_BYTES = 5 * 1024 * 1024;
@@ -48,23 +47,31 @@ function compactId(id: string): string {
 
 /**
  * Valida el JWT contra el API .NET (fuente única de verdad de la sesión) y
- * devuelve el id del usuario o null si no es válido.
+ * devuelve el id del usuario. Devuelve `null` solo cuando el token es inválido
+ * o el API no responde con 401/403; un fallo de red se propaga para no
+ * confundir «sesión inválida» con «API mal configurada».
  */
 async function authenticate(token: string | undefined): Promise<string | null> {
   if (!token) return null;
 
-  try {
-    const res = await fetch(`${API_URL}/api/auth/me`, {
-      headers: { Authorization: `Bearer ${token}` },
-      cache: "no-store",
-    });
-    if (!res.ok) return null;
+  const res = await fetch(`${API_URL}/api/auth/me`, {
+    headers: { Authorization: `Bearer ${token}` },
+    cache: "no-store",
+  });
 
-    const me = (await res.json()) as { id?: string };
-    return me.id ?? null;
-  } catch {
-    return null;
+  if (res.status === 401 || res.status === 403) return null;
+
+  if (!res.ok) {
+    // 500/502/404: la API no está donde se espera (URL mal configurada o caída).
+    // Antes este caso devolvía null y el cliente veía «No autenticado», que
+    // apuntaba al usuario equivocado.
+    throw new Error(
+      `No se pudo validar la sesión contra el API (HTTP ${res.status} en ${API_URL}/api/auth/me).`,
+    );
   }
+
+  const me = (await res.json()) as { id?: string };
+  return me.id ?? null;
 }
 
 /** Deriva `documents` | `photo` del pathname `{userId}/<categoria>/...`. */
@@ -125,10 +132,20 @@ export async function POST(request: Request): Promise<NextResponse> {
 
     return NextResponse.json(jsonResponse);
   } catch (error) {
-    // 400 para que el SDK del cliente propague el mensaje en vez de reintentar.
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : String(error) },
-      { status: 400 },
-    );
+    const message = error instanceof Error ? error.message : String(error);
+
+    // Los rechazos de autorización son 400 para que el SDK los propague tal
+    // cual. Un fallo al contactar el API es 502: el problema es de configuración
+    // o disponibilidad, no de la petición del usuario.
+    const isAuthRejection = message === "No autenticado";
+
+    if (!isAuthRejection) {
+      console.error("[blob/upload] Fallo al preparar la subida:", {
+        apiUrl: API_URL,
+        error: message,
+      });
+    }
+
+    return NextResponse.json({ error: message }, { status: isAuthRejection ? 400 : 502 });
   }
 }

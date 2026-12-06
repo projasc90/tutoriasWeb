@@ -73,8 +73,8 @@ Fuente: `app/pubspec.yaml`. Cliente **Flutter nativo** (Android + iOS) para estu
 
 ## Infraestructura
 
-- **Frontend:** Vercel (Next.js nativo; `web/vercel.json`; env `NEXT_PUBLIC_API_URL`).
-- **Backend:** contenedor Docker (`api/Dockerfile` multi-stage, usuario no-root, entrypoint con migraciones opt-in) desplegado en **Railway** (ADR-008). Vercel no soporta .NET/contenedores.
+- **Frontend:** Vercel (Next.js nativo; `web/vercel.json`; env `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_SITE_URL`).
+- **Backend:** contenedor Docker (`api/Dockerfile` multi-stage, usuario no-root, entrypoint con migraciones opt-in) desplegado en **Vercel Container Runtime** (ADR-009). Requiere `PORT=8080` en el proyecto de Vercel.
 - **BD en la nube:** **Neon** (Postgres gestionado, connection string pooled por variable de entorno). Local: Postgres 16 en `docker-compose.yml` (puerto 5433) o Postgres dev existente (5432).
 - **CI/CD:** GitHub Actions — `.github/workflows/api-ci.yml` (build+tests en PR; build+tests+job `migrate` one-shot contra Neon en `main`; el deploy del contenedor lo hace Vercel desde Git — ADR-009), `.github/workflows/web-ci.yml` (gate lint/tsc/build; deploy nativo de Vercel) y `.github/workflows/app-ci.yml` (formato + analyze + tests de Flutter).
 - **Dev OS:** macOS · **Prod OS:** Linux (contenedores).

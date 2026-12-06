@@ -65,6 +65,18 @@ jobs:
       - name: Instalar dependencias
         run: flutter pub get
 
+      - name: Verificar API_BASE_URL
+        # Sin la variable, `--dart-define=API_BASE_URL=` queda vacío y AppConfig
+        # cae en silencio a http://10.0.2.2:5037 (emulador de Android). El APK
+        # se generaría apuntando a localhost sin que nadie lo note.
+        env:
+          APP_API_BASE_URL: ${{ vars.APP_API_BASE_URL }}
+        run: |
+          if [ -z "$APP_API_BASE_URL" ]; then
+            echo "::error title=APP_API_BASE_URL ausente::Define la *Repository variable* APP_API_BASE_URL (Settings → Secrets and variables → Actions → Variables) con la URL pública del API."
+            exit 1
+          fi
+
       - name: Compilar APK
         # La URL del API se inyecta como variable del repositorio, nunca en git.
         run: |

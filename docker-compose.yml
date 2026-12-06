@@ -1,15 +1,15 @@
-# ── AuraLearn — entorno local con contenedores ──────────────────────
+# ── TutHoras — entorno local con contenedores ──────────────────────
 # Espejo del despliegue: api (imagen del Dockerfile) + PostgreSQL 16.
-# Para producción la BD es Neon (connection string por variable de entorno
-# en Railway); este compose es solo para desarrollo/prueba de la imagen.
+# En producción la BD es Neon y el contenedor corre en Vercel Container
+# Runtime (ADR-009); este compose es solo para desarrollo/prueba de la imagen.
 #
 # Uso:
 #   docker compose up --build          # levantar
 #   docker compose down -v             # parar y borrar volumen
 #   curl http://localhost:8080/health  # healthcheck
 #
-# Secretos: este archivo es de desarrollo; en prod todo va por variables
-# de entorno del host (Railway). No subir connection strings reales.
+# Secretos: este archivo es de desarrollo; en prod todo va por variables de
+# entorno del proyecto de Vercel. No subir connection strings reales.
 
 services:
   postgres:
@@ -34,6 +34,7 @@ services:
       context: ./api
       dockerfile: Dockerfile
     container_name: auralearn-api
+    restart: unless-stopped
     depends_on:
       postgres:
         condition: service_healthy
@@ -44,12 +45,20 @@ services:
       Jwt__Key: "dev-only-key-cambiar-en-produccion-32chars"
       Jwt__Issuer: "AuraLearn.Api"
       Cors__Origins: "http://localhost:3000"
+      Sinpe__ReceptorPhone: "88888888"
       Storage__DocumentsRoot: "/data/documents"
       PORT: "8080"
     ports:
       - "8080:8080"
     volumes:
       - auralearn-documents:/data/documents
+    healthcheck:
+      # /health/live no toca la BD: valida solo que el proceso responda.
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/health/live || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
 
 volumes:
   auralearn-pgdata:

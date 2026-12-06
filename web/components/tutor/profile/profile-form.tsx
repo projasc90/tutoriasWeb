@@ -13,6 +13,7 @@ import { Field, inputClass } from "@/components/onboarding/shared";
 import { INSTITUTION_GROUPS, institutionsByGroup } from "@/lib/data/institutions";
 import { normalizeSubject, suggestSubjectCorrection } from "@/lib/subjects";
 import { crcToUsdReference } from "@/lib/payments";
+import { useCatalogs } from "@/hooks/use-catalogs";
 import type {
   TutorProfile,
   UpdateTutorProfilePayload,
@@ -72,7 +73,9 @@ export function ProfileForm({
   }
 
   const priceNumber = Number(form.priceCrc.replace(/[^\d]/g, "")) || 0;
-  const usdReference = crcToUsdReference(priceNumber);
+  // Tasa desde /api/catalogs (fuente única); el fallback local es de lib/payments.
+  const { state: catalogsState } = useCatalogs();
+  const usdReference = crcToUsdReference(priceNumber, catalogsState.data.crcPerUsd);
 
   const dirty = useMemo(
     () => JSON.stringify(form) !== JSON.stringify(toForm(profile)),

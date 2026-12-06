@@ -7,49 +7,49 @@ maxLines: 60
 
 # Estado actual — TutHoras
 
-**Fecha:** 2026-12-06 · **web:** 0.29.0 · **app:** 0.1.0 · **api:** .NET 10 (420 tests)
+**Fecha:** 2026-12-06 · **web:** 0.31.0 · **app:** 0.1.1 · **api:** .NET 10 (440 tests)
 
 ## Componentes
 
 | Componente | Estado |
 |------------|--------|
-| `api/` | Activo. 420 tests xUnit en verde. Nuevo `GET /api/catalogs` (ADR-023). |
-| `web/` | Activo. 26 rutas. El directorio consume catálogos con fallback local. |
-| `app/` | **Nuevo** — Flutter nativo Android + iOS. 49 tests, `flutter analyze` limpio. |
+| `api/` | Activo. 440 tests xUnit en verde. Fail-fast de configuración, rate limiting, exception handler, health JSON y filtro de disponibilidad por slots reales. |
+| `web/` | Activo. 35 rutas en build. Env validado, SEO completo, cabeceras de seguridad y páginas legales (`/terminos`, `/privacidad`, `/ayuda`). |
+| `app/` | Activo. 49 tests, `flutter analyze` limpio. `API_BASE_URL` obligatoria en release. |
 | `portal/` | Reservado. |
 
-## Último entregado (ADR-023, 2026-12-06)
+## Último entregado (0.31.0 — 2026-12-06)
 
-- **`app/`**: cliente Flutter para estudiantes y tutores. Login Google
-  (`POST /api/auth/google`), shell por rol, búsqueda con filtros, detalle con
-  reseñas, motor de reserva (bloques 1–4 h contiguas), checkout SINPE con
-  comprobante y polling, reservas agrupadas, reseñas, monederos (estudiante y
-  tutor), disponibilidad semanal y perfil del tutor.
-- **`api/`**: entidad `PlatformCatalog` (fila única JSON) + `GET /api/catalogs`
-  anónimo con fallback a `CatalogsJson.Defaults`. Migración
-  `AddPlatformCatalogs` con `// ROLLBACK MANUAL` aplicada.
-- **`web/`**: `lib/catalogs.ts` + `hooks/use-catalogs.ts`; el sidebar del
-  directorio toma instituciones, niveles, valoraciones, disponibilidades y rango
-  de precio del endpoint, con `CATALOGS_FALLBACK` si la API no responde.
-- **Gobernanza**: `.github/instructions/app.instructions.md`, skill
-  `flutter-mobile`, gate `cd app && flutter analyze && flutter test` en
-  `PROTOCOLS.md` §1, `.github/workflows/app-ci.yml`.
+**Cierre funcional** (`docs/plans/2026-12-06-directory-completion/`): filtro de
+disponibilidad por slots reales en hora CR, paginación real del directorio,
+sitemap con perfiles de tutor, perfil sin doble fetch, filtro de nivel muerto
+eliminado, páginas `/terminos` `/privacidad` `/ayuda` y copy ajustado (ya no
+promete pizarra, grabación ni reembolso 100%).
+
+**Anterior (ADR-024)** (`docs/plans/2026-12-06-config-closeout/`): fail-fast de
+`BLOB_*`/`Sinpe__ReceptorPhone`/`Cors__Origins`, `ApiExceptionHandler`, rate
+limiting, `RequestContextMiddleware`, `web/lib/env.ts` + `check-env`, headers +
+SEO completo, dependabot/CodeQL/gitleaks/smoke.
 
 ## Pendientes inmediatos
 
-1. **Firebase en móvil**: colocar `google-services.json` y
-   `GoogleService-Info.plist` (no versionados) y registrar SHA-1/SHA-256.
-2. **Editor de catálogos** en `/admin/configuracion` (hoy se editan por SQL).
-3. Sin runner de tests en `web/` (gate = lint + tsc + build).
-4. Smoke manual de liquidaciones y de revocación de JWT.
-5. Pasos manuales de Google Meet (`GoogleCalendar__*`).
-6. Despliegue real: Vercel (web + api) + Blob + Neon (la migración de catálogos
-   ya viaja en `api/AuraLearn.Infrastructure/Migrations/`).
-7. Pizarra digital realtime y notificaciones (P1).
+1. **Despliegue real**: env de ambos proyectos Vercel + job `migrate` +
+   `scripts/smoke.sh` (`docs/ops/deploy-runbook.md`).
+2. **Email transaccional**: no hay confirmación de reserva por correo.
+3. **Firebase en móvil**: `google-services.json`/`GoogleService-Info.plist`.
+4. **CSP**: revisar `Report-Only` y endurecer.
+5. **Editor de catálogos** en `/admin/configuracion` (hoy solo reglas de reserva).
+6. **Guard server-side de rutas**: requiere cookie `httpOnly` (ADR pendiente).
+7. Sin runner de tests en `web/` (gate = lint + tsc + build).
+8. Roadmap P1: pizarra realtime, grabación, notificaciones.
 
 ## Reglas vivas
 
 - Toda regla de negocio y validación vive en `api/`. Los clientes solo presentan.
+- Variables de entorno del web se leen **solo** desde `web/lib/env.ts`.
 - Catálogos: **nunca** hardcodear en `web/` ni en `app/`; usar `/api/catalogs`.
+- Configuración crítica es **fail-fast**: no arrancar > servir datos incorrectos.
+- El contrato de error del API es `{ error }` (+ `traceId` en 500).
+- Filtros del directorio se validan **en el backend**; el copy solo promete lo implementado.
 - `idempotencyKey` de bloque: `block-<uuid4>` (columna `varchar(100)`).
 - La app no cubre `/admin/*` ni el wizard de postulación de tutor.

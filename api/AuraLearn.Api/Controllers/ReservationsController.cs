@@ -158,10 +158,11 @@ public class ReservationsController : ControllerBase
     /// </summary>
     [HttpPost("{id:guid}/comprobante/file")]
     [Authorize(Roles = "Estudiante")]
+    [RequestSizeLimit(ComprobanteLimits.MaxBytes + 1024)]
     [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> UploadComprobanteFile(
-        Guid id, IFormFile file, CancellationToken ct)
+        Guid id, IFormFile? file, CancellationToken ct)
     {
         var studentId = GetUserId();
 
@@ -170,6 +171,8 @@ public class ReservationsController : ControllerBase
         if (reservation.IsNotFound) return NotFound();
         if (reservation.IsForbidden) return Forbid();
 
+        // Sin [ApiController] inferiría un 400 genérico de binding cuando falta
+        // el archivo; el cliente espera el contrato { error } del resto del API.
         if (file is null || file.Length == 0)
             return BadRequest(new { error = "COMPROBANTE_INVALIDO" });
 

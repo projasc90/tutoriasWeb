@@ -1,0 +1,30 @@
+name: smoke
+
+# Verificación post-deploy: comprueba que el API y el sitio responden tras un
+# despliegue. Antes esto era un checklist manual de 10 pasos en el deploy-guide.
+#
+# Variables requeridas (Settings → Secrets and variables → Actions → Variables):
+#   SMOKE_API_URL  = https://<proyecto-api>.vercel.app
+#   SMOKE_WEB_URL  = https://tuthoras.study
+
+on:
+  workflow_dispatch:
+  workflow_run:
+    # Se ejecuta cuando termina el CI de la API en main (el deploy de Vercel va
+    # en paralelo por la integración Git; este smoke valida el resultado).
+    workflows: [api-ci]
+    types: [completed]
+    branches: [main]
+
+jobs:
+  smoke:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Ejecutar smoke
+        env:
+          SMOKE_API_URL: ${{ vars.SMOKE_API_URL }}
+          SMOKE_WEB_URL: ${{ vars.SMOKE_WEB_URL }}
+        run: bash scripts/smoke.sh

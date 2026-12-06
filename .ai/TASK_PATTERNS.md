@@ -446,3 +446,102 @@ Formato: **Contexto → Error observado → Causa → Solución → Aprendido en
   scaffolder genera; y después de cada `dart format`, volver a correr `flutter analyze`
   para detectar declaraciones que el formateador haya reordenado.
 - **Aprendido en:** 2026-12-06 (scaffold de `app/`).
+
+## GOTCHA-048 — `?? "valor-de-prueba"` en configuración de negocio es un fallback que publica datos falsos
+
+- **Contexto:** auditar config de `api/` antes del primer despliegue real.
+- **Error observado:** `Program.cs` hacía `builder.Configuration["Sinpe:ReceptorPhone"] ?? "88888888"`
+  y `CreateFileStorage` caía a `LocalFileStorage` cuando faltaban las credenciales
+  de Blob. Ambos son *fallbacks silenciosos*: el arranque sale bien y el daño
+  aparece después (pagos a una cuenta inexistente, archivos que desaparecen al
+  reciclar la instancia).
+- **Causa:** tratar un valor de producción como si tuviera un default razonable.
+  Un default solo es legítimo cuando el peor caso es inofensivo (p. ej. el CORS
+  local en Development).
+- **Solución:** resolver la config en un `record XxxSettings.Resolve(read, isDevelopment)`
+  con **fail-fast** fuera de Development, y eximir solo los modos que no sirven
+  tráfico (`ApplyMigrations=true`). El mensaje de la excepción debe nombrar la
+  variable y el síntoma.
+- **Aprendido en:** 2026-12-06 (ADR-024).
+
+## GOTCHA-049 — `dotnet run` con `launchSettings.json` ignora `ASPNETCORE_ENVIRONMENT`
+
+- **Contexto:** probar el arranque en `Production` para validar el fail-fast.
+- **Error observado:** se exportó `ASPNETCORE_ENVIRONMENT=Production` y la app
+  arrancó en `Development` (`launchSettings.json` trae su propio
+  `environmentVariables`, que gana).
+- **Causa:** `dotnet run` carga `launchSettings.json` por defecto y sus variables
+  sobreescriben las del proceso.
+- **Solución:** usar `--no-launch-profile` (o ejecutar el DLL directamente).
+  Complemento: `dotnet run --project AuraLearn.Api` desde `api/` exige la ruta
+  relativa correcta (`./AuraLearn.Api/AuraLearn.Api.csproj`), no solo el nombre.
+- **Aprendido en:** 2026-12-06.
+
+## GOTCHA-050 — Un `page.tsx` con `"use client"` no puede exportar `metadata`
+
+- **Contexto:** dar título y OG propios a `/tutores` y `/tutores/[id]`.
+- **Error observado:** ambas páginas eran `"use client"` (filtros, motor de
+  reserva) y heredaban el título genérico del layout raíz.
+- **Causa:** `metadata`/`generateMetadata` solo se exportan desde server
+  components; el `"use client"` desactiva esa posibilidad.
+- **Solución:** mover el contenido interactivo a un componente cliente
+  (`components/tutores/tutores-directory.tsx`, `components/tutor/tutor-detail-view.tsx`)
+  y dejar `page.tsx` como server component que exporte `metadata`. En rutas
+  dinámicas, `generateMetadata` puede además llamar `notFound()` en la página para
+  responder 404 real.
+- **Aprendido en:** 2026-12-06 (ADR-024).
+
+## GOTCHA-051 — Dos fuentes de cabeceras HTTP se desincronizan y la que pierde es la silenciosa
+
+- **Contexto:** añadir cabeceras de seguridad al sitio.
+- **Error observado:** `web/vercel.json` no tenía `headers` pero `api/vercel.json`
+  sí (CORS por 3 orígenes hardcodeados), y los orígenes también vivían en
+  `Cors__Origins`. Un dominio nuevo exigía tres ediciones manuales.
+- **Causa:** repartir la misma configuración entre el edge y el runtime.
+- **Solución:** una sola fuente por capa — `next.config.ts` para el sitio y la
+  variable `Cors__Origins` para el API — y que el otro sitio sea derivado o se
+  valide en CI.
+- **Aprendido en:** 2026-12-06.
+
+## GOTCHA-052 — FluentValidation registrado en DI no valida nada por sí solo
+
+- **Contexto:** auditar el directorio; se suponía que `pageSize=500` devolvía 400.
+- **Error observado:** `TutorSearchCriteriaValidator` estaba en
+  `AddValidatorsFromAssemblyContaining(...)` pero **nadie lo invocaba**. Sin
+  auto-validación (`AddFluentValidationAutoValidation`, que el proyecto no usa),
+  registrar un validador no hace nada: `pageSize=500` se ejecutaba sin límite y el
+  `sitemap.ts` recibía datos en lugar del 400 esperado.
+- **Causa:** confundir "registrado en DI" con "aplicado". En este repo la
+  validación es **explícita**: `AdminTutorService` y `AdminUserService` llaman a
+  `validator.Validate(criteria)` como primera línea.
+- **Solución:** validar en el controller o al inicio del servicio, como ya hacían
+  los servicios de Admin. Si se añade auto-validación, hacerlo como cambio
+  transversal con tests de todos los endpoints afectados.
+- **Aprendido en:** 2026-12-06 (cierre funcional del directorio).
+
+## GOTCHA-053 — Un filtro de UI sin parámetro en el contrato es un filtro que miente
+
+- **Contexto:** el sidebar del directorio tenía radios de Nivel y Disponibilidad.
+- **Error observado:** ambos cambiaban el estado de React, pero
+  `TutorSearchParams`/`TutorSearchCriteria` no tenían esos campos: el resultado
+  nunca cambiaba. El usuario creía filtrar.
+- **Causa:** construir la UI antes que el contrato, sin un test que compare el
+  payload enviado con lo que el backend entiende.
+- **Solución:** para cada filtro, decidir explícitamente entre (a) implementarlo
+  de punta a punta (campo en el DTO + query + validación) o (b) **quitarlo** de la
+  UI. Nunca dejar un control que no tiene efecto. En este cierre: Disponibilidad
+  se implementó contra slots reales; Nivel se eliminó porque `Tutor` no tiene el
+  dato.
+- **Aprendido en:** 2026-12-06.
+
+## GOTCHA-054 — "Hoy" en un catálogo con hora local no es "hoy" en UTC
+
+- **Contexto:** filtro de disponibilidad del directorio.
+- **Error observado (evitado):** comparar `DateTime.UtcNow.Date` con
+  `Slot.StartAt` desplaza el día 6 horas para Costa Rica; a las 20:00 locales
+  «Hoy» pasaría a ser mañana.
+- **Solución:** `AvailabilityWindow` convierte «ahora» a
+  `America/Costa_Rica`, calcula el día local y devuelve los límites como
+  medianoche local expresada en UTC (`TimeZoneInfo.ConvertTimeToUtc`). Los mismos
+  tests cubren el caso 03:00 UTC = 21:00 del día anterior en CR.
+- **Aprendido en:** 2026-12-06.

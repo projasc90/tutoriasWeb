@@ -10,6 +10,82 @@ maxLines: 70
 Changelog por versión. Clasificación permitida: `feat`, `fix`, `refactor`, `db`, `test`, `docs`.
 > Solo las **4 versiones más recientes**; el histórico (≤ v0.22.1) vive en `.ai/archive/version-changes-historico.md`.
 
+## v0.31.0 — 2026-12-06
+
+- **fix(api):** el filtro **Disponibilidad** del directorio no filtraba nada:
+  el parámetro no existía en `TutorSearchCriteria` ni en `TutorSearchParams`, así
+  que la UI cambiaba el estado y el backend devolvía todo. Nuevo
+  `AvailabilityWindow` (Application) traduce «Hoy», «Esta semana» y «Fines de
+  semana» a una ventana UTC calculada en **hora de Costa Rica**;
+  `TutorRepository.SearchAsync` filtra con `EXISTS` sobre slots libres y expone
+  `?availability=` en `GET /api/tutors`.
+- **fix(api):** `TutorSearchCriteriaValidator` estaba en DI pero nadie lo
+  invocaba (no hay auto-validación de FluentValidation). El controller ahora
+  valida: `pageSize>50` y valores de `availability` desconocidos devuelven 400.
+- **fix(web):** el **sitemap** pedía `pageSize=500`, el API lo rechazaba y el
+  sitemap se quedaba sin perfiles de tutor. Ahora pagina de 50 en 50.
+- **fix(web):** el directorio no paginaba (`page: 1` fijo). Nuevo componente
+  `Pagination` y reset a la página 1 al cambiar cualquier filtro.
+- **fix(web):** `/tutores/[id]` pedía el tutor **dos veces** (la página y el
+  componente cliente). Ahora la página lo resuelve y lo pasa como prop.
+- **refactor(web):** se elimina el filtro **Nivel académico** de la UI: `Tutor`
+  no tiene el dato y el filtro solo cambiaba un radio (`FilterState.level`).
+- **feat(web):** páginas `/terminos`, `/privacidad` y `/ayuda` con metadata y
+  `revalidate`; enlazadas desde el footer del directorio, el sitemap y el grupo
+  «Legal y soporte» del editor del CMS. Seed del CMS actualizado
+  (`landing-defaults.json` → `LandingContentDefaults.generated.cs`).
+- **fix(web):** copy honesto. Se dejan de prometer «pizarra interactiva»,
+  «bitácora PDF», «grabación en la nube», «garantía 100% con reembolso» y
+  «soporte por WhatsApp 24/7» — ninguna existe. Se sustituyen por lo real:
+  Google Meet, docentes verificados, cancelación con crédito al monedero.
+- **test:** `AvailabilityWindowTests` (12 casos: límites en hora local, cambio de
+  día cerca de medianoche, ventana rodante, próximo sábado) → **440/440**.
+
+## v0.30.0 — 2026-12-06 · app 0.1.1
+
+- **fix(api):** configuración crítica **fail-fast** fuera de Development
+  (ADR-024, `docs/plans/2026-12-06-config-closeout/`). Sin credenciales de Vercel
+  Blob, la API arrancaba y escribía comprobantes/documentos en el filesystem
+  efímero del contenedor; ahora aborta con mensaje accionable. Igual con
+  `Sinpe__ReceptorPhone` (antes publicaba el placeholder `88888888` a los
+  estudiantes) y con `Cors__Origins` vacía (antes solo avisaba).
+- **feat(api):** `ApiExceptionHandler` global que devuelve `{ error, traceId }`.
+  Se conserva el contrato `{ error }` que ya consumen `web/lib/api.ts` y la app
+  Flutter en lugar de adoptar `ProblemDetails`.
+- **feat(api):** rate limiting por IP (ventana fija, 10 req/min) en
+  `register`, `login` y `google`, con 429 `{ error: "RATE_LIMITED" }`.
+  Prerrequisito: `UseForwardedHeaders` para leer la IP real del edge de Vercel.
+- **feat(api):** `RequestContextMiddleware` (`X-Request-Id` + scope estructurado)
+  y logging JSON en producción; `/health` y `/health/live` con writer JSON.
+- **fix(api):** `[RequestSizeLimit]` + `IFormFile?` en los endpoints multipart de
+  comprobante de reserva y de giro (los otros tres ya lo tenían). `Kestrel:Limits`
+  a 6 MB.
+- **fix(api):** EF Core con `EnableRetryOnFailure(3)` y `CommandTimeout(30)`
+  (Neon se auto-suspende y la primera consulta tras el cold start puede fallar).
+- **fix(web):** `lib/env.ts` + `scripts/check-env.mjs` en `prebuild`. Elimina los
+  5 `process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5037"`; el build falla
+  si la variable falta o apunta a localhost.
+- **feat(web):** `next.config.ts` con 5 cabeceras de seguridad, CSP en
+  `Report-Only`, `poweredByHeader: false` e `images.remotePatterns`.
+- **feat(web):** SEO completo — `metadataBase` desde `NEXT_PUBLIC_SITE_URL`
+  (adiós `auralearn.cr`), OG con imagen, canonical, twitter, `viewport`;
+  `robots.ts`, `sitemap.ts`, `manifest.ts`, `icon.tsx`, `apple-icon.tsx`,
+  `opengraph-image.tsx`, `error.tsx`, `global-error.tsx`, `not-found.tsx`,
+  `loading.tsx`.
+- **refactor(web):** `/tutores` y `/tutores/[id]` pasan a server components con
+  metadata propia (vistas cliente movidas a `components/tutores/` y
+  `components/tutor/`); un tutor inexistente ahora responde 404.
+- **fix(web):** el route handler de Blob distingue sesión inválida (400) de API
+  mal configurada (502) en lugar de devolver «No autenticado» en ambos casos.
+- **feat(ci):** `dependabot.yml` (nuget/npm/pub/gradle/actions), `security.yml`
+  (CodeQL C# + TS y gitleaks con historial), `smoke.yml` + `scripts/smoke.sh`.
+  `web-ci` ejecuta `env:check`; `app-ci` falla si `APP_API_BASE_URL` está vacía.
+- **docs:** `docs/ops/SECRETS.md`, `docs/ops/deploy-runbook.md`; `README.md`,
+  `.ai/STACK.md` y `docker-compose.yml` corregidos (Railway → Vercel Container).
+- **fix(app):** `AppConfig` lanza en `kReleaseMode` si falta `API_BASE_URL` en
+  lugar de apuntar en silencio a `10.0.2.2:5037`.
+- **test:** `SinpeSettingsTests` (7 casos) → **428/428** en el backend.
+
 ## v0.29.0 — 2026-12-06 · app 0.1.0
 
 - **feat(app):** nueva app Flutter nativa (Android + iOS) para estudiantes y tutores

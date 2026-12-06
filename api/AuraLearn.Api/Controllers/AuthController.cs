@@ -3,6 +3,7 @@ using AuraLearn.Application.Interfaces;
 using AuraLearn.Application.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using System.Security.Claims;
 
 namespace AuraLearn.Api.Controllers;
@@ -13,6 +14,7 @@ public class AuthController(AuthService authService, IUserRepository users) : Co
 {
     /// <summary>Registra un usuario (rol Estudiante) y devuelve su JWT.</summary>
     [HttpPost("register")]
+    [EnableRateLimiting("auth")]
     [ProducesResponseType(typeof(AuthResponse), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
@@ -31,6 +33,7 @@ public class AuthController(AuthService authService, IUserRepository users) : Co
 
     /// <summary>Autentica un usuario y devuelve su JWT.</summary>
     [HttpPost("login")]
+    [EnableRateLimiting("auth")]
     [ProducesResponseType(typeof(AuthResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(AuthErrorResponse), StatusCodes.Status403Forbidden)]
@@ -53,6 +56,7 @@ public class AuthController(AuthService authService, IUserRepository users) : Co
     /// un token inválido, expirado o de otro proyecto responde 401.
     /// </summary>
     [HttpPost("google")]
+    [EnableRateLimiting("auth")]
     [ProducesResponseType(typeof(AuthResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]

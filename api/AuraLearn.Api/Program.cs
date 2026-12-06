@@ -1,4 +1,6 @@
+using AuraLearn.Api.Errors;
 using AuraLearn.Api.HealthChecks;
+using AuraLearn.Api.Middleware;
 using AuraLearn.Api.Security;
 using AuraLearn.Application.Dto;
 using AuraLearn.Application.Interfaces;
@@ -10,8 +12,11 @@ using AuraLearn.Infrastructure.Persistence;
 using AuraLearn.Infrastructure.Security;
 using FluentValidation;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
@@ -19,8 +24,9 @@ using Microsoft.IdentityModel.Tokens;
 using Npgsql;
 using System.Security.Claims;
 using System.Text;
-
+using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -29,6 +35,36 @@ var builder = WebApplication.CreateBuilder(args);
 // porque cambia qué variable se prefiere: las migraciones van por la URL
 // directa (sin PgBouncer), el runtime por la pooled.
 var isMigrationMode = builder.Configuration["ApplyMigrations"] == "true";
+
+// El proceso de migraciones solo abre la BD y termina: no sirve tráfico ni
+// archivos, así que las validaciones de configuración de runtime (Blob, SINPE,
+// CORS) se omiten para no exigir secretos que ese job no necesita.
+var requiresRuntimeConfig =
+    !builder.Environment.IsDevelopment() && !isMigrationMode;
+
+// ── Logging estructurado ───────────────────────────────────────────
+// El log de consola por defecto es texto plano sin propiedades: correlacionar
+// una petición con su error exigía buscar a mano. En producción se emite JSON
+// con scopes (una propiedad por campo) y en Development se mantiene el formato
+// legible con el scope visible en cada línea.
+builder.Logging.ClearProviders();
+if (builder.Environment.IsDevelopment())
+{
+    builder.Logging.AddSimpleConsole(options =>
+    {
+        options.IncludeScopes = true;
+        options.SingleLine = false;
+    });
+}
+else
+{
+    builder.Logging.AddJsonConsole(options =>
+    {
+        options.IncludeScopes = true;
+        options.UseUtcTimestamp = true;
+        options.JsonWriterOptions = new JsonWriterOptions { Indented = false };
+    });
+}
 
 // ── Persistence (EF Core + PostgreSQL) ─────────────────────────────
 // La cadena sale de la primera fuente disponible: ConnectionStrings__Default
@@ -59,8 +95,16 @@ if (isMigrationMode
         "Usa la URL directa (DATABASE_URL_UNPOOLED, sin '-pooler' en el host).");
 }
 
+// Resiliencia obligatoria con Neon: la BD se auto-suspende y la primera consulta
+// tras el cold start puede fallar de forma transitoria. Sin reintentos, ese
+// fallo llega al usuario como 500. El timeout explícito acota las esperas en
+// lugar de heredar el default de 30 s indefinidos por comando.
 builder.Services.AddDbContext<AuraLearnDbContext>(options =>
-    options.UseNpgsql(database.Value));
+    options.UseNpgsql(
+        database.Value,
+        npgsql => npgsql
+            .EnableRetryOnFailure(maxRetryCount: 3)
+            .CommandTimeout(30)));
 
 // ── Application (servicios + validadores) ──────────────────────────
 builder.Services.AddScoped<ITutorRepository, TutorRepository>();
@@ -78,9 +122,11 @@ builder.Services.AddScoped<IReviewRepository, ReviewRepository>();
 
 // ── Storage de archivos (documentos + fotos) — ADR-009 ─────────────
 // En Vercel Functions el filesystem es efímero, así que producción usa
-// Vercel Blob (store privado) o falla explícitamente si falta el token.
-// Local/dev sigue en disco fuera del repo (Storage:DocumentsRoot).
-builder.Services.AddSingleton<IFileStorage>(_ => CreateFileStorage(builder.Configuration));
+// Vercel Blob (store privado). Local/dev sigue en disco fuera del repo
+// (Storage:DocumentsRoot).
+var allowLocalStorage = !requiresRuntimeConfig;
+builder.Services.AddSingleton<IFileStorage>(_ =>
+    CreateFileStorage(builder.Configuration, allowLocalStorage));
 
 // La factory de DI es perezosa: sin esto, una credencial de Blob inválida no
 // aparecería hasta la primera subida (403 opacos en producción). Se valida el
@@ -89,6 +135,20 @@ if (UsesBlobStorage(builder.Configuration))
 {
     var blobCredentials = VercelBlobConfiguration.Resolve(name => builder.Configuration[name]);
     Console.WriteLine($"[auralearn] Archivos en Vercel Blob (store {blobCredentials.StoreId})");
+}
+else if (requiresRuntimeConfig)
+{
+    // Antes esto degradaba en silencio a LocalFileStorage: la API arrancaba,
+    // aceptaba comprobantes y documentos, y los escribía en el filesystem
+    // efímero del contenedor. Al reciclar la instancia desaparecían y nadie
+    // sabía por qué. Un despliegue sin Blob es un error de configuración, no un
+    // modo de operación válido (ADR-009).
+    throw new InvalidOperationException(
+        "Faltan las credenciales de Vercel Blob en un entorno distinto de Development " +
+        "(BLOB_READ_WRITE_TOKEN y BLOB_STORE_ID). Sin ellas los documentos, fotos y " +
+        "comprobantes se escriben en disco efímero y se pierden al reciclar la instancia. " +
+        "Conecta el Blob store al proyecto de Vercel o define Storage__Provider=Local " +
+        "solo si hay un volumen persistente.");
 }
 
 // SlotGenerationService es estático; el resto de servicios van scoped
@@ -114,8 +174,14 @@ builder.Services.AddScoped<IAccountStatusInvalidator, MemoryAccountStatusInvalid
 builder.Services.AddValidatorsFromAssemblyContaining<TutorSearchCriteriaValidator>();
 
 // ── Configuración SINPE (número receptor, sin secretos en prod) ──
-builder.Services.AddSingleton(new SinpeConfig(
-    ReceptorPhone: builder.Configuration["Sinpe:ReceptorPhone"] ?? "88888888"));
+// Sin Sinpe__ReceptorPhone fuera de Development el arranque falla: el default
+// anterior (88888888) hacía que la API publicara un número de prueba a los
+// estudiantes y sus comprobantes nunca cuadraran.
+var sinpeSettings = SinpeSettings.Resolve(
+    name => builder.Configuration[name],
+    isDevelopment: !requiresRuntimeConfig);
+Console.WriteLine($"[auralearn] SINPE receptor {sinpeSettings.ReceptorPhone}");
+builder.Services.AddSingleton(new SinpeConfig(ReceptorPhone: sinpeSettings.ReceptorPhone));
 
 // ── Auth (JWT bearer; endpoints en AuthController) ──
 // Una sola resolución alimenta emisión y validación. Con el patrón anterior
@@ -228,8 +294,10 @@ builder.Services.AddAuthorization();
 // ── CORS (frontend local + dominios de prod por variable de entorno) ──
 // Cors__Origins = orígenes separados por ';'
 // (p. ej. https://tuthoras.study;https://www.tuthoras.study;https://tutorias-web.vercel.app).
-// En Development el default es el frontend local; en producción sin variable no
-// se permite ningún origen. CorsSettings valida y normaliza antes de llegar aquí.
+// En Development el default es el frontend local. Fuera de Development sin
+// variable el arranque falla: antes solo se imprimía un AVISO y la API
+// arrancaba "sana" mientras el navegador bloqueaba todo, un síntoma confuso de
+// diagnosticar. CorsSettings valida y normaliza antes de llegar aquí.
 // OJO: en Vercel el preflight (OPTIONS) lo responde el edge con api/vercel.json,
 // así que este middleware solo aplica con el contenedor expuesto directamente.
 var corsSettings = CorsSettings.Resolve(
@@ -240,12 +308,13 @@ Console.WriteLine(
         ? "[auralearn] CORS sin orígenes permitidos (Cors__Origins no configurada)."
         : $"[auralearn] CORS {corsSettings.Origins.Count} origen(es): " +
           string.Join(", ", corsSettings.Origins));
-if (corsSettings.IsEmpty && !builder.Environment.IsDevelopment())
+if (corsSettings.IsEmpty && requiresRuntimeConfig)
 {
-    Console.WriteLine(
-        "[auralearn] AVISO: Cors__Origins vacía fuera de Development. El navegador " +
-        "bloqueará las llamadas del frontend hasta definirla (p. ej. " +
-        "https://tuthoras.study;https://www.tuthoras.study).");
+    throw new InvalidOperationException(
+        "Cors__Origins vacía fuera de Development. Define la variable con los orígenes " +
+        "del frontend separados por ';' (p. ej. " +
+        "https://tuthoras.study;https://www.tuthoras.study); sin ella el navegador " +
+        "bloquea todas las llamadas al API.");
 }
 builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
 {
@@ -254,12 +323,55 @@ builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
     policy.AllowAnyHeader().AllowAnyMethod();
 }));
 
+// ── Rate limiting (protege login/registro/Google de fuerza bruta) ──
+// Postura por defecto (ADR-024): los endpoints de autenticación son anónimos y
+// sin límite se pueden automatizar intentos de contraseña o crear cuentas en
+// masa. Partición por IP (necesita UseForwardedHeaders para leer la IP real
+// detrás del edge de Vercel). Ventana fija: barata y suficiente aquí.
+const string AuthRateLimitPolicy = "auth";
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+    // Respuesta consistente con el contrato de error del resto del API.
+    options.OnRejected = async (context, cancellationToken) =>
+    {
+        context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+        context.HttpContext.Response.ContentType = "application/json";
+        await context.HttpContext.Response.WriteAsJsonAsync(
+            new { error = "RATE_LIMITED", message = "Demasiadas peticiones. Intenta de nuevo en un minuto." },
+            cancellationToken);
+    };
+
+    options.AddPolicy(AuthRateLimitPolicy, httpContext =>
+    {
+        // Los que ya están autenticados no compiten con los anónimos por el cupo.
+        var partitionKey = httpContext.User.Identity?.IsAuthenticated == true
+            ? $"user:{httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier)}"
+            : $"ip:{httpContext.Connection.RemoteIpAddress}";
+
+        return RateLimitPartition.GetFixedWindowLimiter(partitionKey, _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 10,
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0,
+        });
+    });
+});
+
 // ── API surface ────────────────────────────────────────────────────
 builder.Services.AddControllers()
     .AddJsonOptions(o =>
         o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
+
+// ── Manejo global de errores ───────────────────────────────────────
+// Sin esto, una excepción no controlada devolvía 500 con body vacío y sin
+// forma de correlacionarla con el log. El handler mantiene el contrato
+// { error, traceId } que ya consumen web/ y la app Flutter.
+builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 
 // Health checks divididos por intención:
 //  /health       → readiness: proceso vivo + PostgreSQL accesible (lo que importa
@@ -281,13 +393,50 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
+// ── Orden del pipeline (importa) ──────────
+// 1. Forwarded headers: detrás del edge de Vercel el esquema y la IP llegan del
+//    proxy. Sin esto, rate limiting particiona por la IP del proxy (todos
+//    comparten cupo) y cualquier futura comprobación de https falla.
+// 2. RequestContext: asigna X-Request-Id antes de que nada pueda fallar.
+// 3. Exception handler: captura lo que ocurra en el resto del pipeline.
+// 4. CORS → auth → rate limit → endpoints.
+app.UseForwardedHeaders(new ForwardedHeadersOptions
+{
+    ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto,
+});
+
+app.UseMiddleware<RequestContextMiddleware>();
+app.UseExceptionHandler();
+
+// Cabeceras mínimas: el API solo sirve JSON (o archivos con Content-Type
+// explícito), nunca HTML, así que basta con evitar el sniffing de tipos y
+// no filtrar el referrer.
+app.Use(async (context, next) =>
+{
+    context.Response.Headers["X-Content-Type-Options"] = "nosniff";
+    context.Response.Headers["Referrer-Policy"] = "no-referrer";
+    await next();
+});
+
 app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseRateLimiter();
 app.MapControllers();
-app.MapHealthChecks("/health");
-// Predicate vacío = no ejecuta ningún check registrado.
-app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
+
+// /health responde JSON ({ status, checks }) para que un monitor pueda leer el
+// estado de cada check sin parsear texto. /health/live no toca la BD.
+app.MapHealthChecks("/health", new HealthCheckOptions
+{
+    Predicate = check => check.Tags.Contains("ready"),
+    ResponseWriter = WriteHealthResponse,
+});
+app.MapHealthChecks("/health/live", new HealthCheckOptions
+{
+    // Predicate vacío = no ejecuta ningún check registrado.
+    Predicate = _ => false,
+    ResponseWriter = WriteHealthResponse,
+});
 
 // ── Migraciones al desplegar (opt-in explícito) ────────────────────
 // APPLY_MIGRATIONS=true en el arranque del contenedor aplica las migraciones
@@ -361,10 +510,20 @@ static bool UsesBlobStorage(IConfiguration configuration)
         || !string.IsNullOrWhiteSpace(configuration[VercelBlobConfiguration.StoreIdVariable]);
 }
 
-static IFileStorage CreateFileStorage(IConfiguration configuration)
+static IFileStorage CreateFileStorage(IConfiguration configuration, bool allowLocalStorage)
 {
     if (!UsesBlobStorage(configuration))
     {
+        // Solo se llega aquí en Development o en el job de migraciones. Fuera de
+        // esos casos el arranque ya abortó por falta de credenciales, así que
+        // este fallback no puede ejecutarse con datos reales de producción.
+        if (!allowLocalStorage)
+        {
+            throw new InvalidOperationException(
+                "Storage:Provider=Local no está permitido fuera de Development: el " +
+                "filesystem del contenedor es efímero y los archivos se perderían.");
+        }
+
         return new LocalFileStorage(
             configuration["Storage:DocumentsRoot"]
             ?? Path.Combine(
@@ -375,4 +534,28 @@ static IFileStorage CreateFileStorage(IConfiguration configuration)
     var credentials = VercelBlobConfiguration.Resolve(name => configuration[name]);
 
     return new VercelBlobFileStorage(credentials.Token, credentials.StoreId, credentials.Access);
+}
+
+// Escribe el reporte de health como JSON: estado global + un objeto por check con
+// su descripción. Recibe el requestId para poder cruzar con el log.
+static Task WriteHealthResponse(HttpContext context, HealthReport report)
+{
+    context.Response.ContentType = "application/json";
+
+    var payload = new
+    {
+        status = report.Status.ToString(),
+        requestId = context.GetRequestId(),
+        totalDurationMs = (long)report.TotalDuration.TotalMilliseconds,
+        checks = report.Entries.Select(entry => new
+        {
+            name = entry.Key,
+            status = entry.Value.Status.ToString(),
+            durationMs = (long)entry.Value.Duration.TotalMilliseconds,
+            description = entry.Value.Description,
+            error = entry.Value.Exception?.GetType().Name,
+        }),
+    };
+
+    return context.Response.WriteAsJsonAsync(payload);
 }

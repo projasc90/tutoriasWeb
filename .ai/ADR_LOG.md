@@ -681,3 +681,66 @@ haría que añadir una institución exigiera dos despliegues.
 validación vive en `api/`. Los catálogos quedan en solo lectura hasta que se
 construya su editor. Queda como deuda: editor de catálogos, notificaciones push
 y publicar la app en las tiendas.
+
+## ADR-024
+
+**Título:** Configuración crítica con arranque fail-fast, contrato de error unificado y validación de entorno en el build
+**Estado:** Vigente · **Fecha:** 2026-12-06
+
+**Contexto:** una auditoría de configuración de `api/`, `web/`, `app/` e
+infraestructura encontró fallos que degradaban **en silencio**:
+
+- `CreateFileStorage` devolvía `LocalFileStorage` si faltaba
+  `BLOB_READ_WRITE_TOKEN`. En Vercel el filesystem es efímero: los comprobantes
+  de pago y los documentos de verificación se aceptaban y se perdían al reciclar
+  la instancia. El propio comentario de `Program.cs` y ADR-009 decían lo
+  contrario.
+- `Sinpe:ReceptorPhone ?? "88888888"` publicaba un número de pago de prueba a
+  los estudiantes si el despliegue olvidaba la variable.
+- `Cors__Origins` vacía fuera de Development apenas imprimía un `AVISO`; la API
+  arrancaba «sana» y el navegador bloqueaba todo.
+- `POST /api/auth/login`, `/register` y `/google` no tenían límite de intentos.
+- No había excepción global: un 500 devolvía body vacío sin correlación.
+- En `web/`, cinco módulos hacían `process.env.NEXT_PUBLIC_API_URL ??
+  "http://localhost:5037"`. Un deploy sin la variable desplegaba un bundle que
+  apuntaba al localhost del desarrollador.
+
+**Decisión:**
+
+1. **Fail-fast fuera de Development** para Blob, `Sinpe__ReceptorPhone` y
+   `Cors__Origins`. El proceso de migraciones (`ApplyMigrations=true`) queda
+   exento: solo abre la BD y termina.
+2. **Se conserva el contrato `{ error }`** en los 500 (con `traceId`) en lugar de
+   migrar a `ProblemDetails`. `web/lib/api.ts` y el `ApiClient` de Flutter ya
+   parsean ese shape; adoptar RFC 7807 habría roto dos clientes para ganar nada.
+3. **Rate limiting nativo** (`AddRateLimiter`, sin NuGet nuevo): ventana fija de
+   10 req/min por IP en los endpoints anónimos de auth, con `UseForwardedHeaders`
+   delante para que la partición sea por la IP real del cliente.
+4. **Validación de entorno en el build** del web (`scripts/check-env.mjs` en
+   `prebuild`) y lectura única desde `lib/env.ts`. `localhost` es un error en
+   producción, no un fallback.
+5. **Cabeceras y SEO en `next.config.ts` y convenciones de metadata**, no en
+   `vercel.json`: dos fuentes de cabeceras se desincronizan.
+6. **CSP en `Report-Only`** hasta observar violaciones con Firebase Auth, Blob y
+   Google Fonts; luego se endurece.
+
+**Alternativas descartadas:**
+
+- *Warning + fallback silencioso* (estado anterior): exactamente el origen de
+  los tres incidentes de dinero/datos.
+- *`ProblemDetails` en todo el API*: más estándar, pero incompatible con el
+  contrato que ya consumen los dos clientes.
+- *Serilog / OpenTelemetry / Sentry*: requieren ADR de librería y no eran
+  necesarios para tener correlation-id y logs estructurados (el framework ya
+  provee `AddJsonConsole` + scopes).
+- *`proxy.ts` con cookie de sesión*: la sesión vive en `localStorage`; migrarla
+  toca el flujo de auth completo. Queda como deuda.
+
+**Consecuencias:**
+
+- Un despliegue mal configurado ya no arranca: el error aparece en el log del
+  contenedor con la variable exacta que falta.
+- `docs/ops/SECRETS.md` pasa a ser la fuente única de la matriz de variables y
+  `docs/ops/deploy-runbook.md` el checklist de consolas.
+- Coste asumido: romper el arranque exige que el runbook esté completo antes del
+  primer deploy (por eso se versiona en el mismo cambio).

@@ -4,6 +4,10 @@ using AuraLearn.Domain.Entities;
 namespace AuraLearn.Application.Interfaces;
 
 /// <summary>Criterios de búsqueda del catálogo de tutores.</summary>
+/// <param name="Availability">
+/// Disponibilidad derivada de slots reales: <c>Cualquiera</c> | <c>Hoy</c> |
+/// <c>Esta semana</c> | <c>Fines de semana</c>. Null = sin filtro.
+/// </param>
 public record TutorSearchCriteria(
     string? Query,
     string? Institution,
@@ -11,7 +15,8 @@ public record TutorSearchCriteria(
     int? PriceMinCrc,
     int? PriceMaxCrc,
     int Page,
-    int PageSize);
+    int PageSize,
+    string? Availability = null);
 
 /// <summary>Puerto de acceso a datos de tutores (implementado por Infrastructure).</summary>
 public interface ITutorRepository

@@ -29,7 +29,6 @@ export type Tutor = {
 export type FilterState = {
   query: string;
   institution: string;
-  level: string;
   availability: string;
   minRating: string;
   priceMin: number;

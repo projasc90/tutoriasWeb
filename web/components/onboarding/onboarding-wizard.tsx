@@ -8,6 +8,7 @@ import { crcToUsdReference } from "@/lib/payments";
 import { readSession } from "@/lib/auth";
 import { useTutorApplication } from "@/hooks/use-tutor-application";
 import { useTutorDocuments, type DocumentUpload } from "@/hooks/use-tutor-documents";
+import { useCatalogs } from "@/hooks/use-catalogs";
 import { Stepper, type StepDef } from "./shared";
 import { StepAccount, type AccountData } from "./step-account";
 import { StepProfile, type ProfileData } from "./step-profile";
@@ -59,6 +60,7 @@ export function OnboardingWizard() {
 
   const { state: submitState, submit } = useTutorApplication();
   const { state: uploadState, uploadAll } = useTutorDocuments();
+  const { state: catalogsState } = useCatalogs();
 
   // Al montar: si ya hay sesión, precargar nombre, saltar al paso de perfil y
   // consultar el estado de la postulación (si ya postuló, mostrar su estado).
@@ -111,7 +113,7 @@ export function OnboardingWizard() {
         bio: profile.bio,
         subjects: subjects.subjects,
         priceCrc: subjects.priceCrc,
-        priceUsd: crcToUsdReference(subjects.priceCrc),
+        priceUsd: crcToUsdReference(subjects.priceCrc, catalogsState.data.crcPerUsd),
       },
       session.token,
     );

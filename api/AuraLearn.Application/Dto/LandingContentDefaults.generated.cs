@@ -108,19 +108,19 @@ public static class LandingContentDefaults
           "links": [
             {
               "label": "Términos y Condiciones",
-              "href": null
+              "href": "/terminos"
             },
             {
               "label": "Política de Privacidad",
-              "href": null
+              "href": "/privacidad"
             },
             {
               "label": "Política de Cookies",
-              "href": null
+              "href": "/privacidad"
             },
             {
               "label": "Tratamiento de Datos",
-              "href": null
+              "href": "/privacidad"
             }
           ]
         }

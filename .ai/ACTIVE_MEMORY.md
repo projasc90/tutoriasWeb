@@ -9,7 +9,39 @@ maxLines: 120
 
 > Máximo 5 entradas. La más reciente arriba con detalle; las anteriores en tabla compacta.
 
-## Sprint actual — App Flutter + catálogos servidos por API (0.29.0 / app 0.1.0)
+## Sprint actual — Cierre de configuración (0.30.0 / app 0.1.1 / ADR-024)
+
+**Periodo:** 2026-12-06 · `docs/plans/2026-12-06-config-closeout/`
+
+### Qué motivó el cambio
+El producto funcionaba pero la configuración fallaba en silencio en tres puntos
+de dinero/datos: sin `BLOB_READ_WRITE_TOKEN` en producción la API arrancaba y
+escribía comprobantes en disco efímero; sin `Sinpe__ReceptorPhone` publicaba
+`88888888`; sin `Cors__Origins` solo avisaba. En el web, 5 `?? "localhost:5037"`
+hacían que un deploy sin `NEXT_PUBLIC_API_URL` mostrara "No se pudo conectar".
+
+### Hecho
+- **api/**: `ApiExceptionHandler` (`{ error, traceId }`, no ProblemDetails),
+  rate limiting 10 req/min por IP en `/api/auth/*` (verificado: la 11 → 429),
+  `UseForwardedHeaders`, `RequestContextMiddleware` (X-Request-Id + logging JSON
+  en prod), `Kestrel:Limits` 6 MB, `EnableRetryOnFailure(3)` + `CommandTimeout(30)`,
+  health JSON (`/health`, `/health/live`), `SinpeSettings` fail-fast, `api/.env.example`.
+- **web/**: `lib/env.ts` + `scripts/check-env.mjs` en `prebuild` (falla el build con
+  localhost), `next.config.ts` con 5 headers + CSP `Report-Only` + `remotePatterns`,
+  `metadataBase` desde `NEXT_PUBLIC_SITE_URL`, `robots`/`sitemap`/`manifest`/
+  `icon`/`apple-icon`/`opengraph-image`, `error`/`global-error`/`not-found`/`loading`,
+  `/tutores[/id]` como server components con metadata (vista cliente extraída).
+- **Infra**: `dependabot.yml`, `security.yml` (CodeQL + gitleaks), `smoke.yml` +
+  `scripts/smoke.sh`, `docs/ops/SECRETS.md`, `docs/ops/deploy-runbook.md`.
+  `README.md`, `.ai/STACK.md` y `docker-compose.yml` corregidos (Railway → Vercel).
+- **app/**: `AppConfig` lanza en `kReleaseMode` sin `API_BASE_URL`.
+
+### Pendiente
+- Despliegue real: env de Vercel en ambos proyectos + job `migrate` + `smoke.sh`.
+- Revisar el reporte de CSP `Report-Only` antes de endurecerla.
+- Guard server-side de rutas: requiere cookie `httpOnly` (ADR pendiente).
+
+## Anterior — App Flutter + catálogos servidos por API (0.29.0 / app 0.1.0)
 
 **Periodo:** 2026-12-06 · **web 0.29.0** · **app 0.1.0** · `docs/plans/2026-12-06-app-flutter/`
 
@@ -52,17 +84,11 @@ maxLines: 120
 
 | Periodo | Tema | Versión |
 |---------|------|---------|
+| 2026-12-06 | App Flutter + catálogos por API (ADR-023) | web 0.29.0 / app 0.1.0 |
 | 2026-12-05 | Menú con visibilidad, rutas sugeridas e imagen del hero (0.28.0) | web 0.28.0 |
 | 2026-12-04 | Orden de sesiones + monedero del tutor (0.27.0) | web 0.27.0 |
 | 2026-12-04 | Comprobante obligatorio + toasts (ADR-022) | web 0.26.0 |
 | 2026-12-03 | Bloques de reserva y slots libres (ADR-021) | web 0.24.0 |
-| 2026-12-03 | Panel Admin + liquidación al tutor (ADR-019/020) | web 0.23.0 |
-
-## Sprint actual — Menú con visibilidad, rutas sugeridas e imagen del hero (0.28.0)
-
-**Periodo:** 2026-12-05 · **frontend 0.28.0** · `docs/plans/2026-12-05-landing-nav-hero-image/`
-
-### Qué motivó el cambio
 - El Admin no conocía los slugs del sitio: el «Destino» de cada enlace era un `<input>`
   de texto libre y había que escribir `/tutores` o `#disciplinas` de memoria.
 - No había forma de **quitar** un enlace del menú sin borrarlo (perdías el texto y el orden).

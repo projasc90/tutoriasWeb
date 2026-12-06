@@ -31,7 +31,6 @@ export const RATINGS = ["Cualquiera", "4.5+", "4.0+", "3.5+"];
 export const DEFAULT_FILTERS: FilterState = {
   query: "",
   institution: ALL_INSTITUTIONS,
-  level: "Todos",
   availability: "Cualquiera",
   minRating: "Cualquiera",
   priceMin: 0,

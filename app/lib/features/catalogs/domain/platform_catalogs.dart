@@ -44,6 +44,75 @@ class PlatformCatalogs {
     return (crc / crcPerUsd).round().clamp(1, 100);
   }
 
+  /// Copia local de los defaults del backend (`CatalogsJson.Defaults`).
+  ///
+  /// Se usa **solo** cuando `GET /api/catalogs` falla (API caída o despliegue
+  /// antiguo sin el endpoint), para no dejar los filtros y el motor de reserva
+  /// inservibles. Espejo de `web/lib/catalogs.ts` → `CATALOGS_FALLBACK`.
+  ///
+  /// ⚠️ No es la fuente de verdad: si falta un valor, se añade en `api/`.
+  static final PlatformCatalogs fallback = PlatformCatalogs(
+    institutions: const [
+      InstitutionOption(value: 'UCR', group: 'Universidad'),
+      InstitutionOption(value: 'TEC', group: 'Universidad'),
+      InstitutionOption(value: 'UNA', group: 'Universidad'),
+      InstitutionOption(value: 'LEAD University', group: 'Universidad'),
+      InstitutionOption(value: 'ULACIT', group: 'Universidad'),
+      InstitutionOption(value: 'U Latina', group: 'Universidad'),
+      InstitutionOption(value: 'MEP', group: 'Colegio'),
+      InstitutionOption(value: 'Colegio Científico', group: 'Colegio'),
+      InstitutionOption(value: 'Colegio del Mundo Unido', group: 'Colegio'),
+      InstitutionOption(value: 'Escuela Americana', group: 'Colegio'),
+      InstitutionOption(value: 'Otro', group: 'Colegio'),
+    ],
+    institutionGroups: const ['Universidad', 'Colegio'],
+    levels: const [
+      'Todos',
+      'Colegio (Secundaria)',
+      'Bachillerato Internacional',
+      'Examen de Admisión',
+      'Grado',
+      'Posgrado',
+    ],
+    availabilities: const [
+      'Cualquiera',
+      'Hoy',
+      'Esta semana',
+      'Fines de semana',
+    ],
+    ratingFilters: const ['Cualquiera', '4.5+', '4.0+', '3.5+'],
+    timeZones: const [
+      'America/Costa_Rica',
+      'America/Mexico_City',
+      'America/Bogota',
+      'America/Lima',
+      'America/Guatemala',
+      'America/New_York',
+      'America/Chicago',
+      'America/Los_Angeles',
+      'Europe/Madrid',
+      'UTC',
+    ],
+    suggestedSubjects: const [
+      'Matemáticas',
+      'Física',
+      'Química',
+      'Biología',
+      'Español',
+      'Inglés',
+      'Estudios Sociales',
+      'Cálculo',
+      'Programación',
+      'Estadística',
+    ],
+    priceMinCrc: 0,
+    priceMaxCrc: 25000,
+    priceStepCrc: 1000,
+    maxBlockSessions: 4,
+    crcPerUsd: 520,
+    updatedAt: DateTime.utc(2026, 1, 1),
+  );
+
   factory PlatformCatalogs.fromJson(Map<String, dynamic> json) {
     List<T> list<T>(String key, T Function(Object? value) map) {
       final raw = json[key];

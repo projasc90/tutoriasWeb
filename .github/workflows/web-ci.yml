@@ -1,11 +1,11 @@
-# CI — Frontend AuraLearn (web/): gate de calidad en cada PR.
+# CI — Frontend TutHoras (web/): gate de calidad en cada PR.
 #
 # El deploy a Vercel se hace con la integración Git nativa de Vercel
 # (Settings → Git → conectar repo): preview en cada PR y producción en
 # merge a main, sin tokens en Actions. Este workflow solo valida.
 #
-# Variables de Vercel (Project → Settings → Environment Variables):
-#  - NEXT_PUBLIC_API_URL = https://<api>.up.railway.app
+# En CI no existe un API real, así que `env:check` corre con --allow-local y el
+# build usa una URL ficticia pero válida (el API solo se llama en runtime).
 
 name: web-ci
 
@@ -19,6 +19,11 @@ on:
     paths:
       - "web/**"
       - ".github/workflows/web-ci.yml"
+
+env:
+  # Placeholder no-localhost: valida que la lógica de env.ts no rompa el build.
+  NEXT_PUBLIC_API_URL: https://api.example.invalid
+  NEXT_PUBLIC_SITE_URL: https://tuthoras.study
 
 jobs:
   quality:
@@ -35,6 +40,10 @@ jobs:
       - name: Install
         working-directory: web
         run: npm ci
+
+      - name: Env check
+        working-directory: web
+        run: npm run env:check
 
       - name: Lint
         working-directory: web

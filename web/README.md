@@ -1,36 +1,69 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# web/ — Frontend TutHoras (Next.js 16)
 
-## Getting Started
+Aplicación web de TutHoras: landing pública, directorio de tutores, motor de
+reserva, paneles de estudiante, tutor y admin, y CMS de la portada.
 
-First, run the development server:
+## Stack
+
+- Next.js 16 (App Router) + React 19 + TypeScript 5
+- Tailwind CSS 4 con tokens Material Design 3 (`base-nova`)
+- Firebase Auth (Google) en el cliente; el JWT lo emite el API .NET
+- Vercel Blob para subida directa de archivos
+
+## Requisitos
+
+- Node 22 (`web/.nvmrc`)
+- API .NET corriendo en `http://localhost:5037` (`cd api && dotnet run`)
+
+## Variables de entorno
+
+Copia `.env.example` a `.env.local`. Lo obligatorio:
+
+| Variable | Uso |
+|----------|-----|
+| `NEXT_PUBLIC_API_URL` | URL del API .NET. **Obligatoria en producción**; no puede ser localhost. |
+| `NEXT_PUBLIC_SITE_URL` | Dominio canónico (metadataBase, OG, sitemap). |
+| `NEXT_PUBLIC_FIREBASE_*` (4) | Configuración pública del SDK de Firebase. |
+| `BLOB_READ_WRITE_TOKEN` | Firma de subidas directas a Blob (server-only). |
+
+`npm run build` ejecuta `prebuild` → `scripts/check-env.mjs`, que falla si falta
+`NEXT_PUBLIC_API_URL` o si apunta a localhost. En CI se usa `--allow-local`.
+
+## Comandos
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+npm run dev          # http://localhost:3000
+npm run lint         # ESLint
+npx tsc --noEmit     # typecheck
+npm run env:check    # valida variables de entorno
+npm run build        # build de producción (con env:check previo)
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Gate completo: `npm run lint && npx tsc --noEmit && npm run build`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Estructura
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```
+app/                  rutas (App Router) + metadata, robots, sitemap, manifest
+  api/blob/upload/    emisión de tokens para subida directa a Vercel Blob
+components/           componentes de UI (landing, tutores, paneles, ui/)
+hooks/                hooks de datos y sesión
+lib/                  cliente del API, tipos, catálogos, configuración de entorno
+scripts/              utilidades de build (check-env, export-landing-defaults)
+```
 
-## Learn More
+## Convenciones
 
-To learn more about Next.js, take a look at the following resources:
+- El cliente HTTP vive en `lib/api.ts` y devuelve `ApiResult<T>`.
+- Las variables de entorno se leen **solo** desde `lib/env.ts`.
+- Los catálogos (instituciones, niveles, zonas horarias) vienen de
+  `GET /api/catalogs`; nunca se hardcodean.
+- Las páginas interactivas se separan de su `page.tsx` para poder emitir
+  metadata desde un server component.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Despliegue
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Vercel (proyecto con Root Directory = `web/`). La integración Git despliega
+previews por PR y producción al mergear a `main`. Ver `docs/ops/deploy-runbook.md`.
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.

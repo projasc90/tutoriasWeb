@@ -27,8 +27,11 @@ export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
 };
 
 /**
- * Tipo de cambio de referencia usado únicamente para derivar el `priceUsd`
- * que exige el contrato del backend. No se renderiza ni se comunica al usuario.
+ * Valor por defecto de la tasa CRC/USD.
+ *
+ * ⚠️ Es solo fallback: la fuente de verdad es `crcPerUsd` de `/api/catalogs`
+ * (ADR-023). Los formularios pasan la tasa del catálogo a `crcToUsdReference`;
+ * esta constante existe para que una llamada sin catálogo no explote.
  */
 export const CRC_PER_USD = 520;
 
@@ -36,10 +39,13 @@ export const CRC_PER_USD = 520;
  * Deriva el `priceUsd` requerido por `SubmitTutorApplicationRequest` y
  * `UpdateTutorProfileRequest` (validado con `InclusiveBetween(1, 100)`).
  *
+ * @param priceCrc Tarifa en colones.
+ * @param crcPerUsd Tasa de referencia de `/api/catalogs` (ver `useCatalogs`).
  * @returns Entero en el rango 1..100 exigido por el API; `0` si la tarifa no
  *   es válida todavía (el formulario valida antes de enviar).
  */
-export function crcToUsdReference(priceCrc: number): number {
+export function crcToUsdReference(priceCrc: number, crcPerUsd: number = CRC_PER_USD): number {
   if (!Number.isFinite(priceCrc) || priceCrc <= 0) return 0;
-  return Math.min(100, Math.max(1, Math.round(priceCrc / CRC_PER_USD)));
+  const rate = Number.isFinite(crcPerUsd) && crcPerUsd > 0 ? crcPerUsd : CRC_PER_USD;
+  return Math.min(100, Math.max(1, Math.round(priceCrc / rate)));
 }

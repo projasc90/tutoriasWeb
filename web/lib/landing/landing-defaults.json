@@ -44,10 +44,10 @@
         {
           "title": "Soporte y Legal",
           "links": [
-            { "label": "Términos y Condiciones", "href": null },
-            { "label": "Política de Privacidad", "href": null },
-            { "label": "Política de Cookies", "href": null },
-            { "label": "Tratamiento de Datos", "href": null }
+            { "label": "Términos y Condiciones", "href": "/terminos" },
+            { "label": "Política de Privacidad", "href": "/privacidad" },
+            { "label": "Política de Cookies", "href": "/privacidad" },
+            { "label": "Tratamiento de Datos", "href": "/privacidad" }
           ]
         }
       ],

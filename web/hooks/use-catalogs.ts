@@ -14,9 +14,7 @@ import {
   normalizeCatalogs,
   type PlatformCatalogs,
 } from "@/lib/catalogs";
-
-/** Mismo origen que el resto del cliente (`web/lib/api.ts`). */
-const BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5037";
+import { API_URL as BASE_URL } from "@/lib/env";
 
 export type CatalogsState = {
   status: "loading" | "error" | "success";

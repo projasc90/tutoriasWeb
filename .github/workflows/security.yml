@@ -1,0 +1,59 @@
+name: security
+
+# Análisis estático y detección de secretos. El repo maneja Jwt__Key,
+# BLOB_READ_WRITE_TOKEN, DATABASE_URL y GoogleCalendar__ClientSecret: .gitignore
+# cubre los archivos locales, pero nada detectaba una fuga en un commit.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    # Semanal: detecta nuevas reglas/CVEs aunque no haya cambios.
+    - cron: "0 6 * * 1"
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  codeql:
+    name: CodeQL (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - language: csharp
+            build-mode: manual
+          - language: javascript-typescript
+            build-mode: none
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: github/codeql-action/init@v3
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.build-mode }}
+
+      - name: Build .NET (necesario para el análisis de C#)
+        if: matrix.build-mode == 'manual'
+        run: dotnet build api/AuraLearn.slnx
+
+      - uses: github/codeql-action/analyze@v3
+        with:
+          category: "/language:${{ matrix.language }}"
+
+  gitleaks:
+    name: Gitleaks (escaneo de secretos)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Historial completo: un secreto borrado en un commit posterior sigue
+          # siendo una fuga mientras el objeto exista en el repo.
+          fetch-depth: 0
+
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

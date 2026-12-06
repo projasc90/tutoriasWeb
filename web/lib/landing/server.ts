@@ -8,9 +8,8 @@
  */
 
 import { LANDING_DEFAULTS, normalizeLandingContent } from "@/lib/landing/defaults";
+import { API_URL } from "@/lib/env";
 import type { LandingContent } from "@/lib/types/landing";
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5037";
 
 /** Segundos de caché de la portada; el Admin ve sus cambios tras esta ventana. */
 export const LANDING_REVALIDATE_SECONDS = 60;

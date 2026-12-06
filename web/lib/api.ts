@@ -138,13 +138,17 @@ export type TutorSearchParams = {
   minRating?: number;
   priceMin?: number;
   priceMax?: number;
+  /** «Cualquiera» | «Hoy» | «Esta semana» | «Fines de semana» (filtro por slots reales). */
+  availability?: string;
   page?: number;
   pageSize?: number;
 };
 
 // ── Cliente ────────────────────────────────────────────────────────
 
-const BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5037";
+// Validado en lib/env.ts: en producción exige NEXT_PUBLIC_API_URL y rechaza
+// localhost, en lugar de fallar en tiempo de ejecución con un mensaje opaco.
+import { API_URL as BASE_URL } from "@/lib/env";
 
 /** Resultado de una llamada: éxito con datos o error con mensaje accionable. */
 /**
@@ -172,6 +176,9 @@ function buildQuery(params: TutorSearchParams): string {
   if (params.minRating !== undefined) search.set("minRating", String(params.minRating));
   if (params.priceMin !== undefined) search.set("priceMin", String(params.priceMin));
   if (params.priceMax !== undefined) search.set("priceMax", String(params.priceMax));
+  if (params.availability && params.availability !== "Cualquiera") {
+    search.set("availability", params.availability);
+  }
   if (params.page !== undefined) search.set("page", String(params.page));
   if (params.pageSize !== undefined) search.set("pageSize", String(params.pageSize));
   const qs = search.toString();

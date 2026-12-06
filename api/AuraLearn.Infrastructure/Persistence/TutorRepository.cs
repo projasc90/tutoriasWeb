@@ -43,6 +43,22 @@ public class TutorRepository(AuraLearnDbContext db) : ITutorRepository
         if (criteria.PriceMaxCrc.HasValue)
             query = query.Where(t => t.PriceCrc <= criteria.PriceMaxCrc.Value);
 
+        // Disponibilidad: se evalúa contra slots reales y libres, no contra una
+        // columna inventada. Las ventanas son las del estudiante (hora de Costa
+        // Rica): «Hoy» es hoy en CR aunque el tutor esté en otra zona, que es lo
+        // que el usuario entiende al pulsar el filtro.
+        if (AvailabilityWindow.TryCreate(criteria.Availability, DateTime.UtcNow, out var window))
+        {
+            query = query.Where(t => db.Slots.Any(s =>
+                s.TutorId == t.Id &&
+                s.StartAt >= window.FromUtc &&
+                s.StartAt < window.ToUtc &&
+                !db.Reservations.Any(r =>
+                    r.SlotId == s.Id &&
+                    (r.Status == ReservationStatus.PendingPayment ||
+                     r.Status == ReservationStatus.Confirmed))));
+        }
+
         var totalCount = await query.CountAsync(ct);
 
         // Tutores con reseñas reales primero: el catálogo no debe abrirse con

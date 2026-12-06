@@ -13,7 +13,11 @@
  * público llevaría a un redirect de login.
  */
 
-export type LandingRouteGroup = "Plataforma" | "Cuenta" | "Secciones de la portada";
+export type LandingRouteGroup =
+  | "Plataforma"
+  | "Cuenta"
+  | "Legal y soporte"
+  | "Secciones de la portada";
 
 export type LandingRouteOption = {
   /** Destino tal cual se guarda en `href`. */
@@ -30,6 +34,11 @@ export const LANDING_ROUTE_OPTIONS: LandingRouteOption[] = [
   { href: "/postular", label: "Conviértete en tutor", group: "Plataforma" },
   { href: "/registro", label: "Crear cuenta", group: "Cuenta" },
   { href: "/login", label: "Iniciar sesión", group: "Cuenta" },
+  // Legales y soporte: el editor del CMS puede enlazarlas desde el pie de página
+  // (antes el seed las dejaba sin destino y el footer no era navegable).
+  { href: "/ayuda", label: "Ayuda / Preguntas frecuentes", group: "Legal y soporte" },
+  { href: "/terminos", label: "Términos y Condiciones", group: "Legal y soporte" },
+  { href: "/privacidad", label: "Política de Privacidad", group: "Legal y soporte" },
 
   // Anclas de la portada (se reescriben a «/#ancla» desde otras rutas)
   { href: "#buscador", label: "Portada · Buscador", group: "Secciones de la portada" },
@@ -41,7 +50,7 @@ export const LANDING_ROUTE_OPTIONS: LandingRouteOption[] = [
 
 /** Grupos en orden de presentación, cada uno con sus opciones. */
 export const LANDING_ROUTE_GROUPS: { group: LandingRouteGroup; options: LandingRouteOption[] }[] = (
-  ["Plataforma", "Cuenta", "Secciones de la portada"] as LandingRouteGroup[]
+  ["Plataforma", "Cuenta", "Legal y soporte", "Secciones de la portada"] as LandingRouteGroup[]
 ).map((group) => ({
   group,
   options: LANDING_ROUTE_OPTIONS.filter((option) => option.group === group),

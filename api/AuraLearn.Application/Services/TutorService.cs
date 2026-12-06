@@ -9,6 +9,9 @@ public class TutorSearchCriteriaValidator : AbstractValidator<TutorSearchCriteri
 {
     public const int MaxPageSize = 50;
 
+    /// <summary>Valores admitidos por <c>availability</c> (espejo de la UI).</summary>
+    public static readonly string[] AllowedAvailability = AvailabilityWindow.All;
+
     public TutorSearchCriteriaValidator()
     {
         RuleFor(c => c.Page).GreaterThanOrEqualTo(1);
@@ -16,6 +19,9 @@ public class TutorSearchCriteriaValidator : AbstractValidator<TutorSearchCriteri
         RuleFor(c => c.MinRating).InclusiveBetween(0, 5).When(c => c.MinRating.HasValue);
         RuleFor(c => c.PriceMinCrc).GreaterThanOrEqualTo(0).When(c => c.PriceMinCrc.HasValue);
         RuleFor(c => c.PriceMaxCrc).GreaterThanOrEqualTo(0).When(c => c.PriceMaxCrc.HasValue);
+        RuleFor(c => c.Availability)
+            .Must(v => v is null || AllowedAvailability.Contains(v, StringComparer.OrdinalIgnoreCase))
+            .WithMessage("availability debe ser: " + string.Join(", ", AllowedAvailability));
     }
 }
 

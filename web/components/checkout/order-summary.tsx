@@ -6,6 +6,8 @@
  * del repo — el mock de Stitch decía 6 h, se corrige a la regla real del glosario).
  */
 
+import Link from "next/link";
+
 import { MaterialIcon } from "@/components/material-icon";
 import { TutorRating } from "@/components/tutor/tutor-rating";
 import { useBookingRules } from "@/hooks/use-booking-rules";
@@ -84,7 +86,7 @@ export function OrderSummary(props: {
             <span className="rounded bg-surface-container px-2 py-0.5 text-label-sm font-bold text-secondary">GRATIS</span>
           </div>
           <div className="flex items-center justify-between">
-            <span>Grabación en la nube &amp; Pizarra</span>
+            <span>Videollamada y enlace de la sesión</span>
             <span className="rounded bg-surface-container px-2 py-0.5 text-label-sm font-bold text-secondary">INCLUIDO</span>
           </div>
         </div>
@@ -115,13 +117,13 @@ export function OrderSummary(props: {
           <div className="flex items-start gap-2 text-on-surface-variant">
             <MaterialIcon name="event_available" className="mt-0.5 shrink-0 text-[18px] text-primary" />
             <p className="leading-tight">
-              <strong>Cancelación sin costo:</strong> hasta {noticeHoras === 1 ? "1 hora" : `${noticeHoras} horas`} antes del inicio, con reembolso del 100% a tu monedero.
+              <strong>Cancelación con crédito:</strong> hasta {noticeHoras === 1 ? "1 hora" : `${noticeHoras} horas`} antes del inicio, el monto se abona a tu monedero para la próxima reserva.
             </p>
           </div>
           <div className="flex items-start gap-2 text-on-surface-variant">
             <MaterialIcon name="verified" className="mt-0.5 shrink-0 text-[18px] text-primary" />
             <p className="leading-tight">
-              <strong>Garantía de Excelencia Docente:</strong> si la tutoría no cumple tus expectativas, te reasignamos otro tutor o te reembolsamos.
+              <strong>Docentes verificados:</strong> revisamos el título, las certificaciones y la identidad de cada tutor antes de publicar su perfil.
             </p>
           </div>
         </div>
@@ -141,7 +143,9 @@ export function OrderSummary(props: {
         </div>
         <div>
           <p className="text-title-md leading-tight text-on-surface">¿Dudas con SINPE o la reserva?</p>
-          <p className="text-label-sm text-on-surface-variant">Soporte por WhatsApp de TutHoras activo 24/7 en Costa Rica.</p>
+          <Link href="/ayuda" className="text-label-sm text-primary font-semibold hover:underline">
+            Ver preguntas frecuentes
+          </Link>
         </div>
       </div>
     </div>

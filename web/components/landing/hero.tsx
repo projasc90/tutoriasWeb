@@ -1,5 +1,6 @@
 import { MaterialIcon } from "@/components/material-icon";
 import { HeroSearchCard } from "@/components/landing/hero-search-card";
+import { API_URL } from "@/lib/env";
 import type { LandingHero } from "@/lib/types/landing";
 
 /**
@@ -66,7 +67,7 @@ function HeroShowcase({ showcase }: { showcase: LandingHero["showcase"] }) {
   const imageSrc = imagePath
     ? /^https?:\/\//i.test(imagePath)
       ? imagePath
-      : `${process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5037"}/api/landing/hero-image?v=${encodeURIComponent(imagePath)}`
+      : `${API_URL}/api/landing/hero-image?v=${encodeURIComponent(imagePath)}`
     : null;
 
   return (

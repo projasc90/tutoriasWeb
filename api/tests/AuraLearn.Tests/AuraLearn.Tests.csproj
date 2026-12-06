@@ -8,7 +8,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="coverlet.collector" Version="6.0.4" />
+    <PackageReference Include="coverlet.collector" Version="10.1.1" />
     <PackageReference Include="FluentValidation" Version="12.1.1" />
     <!-- PasswordHasher<T> vive en Microsoft.Extensions.Identity.Core (ASP.NET Core 10),
          no en el paquete legacy Microsoft.AspNetCore.Identity 2.3.x, que arrastra

@@ -26,6 +26,7 @@ Los archivos `.instructions.md` en `.github/instructions/` aplican por carpeta:
 | `testing.instructions.md` | `**/*.test.*`, `test/**`, `web/__tests__/**`, `api/tests/**` | Testing gate y planes de prueba |
 | `ai-context.instructions.md` | `**` | Protocolo de contexto y mantenimiento automático |
 | `portal.instructions.md` | `portal/**` | Portal público separado (reservado) |
+| `app.instructions.md` | `app/**` | App Flutter nativa (Android + iOS) para estudiantes y tutores |
 | `infra.instructions.md` | `.github/workflows/**`, `**/Dockerfile`, `**/*.bicep`, infra de despliegue | VPS/Azure/AWS |
 
 ## 4. Skills por contexto
@@ -45,6 +46,7 @@ Los archivos `.instructions.md` en `.github/instructions/` aplican por carpeta:
 | Seguridad general | `.github/skills/security/SKILL.md` |
 | Performance | `.github/skills/performance/SKILL.md` |
 | Infra / CI-CD / despliegue | `.github/skills/infra-cicd/SKILL.md` |
+| App Flutter (`app/`) | `.github/skills/flutter-mobile/SKILL.md` |
 
 ## 5. Protocolo de contexto (context-first)
 
@@ -70,7 +72,9 @@ Al terminar tareas significativas, **sin que el usuario lo pida**:
 4. Ejecutar el testing gate aplicable:
    - Frontend: `cd web && npm run lint && npx tsc --noEmit`
    - Backend (cuando exista): `cd api && dotnet build && dotnet test`
+   - App Flutter: `cd app && dart format --set-exit-if-changed lib test && flutter analyze && flutter test`
    - Build si el riesgo lo amerita: `cd web && npm run build`
+5. Bump SEMVER en `web/package.json` y en `app/pubspec.yaml` (proyectos independientes) + entrada en `.ai/version-changes.md`.
 
 ## 7. Prohibiciones absolutas
 

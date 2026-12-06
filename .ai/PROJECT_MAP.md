@@ -28,6 +28,15 @@ tutoriasWeb/  (monorepo raíz)
 │
 ├── portal/                 # 🌐 Portal público — RESERVADA (.gitkeep)
 │
+├── app/                    # 📱 App Flutter nativa (Android + iOS) — ACTIVA (ADR-023)
+│   ├── pubspec.yaml        #    Versión SEMVER propia + dependencias (Riverpod, go_router, dio, firebase_auth)
+│   ├── analysis_options.yaml #  flutter_lints + reglas estrictas
+│   ├── lib/main.dart       #    runApp + ProviderScope
+│   ├── lib/app.dart        #    MaterialApp.router (tema MD3, locale es_CR)
+│   ├── lib/core/           #    config/ network/ storage/ router/ theme/ formatters/ widgets/
+│   ├── lib/features/       #    auth/ catalogs/ shell/ tutors/ reservations/ checkout/ wallet/ reviews/ profile/
+│   └── test/               #    Unit + widget tests (espejo de lib/)
+│
 ├── design/                 # 🎨 Assets de diseño
 │   └── stitch/             #    Exports HTML de Stitch (AuraLearn.html), referencia visual
 │

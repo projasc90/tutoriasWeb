@@ -400,3 +400,49 @@ Formato: **Contexto → Error observado → Causa → Solución → Aprendido en
   desmontar) y un aviso «Imagen subida. Pulsa Guardar cambios». Versionar la URL del endpoint por
   la ruta del storage (`?v=`) para invalidar su caché al reemplazar.
 - **Aprendido en:** 2026-12-05 (fix de la imagen del recuadro del hero).
+
+## GOTCHA-045 — Un cliente nuevo no puede crear una segunda fuente de verdad para catálogos
+
+- **Contexto:** clientes adicionales (móvil, portal) que necesitan listas de apoyo
+  —instituciones, niveles, disponibilidades, zonas horarias, materias sugeridas— que
+  hasta ahora solo existían como constantes en `web/lib/data/*.ts`.
+- **Error observado:** al crear la app Flutter, lo natural es copiar esas constantes
+  a Dart. Quedan tres copias (web, app, backend) y añadir una institución exige
+  desplegar dos clientes, con riesgo de que se desincronicen.
+- **Causa:** los catálogos de apoyo nunca tuvieron dueño en el backend porque solo
+  un cliente los usaba. Al aparecer el segundo, el contrato hay que fijarlo en la API.
+- **Solución:** fila única `platform_catalogs` con documento JSON (mismo patrón que
+  `landing_settings`, ADR-016), servida por `GET /api/catalogs` **anónimo** con
+  fallback a los defaults del código. Los clientes consumen el endpoint y guardan
+  una copia local **solo como fallback de red**, nunca como fuente de verdad.
+  Regla: si falta un valor, se añade en `api/`, no en el cliente.
+- **Aprendido en:** 2026-12-06 (ADR-023, app Flutter).
+
+## GOTCHA-046 — `Forbid()` devuelve 403 sin cuerpo: el cliente no puede leer el error
+
+- **Contexto:** clientes que traducen códigos de error del backend a mensajes.
+- **Error observado:** al mapear `{ "error": "CODE" }`, los 403 de rol insuficiente
+  llegaban con body vacío y el cliente mostraba «error desconocido» o lanzaba una
+  excepción de parseo.
+- **Causa:** `Forbid()` sin un esquema de autenticación que produzca un challenge
+  (JWT Bearer configurado solo para validar, no para retar) responde 403 sin
+  `ProblemDetails`.
+- **Solución:** decidir **siempre** por el `statusCode` primero y usar el body solo
+  como refinamiento: 401 → sesión, 403 → permisos, 404 → no encontrado, y solo en
+  400/409/422 intentar leer `{error}` o `ProblemDetails.extensions.error`.
+  Nunca asumir que un error trae cuerpo.
+- **Aprendido en:** 2026-12-06 (app Flutter, `ApiClient._mapHttpError`).
+
+## GOTCHA-047 — `flutter create` y `dart format` sobrescriben lo que el agente asume
+
+- **Contexto:** arrancar un proyecto Flutter dentro de un monorepo existente.
+- **Error observado:** `create_file` falla con «File already exists» para
+  `pubspec.yaml` y `analysis_options.yaml` (los genera `flutter create`), y tras
+  `dart format` el constructor de `ApiClient` quedó reformateado con la inicialización
+  en línea y el campo `_dio` desapareció del bloque de declaraciones.
+- **Causa:** `flutter create` ya escribió esos archivos, y `dart format` reescribe
+  cualquier bloque multilínea (incluidos initializer lists largos).
+- **Solución:** en un proyecto existente, **editar** (no crear) los archivos que el
+  scaffolder genera; y después de cada `dart format`, volver a correr `flutter analyze`
+  para detectar declaraciones que el formateador haya reordenado.
+- **Aprendido en:** 2026-12-06 (scaffold de `app/`).

@@ -60,3 +60,25 @@
 - **Causa:** Next ejecuta los componentes `"use client"` durante el prerender, donde las variables `NEXT_PUBLIC_*` pueden no estar; inicializar en la cabecera del módulo se ejecuta ahí.
 - **Solución:** inicialización **perezosa** (`getFirebaseAuth()` en el primer uso) y `getApps()[0] ?? initializeApp(...)`; leer y validar la configuración dentro de la acción del usuario para devolver un mensaje accionable en lugar de romper el render. Ver GOTCHA-020.
 - **Contexto:** 2026-12-01 — ADR-013, `web/lib/firebase.ts`.
+
+---
+
+## ERR-FE-0xx — Android: plugin exige `compileSdk` 36 y `file_picker` 8.x compila contra 34
+
+- **Nombre:** `Dependency ':flutter_plugin_android_lifecycle' requires libraries and applications that depend on it to compile against version 36 or later of the Android APIs`
+- **Síntoma:** `flutter build apk --release` falla en `assembleRelease` aunque
+  `flutter analyze` y `flutter test` están en verde. El mensaje señala que
+  `:file_picker is currently compiled against android-34`.
+- **Causa:** `file_picker` 8.x fija `compileSdk 34` en su propio
+  `android/build.gradle` y arrastra `flutter_plugin_android_lifecycle`, que requiere
+  compilar contra API ≥ 36. Subir el `compileSdk` **de la app** no arregla el plugin:
+  el valor está dentro del paquete descargado.
+- **Solución:** actualizar el plugin a una serie que compile contra API 36
+  (`file_picker: ^10.1.0` en este caso) y, además, fijar
+  `compileSdk = 36` en `app/android/app/build.gradle.kts` (el scaffold de Flutter
+  trae `flutter.compileSdkVersion`, que puede apuntar más bajo).
+  Verificar con `grep -n compileSdk ~/.pub-cache/hosted/pub.dev/<plugin>-*/android/build.gradle`
+  antes de asumir que el problema es del proyecto.
+- **Contexto:** 2026-12-06 — primer build de release de `app/` (ADR-023). Los tests
+  unitarios y el analizador no detectan este tipo de incompatibilidad: solo el build
+  de Gradle.

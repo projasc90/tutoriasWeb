@@ -9,6 +9,55 @@ maxLines: 120
 
 > Máximo 5 entradas. La más reciente arriba con detalle; las anteriores en tabla compacta.
 
+## Sprint actual — App Flutter + catálogos servidos por API (0.29.0 / app 0.1.0)
+
+**Periodo:** 2026-12-06 · **web 0.29.0** · **app 0.1.0** · `docs/plans/2026-12-06-app-flutter/`
+
+### Qué motivó el cambio
+- El producto solo tenía cliente web. Se pidió un cliente móvil para los dos roles
+  operativos (estudiante y tutor): panel por perfil, búsqueda de tutores, reservas,
+  pagos y monedero.
+- Los catálogos de la UI (instituciones, niveles, disponibilidades, valoraciones,
+  zonas horarias, materias sugeridas, rango de precio) vivían **hardcodeados** en
+  `web/lib/data/*.ts`. Duplicarlos en Dart habría creado una tercera fuente de verdad.
+
+### Hecho
+- **`GET /api/catalogs`** (anónimo): fila única `platform_catalogs` con documento JSON,
+  mismo patrón que `landing_settings`. `CatalogsService` cae a `CatalogsJson.Defaults`
+  si no hay fila o el JSON está corrupto. Migración `AddPlatformCatalogs` (sin HasData),
+  con `// ROLLBACK MANUAL`.
+- **`app/`** (Flutter 3.47 / Dart 3.13): Riverpod + go_router + dio. Feature-first,
+  guarda declarativa por rol, `ApiClient` que normaliza errores (`{error}`,
+  `ProblemDetails`, **403 sin body**) y re-emite el JWT ante 401 con semáforo.
+- **Sin refresh token**: el JWT dura 8 h; el refresco repite `POST /api/auth/google`
+  con un idToken fresco de Google (un solo vuelo concurrente).
+- **Login solo Google**; si faltan los archivos de Firebase la app **arranca igual** y
+  el login muestra el aviso (`initializeFirebaseSafely`).
+- **Motor de reserva**: bloques 1..`maxBlockSessions` contiguos, `subject` obligatorio,
+  `idempotencyKey = block-<uuid4>` **fija por intento** (se regenera al cambiar selección).
+- **Checkout SINPE**: multipart a `/comprobante/file` → `/comprobante`, timer con
+  `paymentWindowMinutes`, polling 3 s, vistas terminales.
+- **Web**: `lib/catalogs.ts` + `hooks/use-catalogs.ts`; el sidebar del directorio lee
+  del endpoint con `CATALOGS_FALLBACK` (usa IIFE async inline por GOTCHA-008).
+- Gate: `dart format --set-exit-if-changed lib test` + `flutter analyze` + `flutter test`
+  (49 tests) y `.github/workflows/app-ci.yml`.
+
+### Pendiente
+- Colocar `google-services.json` / `GoogleService-Info.plist` (fuera de git) y registrar
+  SHA-1/SHA-256 en Firebase.
+- Editor de catálogos en `/admin/configuracion` (hoy solo SQL).
+- Smoke en emulador contra la API local de los 9 pasos de `verification.md`.
+
+## Historial reciente
+
+| Periodo | Tema | Versión |
+|---------|------|---------|
+| 2026-12-05 | Menú con visibilidad, rutas sugeridas e imagen del hero (0.28.0) | web 0.28.0 |
+| 2026-12-04 | Orden de sesiones + monedero del tutor (0.27.0) | web 0.27.0 |
+| 2026-12-04 | Comprobante obligatorio + toasts (ADR-022) | web 0.26.0 |
+| 2026-12-03 | Bloques de reserva y slots libres (ADR-021) | web 0.24.0 |
+| 2026-12-03 | Panel Admin + liquidación al tutor (ADR-019/020) | web 0.23.0 |
+
 ## Sprint actual — Menú con visibilidad, rutas sugeridas e imagen del hero (0.28.0)
 
 **Periodo:** 2026-12-05 · **frontend 0.28.0** · `docs/plans/2026-12-05-landing-nav-hero-image/`

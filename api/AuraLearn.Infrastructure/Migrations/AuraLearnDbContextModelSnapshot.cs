@@ -100,6 +100,31 @@ namespace AuraLearn.Infrastructure.Migrations
                     b.ToTable("landing_settings", (string)null);
                 });
 
+            modelBuilder.Entity("AuraLearn.Domain.Entities.PlatformCatalog", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("content");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by_user_id");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("platform_catalogs", (string)null);
+                });
+
             modelBuilder.Entity("AuraLearn.Domain.Entities.Reservation", b =>
                 {
                     b.Property<Guid>("Id")

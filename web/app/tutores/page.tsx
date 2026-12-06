@@ -7,7 +7,9 @@ import { SiteHeader } from "@/components/landing/site-header";
 import { TutorRating } from "@/components/tutor/tutor-rating";
 import { useTutors } from "@/hooks/use-tutors";
 import { tutorPhotoUrl } from "@/lib/api";
-import { ALL_INSTITUTIONS, AVAILABILITIES, DEFAULT_FILTERS, INSTITUTION_OPTIONS, LEVELS, RATINGS } from "@/lib/data/tutors";
+import { ALL_INSTITUTIONS, DEFAULT_FILTERS } from "@/lib/data/tutors";
+import { useCatalogs } from "@/hooks/use-catalogs";
+import type { PlatformCatalogs } from "@/lib/catalogs";
 import { applySort } from "@/lib/filters";
 import { formatSlotEsCr } from "@/lib/time";
 import type { FilterState, SortOption, Tutor } from "@/lib/types/tutor";
@@ -15,6 +17,9 @@ import type { FilterState, SortOption, Tutor } from "@/lib/types/tutor";
 export default function TutoresPage() {
   const [filters, setFilters] = useState<FilterState>(DEFAULT_FILTERS);
   const [sort, setSort] = useState<SortOption>("rating");
+  // Listas de filtros desde la API (ADR-023); el hook ya trae fallback local.
+  const { state: catalogsState } = useCatalogs();
+  const catalogs = catalogsState.data;
 
   // Datos reales del backend (GET /api/tutors) con debounce y abort automático.
   const { state, reload } = useTutors({
@@ -68,7 +73,7 @@ export default function TutoresPage() {
         <div className="mx-auto flex max-w-[1400px] flex-1 flex-col gap-6 px-6 py-8 lg:px-12 lg:flex-row">
           {/* Filters Sidebar */}
           <aside className="w-full lg:w-72 shrink-0">
-            <FilterSidebar filters={filters} onChange={setFilters} />
+            <FilterSidebar filters={filters} onChange={setFilters} catalogs={catalogs} />
           </aside>
 
           {/* Results */}
@@ -129,16 +134,22 @@ export default function TutoresPage() {
 function FilterSidebar({
   filters,
   onChange,
+  catalogs,
 }: {
   filters: FilterState;
   onChange: (f: FilterState) => void;
+  catalogs: PlatformCatalogs;
 }) {
+  const institutionOptions = [
+    ALL_INSTITUTIONS,
+    ...catalogs.institutions.map((i) => i.value),
+  ];
   return (
     <div className="flex flex-col gap-6 rounded-xl bg-surface-container-lowest p-5 shadow-sm">
       <div>
         <h3 className="mb-3 text-title-md font-bold text-on-surface">Institución</h3>
         <div className="flex flex-col gap-2">
-          {INSTITUTION_OPTIONS.map((inst) => (
+          {institutionOptions.map((inst) => (
             <label key={inst} className="flex cursor-pointer items-center gap-2.5">
               <input
                 type="radio"
@@ -161,7 +172,7 @@ function FilterSidebar({
       <div>
         <h3 className="mb-3 text-title-md font-bold text-on-surface">Nivel Académico</h3>
         <div className="flex flex-col gap-2">
-          {LEVELS.map((lvl) => (
+          {catalogs.levels.map((lvl) => (
             <label key={lvl} className="flex cursor-pointer items-center gap-2.5">
               <input
                 type="radio"
@@ -182,7 +193,7 @@ function FilterSidebar({
       <div>
         <h3 className="mb-3 text-title-md font-bold text-on-surface">Valoración mínima</h3>
         <div className="flex flex-col gap-2">
-          {RATINGS.map((r) => (
+          {catalogs.ratingFilters.map((r) => (
             <label key={r} className="flex cursor-pointer items-center gap-2.5">
               <input
                 type="radio"
@@ -207,9 +218,9 @@ function FilterSidebar({
         <div className="flex items-center gap-2">
           <input
             type="number"
-            min={0}
-            max={25000}
-            step={1000}
+            min={catalogs.priceMinCrc}
+            max={catalogs.priceMaxCrc}
+            step={catalogs.priceStepCrc}
             value={filters.priceMin}
             onChange={(e) => onChange({ ...filters, priceMin: Number(e.target.value) })}
             className="w-full rounded-lg bg-surface-container-low px-3 py-2 text-on-surface text-sm focus:outline-none focus:ring-2 focus:ring-primary"
@@ -218,9 +229,9 @@ function FilterSidebar({
           <span className="text-on-surface-variant">—</span>
           <input
             type="number"
-            min={0}
-            max={25000}
-            step={1000}
+            min={catalogs.priceMinCrc}
+            max={catalogs.priceMaxCrc}
+            step={catalogs.priceStepCrc}
             value={filters.priceMax}
             onChange={(e) => onChange({ ...filters, priceMax: Number(e.target.value) })}
             className="w-full rounded-lg bg-surface-container-low px-3 py-2 text-on-surface text-sm focus:outline-none focus:ring-2 focus:ring-primary"
@@ -238,7 +249,7 @@ function FilterSidebar({
       <div>
         <h3 className="mb-3 text-title-md font-bold text-on-surface">Disponibilidad</h3>
         <div className="flex flex-col gap-2">
-          {AVAILABILITIES.map((av) => (
+          {catalogs.availabilities.map((av) => (
             <label key={av} className="flex cursor-pointer items-center gap-2.5">
               <input
                 type="radio"

@@ -49,12 +49,34 @@ Fuente: los `.csproj` reales de `api/`. .NET SDK **10.0.401** (target `net10.0`)
 - BD local dev: PostgreSQL en `localhost:5432`, BD `auralearn_dev`, usuario `auralearn` (credenciales solo dev en `appsettings.Development.json`, ignorado por git).
 - Tooling: `dotnet ef migrations add ... --project AuraLearn.Infrastructure --startup-project AuraLearn.Api`.
 
+## App móvil (`app/` — activa desde 2026-12-06, ADR-023)
+
+Fuente: `app/pubspec.yaml`. Cliente **Flutter nativo** (Android + iOS) para estudiantes y tutores.
+
+| Paquete | Versión | Uso |
+|---------|---------|-----|
+| flutter | 3.47.x (Dart 3.13.x) | SDK base |
+| flutter_riverpod | 2.x | Estado (`Notifier`/`AsyncNotifier`) |
+| go_router | 14.x | Navegación declarativa + guard por rol |
+| dio | 5.x | Cliente HTTP (interceptor Bearer) |
+| freezed / json_serializable | 2.x / 6.x | Modelos inmutables + codegen |
+| flutter_secure_storage | 9.x | Persistencia del JWT |
+| firebase_core / firebase_auth / google_sign_in | 3.x / 5.x / 6.x | **ADR-013** — login Google → `POST /api/auth/google` |
+| file_picker | 10.x | Comprobante y foto de perfil (multipart). La serie 8.x compila contra API 34 y rompe `assembleRelease`. |
+| url_launcher | 6.x | Abrir el enlace de Google Meet |
+| intl / flutter_localizations | — | Formato CRC y fecha `America/Costa_Rica` (locale `es_CR`) |
+
+- **Sin Flutter Web** en fase 1: no hay CORS ni subida a Vercel Blob; los archivos van por endpoints multipart.
+- **Android:** `compileSdk = 36` en `app/android/app/build.gradle.kts` (los plugins lo exigen).
+- URL del API por `--dart-define=API_BASE_URL=…` (Android emulador: `http://10.0.2.2:5037`).
+- `google-services.json` / `GoogleService-Info.plist` **fuera de git**.
+
 ## Infraestructura
 
 - **Frontend:** Vercel (Next.js nativo; `web/vercel.json`; env `NEXT_PUBLIC_API_URL`).
 - **Backend:** contenedor Docker (`api/Dockerfile` multi-stage, usuario no-root, entrypoint con migraciones opt-in) desplegado en **Railway** (ADR-008). Vercel no soporta .NET/contenedores.
 - **BD en la nube:** **Neon** (Postgres gestionado, connection string pooled por variable de entorno). Local: Postgres 16 en `docker-compose.yml` (puerto 5433) o Postgres dev existente (5432).
-- **CI/CD:** GitHub Actions — `.github/workflows/api-ci.yml` (build+tests en PR; build+tests+job `migrate` one-shot contra Neon en `main`; el deploy del contenedor lo hace Vercel desde Git — ADR-009) y `.github/workflows/web-ci.yml` (gate lint/tsc/build; deploy nativo de Vercel).
+- **CI/CD:** GitHub Actions — `.github/workflows/api-ci.yml` (build+tests en PR; build+tests+job `migrate` one-shot contra Neon en `main`; el deploy del contenedor lo hace Vercel desde Git — ADR-009), `.github/workflows/web-ci.yml` (gate lint/tsc/build; deploy nativo de Vercel) y `.github/workflows/app-ci.yml` (formato + analyze + tests de Flutter).
 - **Dev OS:** macOS · **Prod OS:** Linux (contenedores).
 
 ## Scripts reales (`web/package.json`)

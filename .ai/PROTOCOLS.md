@@ -13,10 +13,11 @@ Comandos reales de este repo:
 
 | Área | Comando | Estado |
 |------|---------|--------|
-| Backend | `cd api && dotnet build && dotnet test` | Aplicable cuando exista el proyecto .NET (`api/` hoy reservada) |
+| Backend | `cd api && dotnet build && dotnet test` | Activo (413+ tests xUnit) |
 | Frontend | `cd web && npm run lint && npx tsc --noEmit` | Activo |
+| App Flutter | `cd app && dart format --set-exit-if-changed lib test && flutter analyze && flutter test` | Activo (ADR-023) |
 | E2E | Playwright | **No configurado — no aplica por ahora** |
-| Build | `cd web && npm run build` | Activo (cuando el riesgo/alcance lo amerite) |
+| Build | `cd web && npm run build` · `cd app && flutter build apk --release` | Activo (cuando el riesgo/alcance lo amerite) |
 
 Reglas:
 1. Si fallan tests existentes, se corrige antes de continuar.
@@ -28,8 +29,9 @@ Reglas:
 
 1. Correr primero la validación más acotada y falsable del área tocada (test puntual o suite de módulo antes que toda la suite).
 2. Frontend con TS: mínimo `npm run lint` + `npx tsc --noEmit` (no hay script `type-check` dedicado).
-3. Backend: mínimo unit o integración según la capa afectada.
-4. Escalar a `npm run build` o suites completas solo si el riesgo o el alcance lo justifican (cambios estructurales, rutas, SSR, bundling, config).
+3. App Flutter: mínimo `flutter analyze` + el test del feature tocado (`flutter test test/features/<feature>`).
+4. Backend: mínimo unit o integración según la capa afectada.
+5. Escalar a `npm run build`, `flutter build apk` o suites completas solo si el riesgo o el alcance lo justifican (cambios estructurales, rutas, SSR, bundling, config).
 
 ## 3. TDD escalado por riesgo
 

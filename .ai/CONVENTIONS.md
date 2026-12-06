@@ -24,6 +24,16 @@ maxLines: 110
 - Alias de import: `@/*` (más prioridad) o paquete `cn` para `cn`.
 - Rutas App Router: `web/app/<segmento>/page.tsx` en minúsculas (`/tutores`).
 
+### App Flutter `app/` (ADR-023)
+- Archivos: `snake_case.dart` (`tutor_card.dart`, `auth_controller.dart`).
+- Tipos, widgets y pantallas: `PascalCase` (`TutorCard`, `AuthController`).
+- Miembros y variables: `camelCase`; constantes: `UPPER_SNAKE`.
+- Generados por codegen: `*.freezed.dart`, `*.g.dart` (**no editar a mano**, sí versionar).
+- Estructura: `lib/features/<feature>/{data,domain,presentation}`; núcleo transversal en `lib/core/`.
+- Tests: espejo de `lib/` bajo `test/` con sufijo `_test.dart`.
+
+> **Desambiguación:** `app/` en la raíz del monorepo es el **cliente Flutter**. Dentro de `web/`, la ruta `web/app/` es el **App Router de Next.js**. Toda mención a «`app/`» debe indicar la ruta completa.
+
 ### Backend `api/` (cuando exista)
 - Proyectos .NET: `AuraLearn.Api`, `AuraLearn.Application`, `AuraLearn.Domain`, `AuraLearn.Infrastructure` (arquitectura por capas, ver `PROTOCOLS.md`).
 - C#: `PascalCase` en públicos, `_camelCase` en campos privados.
@@ -32,9 +42,13 @@ maxLines: 110
 ## Estructura de carpetas
 
 ```
-api/               # Backend .NET (reservada) → Migrations/ al crear EF
+api/               # Backend .NET (activo) → Migrations/ al crear EF
 web/               # Frontend Next.js activo
   app/             # Rutas App Router (layout.tsx, page.tsx, tutores/)
+app/               # App Flutter nativa (Android + iOS) — ADR-023
+  lib/core/        # Config, red, storage, router, tema, formateadores
+  lib/features/    # <feature>/{data,domain,presentation}
+  test/            # Espejo de lib/ (*_test.dart)
   components/
     landing/       # Secciones de landing (server components salvo estado)
     ui/            # Primitivas shadcn/base-nova sobre @base-ui/react
@@ -49,7 +63,7 @@ docs/plans/        # Artefactos de planificación por fases
 ## Ubicación de artefactos
 
 - **Migraciones:** `api/Migrations/` (EF) — toda migración incluye rollback manual comentado.
-- **Scripts temporales:** `scripts/` en la raíz del subproyecto (`web/scripts/`, `api/scripts/`) o `docs/plans/YYYY-MM-DD-<tema>-scripts/` si están atados a un plan. Nunca dejarlos en la raíz ni dentro de `app/`. Eliminar o archivar al cerrar la tarea.
+- **Scripts temporales:** `scripts/` en la raíz del subproyecto (`web/scripts/`, `api/scripts/`, `app/scripts/`) o `docs/plans/YYYY-MM-DD-<tema>-scripts/` si están atados a un plan. Nunca dejarlos en la raíz del monorepo ni dentro de `web/app/` (App Router). Eliminar o archivar al cerrar la tarea.
 - **Tests:** cuando se añadan, en `web/` junto al módulo (`__tests__/` o `*.test.tsx`) y en `api/tests/` para .NET.
 - **Planes de prueba `.md`:** `test/` en la raíz del subproyecto si se usa carpeta de planes.
 

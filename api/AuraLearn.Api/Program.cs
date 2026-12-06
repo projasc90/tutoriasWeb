@@ -73,6 +73,7 @@ builder.Services.AddScoped<ITutorAvailabilityExceptionRepository, TutorAvailabil
 builder.Services.AddScoped<ITutorDocumentRepository, TutorDocumentRepository>();
 builder.Services.AddScoped<IBookingRulesRepository, BookingRulesRepository>();
 builder.Services.AddScoped<ILandingContentRepository, LandingContentRepository>();
+builder.Services.AddScoped<ICatalogsRepository, CatalogsRepository>();
 builder.Services.AddScoped<IReviewRepository, ReviewRepository>();
 
 // ── Storage de archivos (documentos + fotos) — ADR-009 ─────────────
@@ -97,6 +98,7 @@ builder.Services.AddScoped<SlotAvailabilityService>();
 builder.Services.AddScoped<AvailabilityService>();
 builder.Services.AddScoped<BookingRulesService>();
 builder.Services.AddScoped<LandingContentService>();
+builder.Services.AddScoped<CatalogsService>();
 builder.Services.AddScoped<LandingImageService>();
 
 builder.Services.AddScoped<TutorService>();

@@ -26,6 +26,7 @@ public class AuraLearnDbContext(DbContextOptions<AuraLearnDbContext> options) : 
     public DbSet<TutorDocument> TutorDocuments => Set<TutorDocument>();
     public DbSet<BookingRules> BookingRules => Set<BookingRules>();
     public DbSet<LandingSettings> LandingSettings => Set<LandingSettings>();
+    public DbSet<PlatformCatalog> PlatformCatalogs => Set<PlatformCatalog>();
     public DbSet<Review> Reviews => Set<Review>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -521,6 +522,29 @@ public class AuraLearnDbContext(DbContextOptions<AuraLearnDbContext> options) : 
             // Sin HasData: el contenido por defecto vive en
             // LandingContentDefaults.SeedJson y el servicio lo sirve mientras la
             // fila no exista; así la migración no arrastra un JSON enorme.
+        });
+
+        modelBuilder.Entity<PlatformCatalog>(entity =>
+        {
+            // Fila única con los catálogos de plataforma (instituciones, niveles,
+            // disponibilidades, zonas horarias, materias y límites de negocio).
+            // Mismo patrón que landing_settings: documento JSON en `text`.
+            entity.ToTable("platform_catalogs");
+            entity.HasKey(c => c.Id);
+
+            entity.Property(c => c.Id).HasColumnName("id");
+
+            entity.Property(c => c.Content)
+                .HasColumnName("content")
+                .IsRequired();
+
+            entity.Property(c => c.UpdatedAt).HasColumnName("updated_at");
+            entity.Property(c => c.UpdatedByUserId).HasColumnName("updated_by_user_id");
+
+            // Sin FK a users: auditoría informativa (igual que booking_rules y
+            // landing_settings).
+            // Sin HasData: el contenido por defecto vive en CatalogsJson.Defaults y
+            // el servicio lo sirve mientras la fila no exista.
         });
     }
 }

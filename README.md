@@ -65,7 +65,8 @@ flowchart LR
 
 ```
 .
-├── api/              # ⚙️ Backend .NET Core C# API
+├── api/              # ⚙️ Backend .NET 10 (Clean Architecture + EF Core/PostgreSQL)
+├── app/              # 📱 App Flutter nativa (Android + iOS) para estudiantes y tutores
 ├── portal/           # 🌐 Portal público (Next.js, separado de web/)
 ├── web/              # 🖥️ Frontend Next.js principal de la app
 ├── design/           # 🎨 Assets de diseño (Stitch, Figma exports)
@@ -75,9 +76,10 @@ flowchart LR
 
 | Carpeta | Stack | Estado actual |
 |---------|-------|----------------|
-| `api/` | .NET Core | Reservada (`.gitkeep`); pendiente de implementar |
+| `api/` | .NET 10 + EF Core + PostgreSQL | **Activo** — auth, tutores, reservas, SINPE, liquidaciones, catálogos |
+| `app/` | Flutter (Riverpod + go_router + dio) | **Activo** — estudiantes y tutores (ADR-023) |
 | `portal/` | Next.js | Reservada (`.gitkeep`); pensada para un portal público separado |
-| `web/` | Next.js + Tailwind + shadcn | **Activo** — landing + directorio `/tutores` |
+| `web/` | Next.js 16 + Tailwind 4 + base-nova | **Activo** — landing, directorio, paneles de estudiante/tutor y admin |
 | `design/` | HTML/PNG/PS1 | Assets exportados desde Stitch |
 
 ---

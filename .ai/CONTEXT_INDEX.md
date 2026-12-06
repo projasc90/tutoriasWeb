@@ -14,7 +14,7 @@ maxLines: 120
 
 - **Nombre:** TutHoras (marca comercial; los nombres técnicos `AuraLearn.*` del backend y la solución se conservan)
 - **Descripción:** Red de tutorías **para colegio y universidad** verificadas en Centroamérica (UCR, TEC, UNA, LEAD, MEP…). Sesiones 1-a-1 online con pizarra digital, pago en colones con SINPE Móvil (moneda y método únicos, ADR-014). **Identidad: solo Google** (Firebase Auth); el API valida el ID token y emite su propio JWT (ADR-013).
-- **Monorepo:** `api/` (backend .NET 10, activo), `web/` (Next.js 16, activo), `portal/` (reservado), `design/` (assets Stitch)
+- **Monorepo:** `api/` (backend .NET 10, activo), `web/` (Next.js 16, activo), `app/` (Flutter Android + iOS, activo — ADR-023), `portal/` (reservado), `design/` (assets Stitch)
 
 ## Carga base (siempre)
 

@@ -26,6 +26,7 @@ maxLines: 80
 | [ADR-016](#adr-016) | Contenido de la landing configurable desde el panel (fila única con documento JSON) | Vigente | 2026-12-02 |
 | [ADR-017](#adr-017) | Canal de sesión: evento de Google Calendar con Meet creado al confirmar el pago | Vigente | 2026-12-02 |
 | [ADR-018](#adr-018) | Foto de Google del usuario en `users.photo_url` y menú de cuenta en el header | Vigente | 2026-12-03 |
+| [ADR-023](#adr-023) | App Flutter nativa para estudiantes y tutores + catálogos de plataforma servidos por API | Vigente | 2026-12-06 |
 
 ## ADRs supersedidas
 
@@ -634,3 +635,49 @@ llegar al usuario como un 500 opaco.
 CTA debe esperar (estado `uploading`). En dev sin Blob se usa el endpoint multipart nuevo.
 Queda como deuda mostrar el comprobante al estudiante en `/estudiante/reservas` (hoy solo el
 Admin lo ve) y el motivo `WalletEntryReason` prestado para compensaciones de carrera.
+
+---
+
+## ADR-023
+
+**Título:** App Flutter nativa para estudiantes y tutores + catálogos de plataforma servidos por la API
+**Estado:** Vigente · **Fecha:** 2026-12-06
+
+**Contexto:** el producto solo tenía cliente web (`web/`). Se pide un cliente móvil
+para los dos roles operativos (estudiante y tutor) que cubra login, panel por
+perfil, búsqueda de tutores, reservas con pago SINPE y monedero. Al mismo tiempo,
+la app necesita los catálogos que hoy viven **hardcodeados** en el cliente web
+(`web/lib/data/institutions.ts`, `web/lib/data/tutors.ts`, `SUPPORTED_TIME_ZONES`
+en `web/lib/api.ts`). Duplicarlos en Dart crearía una tercera fuente de verdad y
+haría que añadir una institución exigiera dos despliegues.
+
+**Decisión:**
+
+- **Cliente Flutter nativo** en `app/`, solo Android + iOS. No Flutter Web en
+  fase 1: evita CORS (`Cors__Origins`/`api/vercel.json`) y permite usar los
+  endpoints **multipart** ya existentes en lugar de Vercel Blob.
+- **Stack:** Riverpod + `go_router` + `dio` + `freezed`/`json_serializable`.
+  El estado se modela como `idle | loading | error | success`, espejo de los
+  hooks del web.
+- **Auth solo Google Sign-In**: `firebase_auth` + `google_sign_in` →
+  `signInWithIdToken` → `POST /api/auth/google`, el mismo contrato que usa el
+  web. Se conserva el JWT propio de 8 h; **no hay refresh token**, así que la
+  app re-emite sesión repitiendo el login con un idToken fresco.
+- **Catálogos en la API, no en el cliente**: tabla singleton
+  `platform_catalogs` con columna `content` JSON (mismo patrón que
+  `landing_settings`, ADR-016) servida por `GET /api/catalogs` **anónimo**, con
+  fallback a los defaults del código cuando la fila no existe. Contiene
+  instituciones y sus grupos, niveles, disponibilidades, filtros de valoración,
+  zonas horarias IANA, materias sugeridas, rango y paso de precio, máximo de
+  sesiones por bloque y tipo de cambio de referencia CRC→USD.
+- **El web adopta el endpoint con fallback** a sus constantes actuales, para no
+  romper la build si la API no responde. La duplicación se elimina en una fase
+  posterior con el editor en `/admin/configuracion`.
+- **Fuera de alcance fase 1:** panel `/admin`, wizard de postulación de tutor,
+  documentos de verificación, landing pública y pizarra realtime.
+
+**Consecuencias:** un tercer gate de CI (`app-ci.yml`) y un tercer apartado en
+`PROTOCOLS.md`. La app no puede introducir reglas de negocio: todo lo que sea
+validación vive en `api/`. Los catálogos quedan en solo lectura hasta que se
+construya su editor. Queda como deuda: editor de catálogos, notificaciones push
+y publicar la app en las tiendas.

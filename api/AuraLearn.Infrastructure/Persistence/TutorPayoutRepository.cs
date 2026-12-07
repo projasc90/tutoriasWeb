@@ -141,41 +141,49 @@ public class TutorPayoutRepository(AuraLearnDbContext db) : ITutorPayoutReposito
         int totalCrc,
         CancellationToken ct)
     {
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await ReliableTransaction.RunOnceAsync(
+            db,
+            async strategyCt =>
+            {
+                // Serializa giros concurrentes del mismo tutor: el lock dura hasta el
+                // commit, así el saldo leído después ya ve el giro anterior (ADR-006).
+                await db.Database.ExecuteSqlInterpolatedAsync(
+                    $"SELECT id FROM users WHERE id = {tutorUserId} FOR UPDATE", strategyCt);
 
-        // Serializa giros concurrentes del mismo tutor: el lock dura hasta el
-        // commit, así el saldo leído después ya ve el giro anterior (ADR-006).
-        await db.Database.ExecuteSqlInterpolatedAsync(
-            $"SELECT id FROM users WHERE id = {tutorUserId} FOR UPDATE", ct);
+                db.TutorPayoutBatches.Add(batch);
+                db.TutorPayoutItems.AddRange(items);
 
-        db.TutorPayoutBatches.Add(batch);
-        db.TutorPayoutItems.AddRange(items);
+                // Marca los créditos incluidos para que dejen de estar «pendientes».
+                var reservationIds = items.Select(i => i.ReservationId).ToList();
+                var credits = await db.WalletEntries
+                    .Where(w => w.UserId == tutorUserId
+                             && w.Reason == WalletEntryReason.TutorPayout
+                             && w.PayoutBatchId == null
+                             && w.ReservationId != null
+                             && reservationIds.Contains(w.ReservationId.Value))
+                    .ToListAsync(strategyCt);
 
-        // Marca los créditos incluidos para que dejen de estar «pendientes».
-        var reservationIds = items.Select(i => i.ReservationId).ToList();
-        var credits = await db.WalletEntries
-            .Where(w => w.UserId == tutorUserId
-                     && w.Reason == WalletEntryReason.TutorPayout
-                     && w.PayoutBatchId == null
-                     && w.ReservationId != null
-                     && reservationIds.Contains(w.ReservationId.Value))
-            .ToListAsync(ct);
+                foreach (var credit in credits)
+                    credit.PayoutBatchId = batch.Id;
 
-        foreach (var credit in credits)
-            credit.PayoutBatchId = batch.Id;
+                // Débito del monedero: lo devengado sale del saldo al girarlo.
+                db.WalletEntries.Add(new WalletEntry
+                {
+                    Id = Guid.NewGuid(),
+                    UserId = tutorUserId,
+                    AmountCrc = -totalCrc,
+                    Reason = WalletEntryReason.PayoutTransfer,
+                    PayoutBatchId = batch.Id,
+                    CreatedAt = DateTime.UtcNow,
+                });
 
-        // Débito del monedero: lo devengado sale del saldo al girarlo.
-        db.WalletEntries.Add(new WalletEntry
-        {
-            Id = Guid.NewGuid(),
-            UserId = tutorUserId,
-            AmountCrc = -totalCrc,
-            Reason = WalletEntryReason.PayoutTransfer,
-            PayoutBatchId = batch.Id,
-            CreatedAt = DateTime.UtcNow,
-        });
-
-        await db.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
+                await db.SaveChangesAsync(strategyCt);
+                return true;
+            },
+            // Si el commit se cortó, el lote puede existir ya: no girar dos veces.
+            verifySucceeded: async strategyCt => await db.TutorPayoutBatches
+                .AsNoTracking()
+                .AnyAsync(b => b.Id == batch.Id, strategyCt),
+            ct);
     }
 }

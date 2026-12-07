@@ -56,11 +56,19 @@ public interface IReservationRepository
     Task<Reservation?> GetByBookingGroupKeyAsync(string idempotencyKey, CancellationToken ct);
 
     /// <summary>
-    /// Inserta las N reservas del bloque en <b>una sola transacción</b>: si una hora
-    /// ya fue tomada por otro estudiante (el índice único parcial lo detecta al
-    /// guardar), no se persiste ninguna. Devuelve false en ese caso.
+    /// Persiste el bloque y ejecuta <paramref name="afterInsert"/> con las filas ya
+    /// escritas, todo dentro de <b>una sola transacción</b>: si una hora ya fue
+    /// tomada por otro estudiante (el índice único parcial lo detecta al guardar)
+    /// no se persiste ninguna y devuelve false.
+    ///
+    /// El cobro con monedero también corre aquí: necesita el <c>reservation_id</c>
+    /// real (la FK es Restrict) y sus cambios se persisten antes del commit. Si el
+    /// delegado devuelve <c>false</c> (saldo insuficiente) se revierte todo.
     /// </summary>
-    Task<bool> TryAddRangeAsync(IReadOnlyList<Reservation> reservations, CancellationToken ct);
+    Task<bool> TryAddBlockAsync(
+        IReadOnlyList<Reservation> reservations,
+        CancellationToken ct,
+        Func<CancellationToken, Task<bool>>? afterInsert = null);
 
     /// <summary>
     /// Aplica una mutación a todas las reservas del bloque en una sola transacción

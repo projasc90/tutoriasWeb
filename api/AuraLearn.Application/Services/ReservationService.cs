@@ -233,43 +233,41 @@ public class ReservationService(
 
         var total = groupReservations.Sum(r => r.PriceCrc);
 
-        // 7. Pago con monedero: solo si el saldo cubre el TOTAL del bloque. No se
-        //    hace un pago parcial (parte monedero, parte SINPE) para no dejar el
-        //    bloque con dos comprobantes distintos.
+        // 7 + 8. Persistencia atómica con cobro opcional: el índice único parcial
+        // decide si hay conflicto y el débito ocurre con el reservation_id ya insertado
+        // (la FK a reservations es Restrict). Si el saldo no alcanza, se revierte todo
+        // y el bloque cae al flujo SINPE: nunca queda un bloque a medio pagar.
+        //
+        // Antes se debitaba ANTES del insert con un reservation_id inexistente: la FK
+        // lo rechazaba y el usuario veía un 500 (lo enmascaraba el fallo de la
+        // execution strategy).
         var paidWithWallet = false;
-        if (request.UseWalletBalance && total > 0)
-        {
-            // El débito se ancla a la primera reserva del grupo (el ledger exige una).
-            paidWithWallet = await wallet.TryDebitAsync(studentId, total, groupReservations[0].Id, ct);
-            if (paidWithWallet)
+        var persisted = await reservations.TryAddBlockAsync(
+            groupReservations,
+            ct,
+            afterInsert: async strategyCt =>
             {
+                if (!request.UseWalletBalance || total <= 0) return false;
+
+                // Sin saldo suficiente el bloque sigue por SINPE: no se confirma.
+                paidWithWallet = await wallet.TryDebitInCurrentTransactionAsync(
+                    studentId, total, groupReservations[0].Id, strategyCt);
+                if (!paidWithWallet) return false;
+
+                // Confirmar dentro de la misma transacción: el bloque pagado con saldo
+                // no puede quedar PendingPayment si el insert ya se confirmó.
                 foreach (var r in groupReservations)
                 {
                     r.Status = ReservationStatus.Confirmed;
                     r.ConfirmedAt = now;
                 }
-            }
-        }
+                return true;
+            });
 
-        // 8. Persistencia atómica: el índice único parcial decide si hay conflicto.
-        if (!await reservations.TryAddRangeAsync(groupReservations, ct))
-        {
-            // El débito (si lo hubo) quedó registrado con un reservation_id que no
-            // existe: se compensa devolviendo el importe al monedero.
-            if (paidWithWallet)
-            {
-                await wallet.AddAsync(new WalletEntry
-                {
-                    Id = Guid.NewGuid(),
-                    UserId = studentId,
-                    AmountCrc = total,
-                    Reason = WalletEntryReason.CancellationCredit,
-                    ReservationId = groupReservations[0].Id,
-                    CreatedAt = DateTime.UtcNow,
-                }, ct);
-            }
+        // false = la BD rechazó el insert (índice único parcial): una hora ya estaba
+        // tomada y no se persistió nada.
+        if (!persisted)
             return ReservationResult<ReservationDto>.Conflict();
-        }
 
         // 9. Meet por cada sesión confirmada (best-effort, nunca tumba la reserva).
         if (paidWithWallet)
@@ -798,5 +796,6 @@ public class ReservationService(
             PaymentInfo = paymentInfo,
             MeetSyncError = r.MeetSyncError,
             BookingGroupId = r.BookingGroupId,
+            Subject = r.Subject,
         };
 }

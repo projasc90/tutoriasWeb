@@ -42,6 +42,29 @@ env:
 jobs:
   build-test:
     runs-on: ubuntu-latest
+
+    # PostgreSQL efímero: el defecto que rompía las reservas (500 INTERNAL_ERROR)
+    # solo aparece con un proveedor real y EnableRetryOnFailure. Con todo mockeado
+    # los tests no lo veían. Los de EfTransactionStrategyTests se omiten si no hay
+    # servidor disponible, así el gate funciona igual en local sin contenedores.
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: auralearn
+          POSTGRES_PASSWORD: auralearn_ci
+          POSTGRES_DB: auralearn_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U auralearn -d auralearn_ci"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
+    env:
+      AURALEARN_TEST_POSTGRES: "Host=localhost;Port=5432;Database=auralearn_ci;Username=auralearn;Password=auralearn_ci"
+
     steps:
       - uses: actions/checkout@v4
 

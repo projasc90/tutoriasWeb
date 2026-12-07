@@ -18,6 +18,18 @@ public interface IWalletRepository
     Task<bool> TryDebitAsync(Guid userId, int amountCrc, Guid reservationId, CancellationToken ct);
 
     /// <summary>
+    /// Débito dentro de una transacción ya abierta por el llamador (persistencia del
+    /// bloque de reservas). No abre transacción propia ni la confirma: el <c>FOR UPDATE</c>
+    /// y el <c>SUM</c> quedan en la transacción de quien invoca, que decide el commit.
+    ///
+    /// <paramref name="reservationId"/> es nullable porque la FK a <c>reservations</c>
+    /// es Restrict: un asiento sin ancla es válido, y el bloque lo liga a su primera
+    /// reserva cuando ya existe la fila.
+    /// </summary>
+    Task<bool> TryDebitInCurrentTransactionAsync(
+        Guid userId, int amountCrc, Guid? reservationId, CancellationToken ct);
+
+    /// <summary>
     /// ¿Existe ya el crédito <c>TutorPayout</c> de esta reserva? Es el guard de
     /// idempotencia de «Completar sesión»: dos clics concurrentes no deben
     /// acreditar dos veces. El índice único parcial en BD es el guardián real.

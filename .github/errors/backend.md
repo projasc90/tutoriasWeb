@@ -136,3 +136,16 @@
 - **Regla general:** no usar `TimeOnly.Add*` como condición de avance de un bucle; el tipo representa una hora del día y **envuelve**. Comparar en `TimeSpan`/minutos, o llevar el día en el `DateTime`.
 - **Diagnóstico:** `psql "$DATABASE_URL" -f api/scripts/verify-slot-oom.sql` (solo lectura) lista las franjas con `end_local = '23:00'`, el volumen de slots por tutor y cualquier slot con `end_at <= start_at`.
 - **Contexto:** 2026-12-04 — incidente en producción (`docs/plans/2026-12-04-slot-generation-oom/`); latente desde ADR-005.
+
+## ERR-BE-015 — `INTERNAL_ERROR` (500) al reservar: la execution strategy rechaza transacciones manuales
+
+- **Nombre:** `EnableRetryOnFailure` + `BeginTransactionAsync()` manual → `InvalidOperationException`
+- **Síntoma:** `POST /api/reservations/block` (y la reserva suelta con monedero) responde 500 con el contrato `{ error: "INTERNAL_ERROR", message: "Error interno del servidor. Reporta el traceId…", traceId }`. El log de EF muestra la última consulta correcta (`SELECT … FROM reservations WHERE slot_id = … AND status IN (1,2)`) y después nada: la petición muere dentro mi.
+- **Causa:** el commit que añadió resiliencia para Neon puso `EnableRetryOnFailure(3)` en `Program.cs`. Eso instala `NpgsqlRetryingExecutionStrategy`, y EF Core **prohíbe** ejecutar operaciones dentro de una transacción abierta a mano: `The configured execution strategy 'NpgsqlRetryingExecutionStrategy' does not support user-initiated transactions. Use the execution strategy returned by 'DbContext.Database.CreateExecutionStrategy()' …` (guard en `ExecutionStrategy.OnFirstExecution`; `SaveChangesAsync` pasa por él). Afectaba a **los seis** sitios con `BeginTransactionAsync`: reservar bloque, comprobante/decisión de bloque, completar sesión, débito del monedero, disponibilidad y giros.
+- **Segundo defecto que quedaba oculto:** `CreateBlockAsync` debitaba **antes** de persistir las reservas, con un `reservation_id` inexistente. La FK `fk_wallet_entries_reservations_reservation_id` es `Restrict`, así que el `INSERT` fallaba; el 500 de la transacción lo enmascaraba. Los tests no lo veían porque `WalletRepository` estaba mockeado.
+- **Solución:**
+  - `Infrastructure/Persistence/ReliableTransaction.cs` envuelve cada bloque en `db.Database.CreateExecutionStrategy()` (`RunAsync`, `RunOnceAsync` con `verifySucceeded`, `RunAllowingRejectionAsync` para rechazos por constraint).
+  - El débito del bloque ocurre **después** del insert y dentro de la misma transacción (`IReservationRepository.TryAddBlockAsync(..., afterInsert)` + `IWalletRepository.TryDebitInCurrentTransactionAsync`); desaparece la compensación muerta. El bloque sigue siendo todo o nada.
+  - Tests de integración `EfTransactionStrategyTests` contra PostgreSQL real (CI levanta un servicio `postgres` y exporta `AURALEARN_TEST_POSTGRES`); sin servidor se omiten con motivo, no pasan en silencio.
+- **Regla general:** con `EnableRetryOnFailure` **nunca** abrir `BeginTransactionAsync` a mano; usar siempre la estrategia. Y ninguna FK debe depender de un id que aún no existe.
+- **Contexto:** 2026-12-06 — reporte de producción (`traceId f169386831544a1d917582cd6701bd72`); el defecto se introdujo en el commit `2955085`.

@@ -19,24 +19,28 @@ public class TutorAvailabilityRepository(AuraLearnDbContext db) : ITutorAvailabi
             .ToListAsync(ct);
     }
 
-    public async Task ReplaceAllAsync(
+    public Task ReplaceAllAsync(
         Guid tutorId, IReadOnlyList<TutorAvailability> rules, CancellationToken ct)
     {
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        return ReliableTransaction.RunAsync(
+            db,
+            async strategyCt =>
+            {
+                var old = await db.TutorAvailability
+                    .Where(a => a.TutorId == tutorId)
+                    .ToListAsync(strategyCt);
+                db.TutorAvailability.RemoveRange(old);
 
-        var old = await db.TutorAvailability
-            .Where(a => a.TutorId == tutorId)
-            .ToListAsync(ct);
-        db.TutorAvailability.RemoveRange(old);
+                foreach (var rule in rules)
+                {
+                    rule.Id = Guid.NewGuid();
+                    rule.TutorId = tutorId;
+                }
+                await db.TutorAvailability.AddRangeAsync(rules, strategyCt);
 
-        foreach (var rule in rules)
-        {
-            rule.Id = Guid.NewGuid();
-            rule.TutorId = tutorId;
-        }
-        await db.TutorAvailability.AddRangeAsync(rules, ct);
-
-        await db.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
+                await db.SaveChangesAsync(strategyCt);
+                return true;
+            },
+            ct);
     }
 }

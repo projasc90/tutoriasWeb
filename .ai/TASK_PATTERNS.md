@@ -545,3 +545,21 @@ Formato: **Contexto → Error observado → Causa → Solución → Aprendido en
   medianoche local expresada en UTC (`TimeZoneInfo.ConvertTimeToUtc`). Los mismos
   tests cubren el caso 03:00 UTC = 21:00 del día anterior en CR.
 - **Aprendido en:** 2026-12-06.
+
+## GOTCHA-055 — `EnableRetryOnFailure` rompe los `BeginTransactionAsync` manuales
+
+- **Contexto:** cualquier repositorio que abra una transacción explícita (reservas,
+  monedero, disponibilidad, giros).
+- **Error observado:** 500 `INTERNAL_ERROR` al reservar. En el log, la última
+  consulta correcta y después nada; la excepción real es
+  `InvalidOperationException: The configured execution strategy
+  'NpgsqlRetryingExecutionStrategy' does not support user-initiated transactions`.
+- **Causa:** `EnableRetryOnFailure` instala una `IExecutionStrategy` que rechaza
+  operaciones dentro de una transacción abierta a mano (no puede reproducir el
+  bloque completo si falla el commit).
+- **Solución:** envolver el bloque en `db.Database.CreateExecutionStrategy()`
+  (`ReliableTransaction.RunAsync/RunOnceAsync`); con commit ambiguo, añadir
+  `verifySucceeded`. Nunca volver a `_db.Database.BeginTransactionAsync()` directo.
+- **Extra:** con transacciones reales aparecen FKs que los mocks ocultaban — el
+  débito del monedero debe ir **después** del insert de la reserva (`Restrict`).
+- **Aprendido en:** 2026-12-06 (ERR-BE-015).

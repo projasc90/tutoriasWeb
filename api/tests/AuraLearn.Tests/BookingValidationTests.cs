@@ -44,7 +44,7 @@ public class BookingValidationTests
             TestMeetCoordinator.Disabled(_reservations),
             _storage);
 
-        _reservations.TryAddRangeAsync(Arg.Any<IReadOnlyList<Reservation>>(), Arg.Any<CancellationToken>())
+        _reservations.TryAddBlockAsync(Arg.Any<IReadOnlyList<Reservation>>(), Arg.Any<CancellationToken>(), Arg.Any<Func<CancellationToken, Task<bool>>?>())
             .Returns(true);
     }
 
@@ -92,8 +92,9 @@ public class BookingValidationTests
             default);
 
         Assert.True(result.IsInvalid);
-        await _reservations.DidNotReceive().TryAddRangeAsync(
-            Arg.Any<IReadOnlyList<Reservation>>(), Arg.Any<CancellationToken>());
+        await _reservations.DidNotReceive().TryAddBlockAsync(
+            Arg.Any<IReadOnlyList<Reservation>>(), Arg.Any<CancellationToken>(),
+            Arg.Any<Func<CancellationToken, Task<bool>>?>());
     }
 
     [Fact]
@@ -175,10 +176,11 @@ public class BookingValidationTests
             default);
 
         Assert.True(result.IsCreated);
-        await _reservations.Received(1).TryAddRangeAsync(
+        await _reservations.Received(1).TryAddBlockAsync(
             Arg.Is<IReadOnlyList<Reservation>>(list =>
                 list.Count == 2 && list.All(r => r.Subject == "Cálculo I")),
-            Arg.Any<CancellationToken>());
+            Arg.Any<CancellationToken>(),
+            Arg.Any<Func<CancellationToken, Task<bool>>?>());
     }
 
     [Fact]

@@ -100,25 +100,35 @@ public class ReservationRepository : IReservationRepository
     /// <c>ux_wallet_entries_tutor_payout_reservation</c>; aquí se consulta antes
     /// para devolver un resultado limpio en lugar de una excepción de BD.
     /// </summary>
-    public async Task CompleteWithPayoutAsync(
+    public Task CompleteWithPayoutAsync(
         Reservation reservation, WalletEntry payout, CancellationToken ct)
     {
-        await using var tx = await _db.Database.BeginTransactionAsync(ct);
+        // verifySucceeded: si el commit se corta, un reintento no debe acreditar
+        // dos veces al tutor. El índice único es el guardián; esto evita la excepción.
+        return ReliableTransaction.RunOnceAsync(
+            _db,
+            async strategyCt =>
+            {
+                var alreadyPaid = await _db.WalletEntries
+                    .AsNoTracking()
+                    .AnyAsync(w => w.ReservationId == reservation.Id
+                                && w.Reason == WalletEntryReason.TutorPayout, strategyCt);
 
-        var alreadyPaid = await _db.WalletEntries
-            .AsNoTracking()
-            .AnyAsync(w => w.ReservationId == reservation.Id
-                        && w.Reason == WalletEntryReason.TutorPayout, ct);
+                _db.Reservations.Update(reservation);
 
-        _db.Reservations.Update(reservation);
+                if (!alreadyPaid)
+                {
+                    _db.WalletEntries.Add(payout);
+                }
 
-        if (!alreadyPaid)
-        {
-            _db.WalletEntries.Add(payout);
-        }
-
-        await _db.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
+                await _db.SaveChangesAsync(strategyCt);
+                return true;
+            },
+            verifySucceeded: async strategyCt => await _db.WalletEntries
+                .AsNoTracking()
+                .AnyAsync(w => w.ReservationId == reservation.Id
+                            && w.Reason == WalletEntryReason.TutorPayout, strategyCt),
+            ct);
     }
 
     public async Task<IReadOnlyList<Reservation>> GetByBookingGroupAsync(
@@ -148,60 +158,71 @@ public class ReservationRepository : IReservationRepository
     /// <c>ux_reservations_active_slot</c> es el guardián real contra el doble
     /// booking; si alguien tomó una de las horas entre la validación y el guardado,
     /// el SaveChanges lanza y se revierte la transacción entera.
+    ///
+    /// <paramref name="afterInsert"/> corre con las filas ya escritas, dentro de la
+    /// misma transacción: ahí se registra el débito del monedero, que necesita el
+    /// <c>reservation_id</c> real porque la FK es Restrict. También puede ajustar las
+    /// filas (confirmarlas).
+    ///
+    /// Devuelve <c>false</c> solo cuando la BD rechazó el insert (una hora ya está
+    /// tomada). Si el saldo del monedero no alcanza, las reservas se persisten igual
+    /// en <c>PendingPayment</c> y el bloque sigue por el flujo SINPE: el cobro lo
+    /// decide el delegado, no el resultado de este método.
     /// </summary>
-    public async Task<bool> TryAddRangeAsync(
-        IReadOnlyList<Reservation> reservations, CancellationToken ct)
+    public Task<bool> TryAddBlockAsync(
+        IReadOnlyList<Reservation> reservations,
+        CancellationToken ct,
+        Func<CancellationToken, Task<bool>>? afterInsert = null)
     {
-        if (reservations.Count == 0) return true;
+        if (reservations.Count == 0) return Task.FromResult(true);
 
-        await using var tx = await _db.Database.BeginTransactionAsync(ct);
-        try
-        {
-            _db.Reservations.AddRange(reservations);
-            await _db.SaveChangesAsync(ct);
-            await tx.CommitAsync(ct);
-            return true;
-        }
-        catch (DbUpdateException)
-        {
-            // Colisión del índice parcial: otra reserva ganó una de las horas.
-            await tx.RollbackAsync(ct);
-            _db.ChangeTracker.Clear();
-            return false;
-        }
+        return ReliableTransaction.RunAllowingRejectionAsync(
+            _db,
+            async strategyCt =>
+            {
+                _db.Reservations.AddRange(reservations);
+                await _db.SaveChangesAsync(strategyCt);
+
+                // El cobro (si aplica) y la confirmación se escriben en el mismo
+                // commit: el bloque nunca queda a medio pagar. El resultado del
+                // delegado (pagado o no) no cambia la persistencia: sin saldo el
+                // bloque sigue vivo por SINPE.
+                if (afterInsert is not null)
+                {
+                    await afterInsert(strategyCt);
+                    await _db.SaveChangesAsync(strategyCt);
+                }
+
+                return true;
+            },
+            rejected: false,
+            ct);
     }
 
-    public async Task<IReadOnlyList<Reservation>> MutateGroupAsync(
+    public Task<IReadOnlyList<Reservation>> MutateGroupAsync(
         Guid bookingGroupId,
         Action<IReadOnlyList<Reservation>> mutate,
         CancellationToken ct)
     {
-        await using var tx = await _db.Database.BeginTransactionAsync(ct);
+        return ReliableTransaction.RunAllowingRejectionAsync(
+            _db,
+            async strategyCt =>
+            {
+                var group = await _db.Reservations
+                    .Include(r => r.Slot).ThenInclude(s => s.Tutor)
+                    .Where(r => r.BookingGroupId == bookingGroupId)
+                    .OrderBy(r => r.Slot.StartAt)
+                    .ToListAsync(strategyCt);
 
-        var group = await _db.Reservations
-            .Include(r => r.Slot).ThenInclude(s => s.Tutor)
-            .Where(r => r.BookingGroupId == bookingGroupId)
-            .OrderBy(r => r.Slot.StartAt)
-            .ToListAsync(ct);
-
-        mutate(group);
-
-        try
-        {
-            await _db.SaveChangesAsync(ct);
-            await tx.CommitAsync(ct);
-        }
-        catch (DbUpdateException ex)
-        {
+                mutate(group);
+                await _db.SaveChangesAsync(strategyCt);
+                return (IReadOnlyList<Reservation>)group;
+            },
             // Un fallo de constraint en el bloque NO debe llegar al usuario como un
-            // 500 opaco. Se revierte y se devuelve una lista vacía para que el
-            // llamador responda 409/422 con un mensaje entendible.
-            await tx.RollbackAsync(ct);
-            _db.ChangeTracker.Clear();
-            Console.Error.WriteLine($"[auralearn] MutateGroupAsync rechazado por la BD: {ex.InnerException?.Message ?? ex.Message}");
-            return [];
-        }
-
-        return group;
+            // 500 opaco: lista vacía → el llamador responde 409/422.
+            rejected: (IReadOnlyList<Reservation>)[],
+            ct,
+            onRejected: ex => Console.Error.WriteLine(
+                $"[auralearn] MutateGroupAsync rechazado por la BD: {ex.InnerException?.Message ?? ex.Message}"));
     }
 }

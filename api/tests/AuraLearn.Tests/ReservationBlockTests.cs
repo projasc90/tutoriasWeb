@@ -44,9 +44,19 @@ public class ReservationBlockTests
             TestMeetCoordinator.Disabled(_reservations),
             Substitute.For<IFileStorage>());
 
-        // Por defecto el guardado atómico funciona.
-        _reservations.TryAddRangeAsync(Arg.Any<IReadOnlyList<Reservation>>(), Arg.Any<CancellationToken>())
-            .Returns(true);
+        // Por defecto el guardado atómico funciona: el repositorio real ejecutaría el
+        // delegado de cobro dentro de su transacción, así que el doble también lo hace.
+        _reservations.TryAddBlockAsync(
+                Arg.Any<IReadOnlyList<Reservation>>(),
+                Arg.Any<CancellationToken>(),
+                Arg.Any<Func<CancellationToken, Task<bool>>?>())
+            .Returns(async call =>
+            {
+                var afterInsert = call.ArgAt<Func<CancellationToken, Task<bool>>?>(2);
+                if (afterInsert is not null)
+                    await afterInsert(call.ArgAt<CancellationToken>(1));
+                return true;
+            });
     }
 
     /// <summary>Crea un tutor de prueba con su slot de una hora a partir de <paramref name="start"/>.</summary>
@@ -101,13 +111,14 @@ public class ReservationBlockTests
         Assert.Equal(2, result.Value!.Group!.SessionCount);
         Assert.Equal(29000, result.Value.Group.TotalCrc);
 
-        await _reservations.Received(1).TryAddRangeAsync(
+        await _reservations.Received(1).TryAddBlockAsync(
             Arg.Is<IReadOnlyList<Reservation>>(list =>
                 list.Count == 2 &&
                 list.All(r => r.BookingGroupId != null) &&
                 list.Select(r => r.BookingGroupId).Distinct().Count() == 1 &&
                 list.All(r => r.PriceCrc == 14500)),
-            Arg.Any<CancellationToken>());
+            Arg.Any<CancellationToken>(),
+            Arg.Any<Func<CancellationToken, Task<bool>>?>());
     }
 
     [Fact]
@@ -121,8 +132,9 @@ public class ReservationBlockTests
             Guid.NewGuid(), new CreateBookingBlockRequest([s1.Id, s3.Id], "key", Subject: "Cálculo I"), default);
 
         Assert.True(result.IsInvalid);
-        await _reservations.DidNotReceive().TryAddRangeAsync(
-            Arg.Any<IReadOnlyList<Reservation>>(), Arg.Any<CancellationToken>());
+        await _reservations.DidNotReceive().TryAddBlockAsync(
+            Arg.Any<IReadOnlyList<Reservation>>(), Arg.Any<CancellationToken>(),
+            Arg.Any<Func<CancellationToken, Task<bool>>?>());
     }
 
     [Fact]
@@ -178,23 +190,28 @@ public class ReservationBlockTests
             Guid.NewGuid(), new CreateBookingBlockRequest([s1.Id, s2.Id], "key", Subject: "Cálculo I"), default);
 
         Assert.True(result.IsConflict);
-        await _reservations.DidNotReceive().TryAddRangeAsync(
-            Arg.Any<IReadOnlyList<Reservation>>(), Arg.Any<CancellationToken>());
+        await _reservations.DidNotReceive().TryAddBlockAsync(
+            Arg.Any<IReadOnlyList<Reservation>>(), Arg.Any<CancellationToken>(),
+            Arg.Any<Func<CancellationToken, Task<bool>>?>());
     }
 
     [Fact]
-    public async Task Colision_al_guardar_no_persiste_ninguna_y_compensa_el_debito()
+    public async Task Colision_al_guardar_no_persiste_ninguna_ni_cobra_al_estudiante()
     {
         var (_, s1) = MakeSlot(Base);
         var (_, s2) = MakeSlot(Base.AddHours(1));
         StubSlots(s1, s2);
 
-        _reservations.TryAddRangeAsync(Arg.Any<IReadOnlyList<Reservation>>(), Arg.Any<CancellationToken>())
-            .Returns(false); // otra reserva ganó una de las horas entre la validación y el guardado
-
         var studentId = Guid.NewGuid();
-        _wallet.TryDebitAsync(studentId, 29000, Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-            .Returns(true);
+
+        // Otra reserva ganó una de las horas entre la validación y el guardado: el
+        // repositorio revierte la transacción entera, así que el delegado de cobro
+        // nunca llega a ejecutarse (antes se cobraba y luego se compensaba).
+        _reservations.TryAddBlockAsync(
+                Arg.Any<IReadOnlyList<Reservation>>(),
+                Arg.Any<CancellationToken>(),
+                Arg.Any<Func<CancellationToken, Task<bool>>?>())
+            .Returns(false);
 
         var result = await _sut.CreateBlockAsync(
             studentId,
@@ -203,10 +220,9 @@ public class ReservationBlockTests
 
         Assert.True(result.IsConflict);
 
-        // El débito se compensa: se registra el crédito del total de vuelta.
-        await _wallet.Received(1).AddAsync(
-            Arg.Is<WalletEntry>(w => w.UserId == studentId && w.AmountCrc == 29000),
-            Arg.Any<CancellationToken>());
+        await _wallet.DidNotReceive().TryDebitInCurrentTransactionAsync(
+            Arg.Any<Guid>(), Arg.Any<int>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>());
+        await _wallet.DidNotReceive().AddAsync(Arg.Any<WalletEntry>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -217,7 +233,8 @@ public class ReservationBlockTests
         StubSlots(s1, s2);
 
         var studentId = Guid.NewGuid();
-        _wallet.TryDebitAsync(studentId, 29000, Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+        _wallet.TryDebitInCurrentTransactionAsync(
+                studentId, 29000, Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns(true);
 
         var result = await _sut.CreateBlockAsync(
@@ -228,9 +245,10 @@ public class ReservationBlockTests
         Assert.True(result.IsCreated);
         Assert.Equal(ReservationStatus.Confirmed, result.Value!.Status);
 
-        // Un solo débito por el total, nunca uno por sesión.
-        await _wallet.Received(1).TryDebitAsync(
-            studentId, 29000, Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        // Un solo débito por el total, nunca uno por sesión, y ya con la reserva
+        // insertada (la FK a reservations es Restrict).
+        await _wallet.Received(1).TryDebitInCurrentTransactionAsync(
+            studentId, 29000, Arg.Any<Guid?>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -259,8 +277,9 @@ public class ReservationBlockTests
 
         Assert.True(result.IsFound);
         Assert.False(result.IsCreated);
-        await _reservations.DidNotReceive().TryAddRangeAsync(
-            Arg.Any<IReadOnlyList<Reservation>>(), Arg.Any<CancellationToken>());
+        await _reservations.DidNotReceive().TryAddBlockAsync(
+            Arg.Any<IReadOnlyList<Reservation>>(), Arg.Any<CancellationToken>(),
+            Arg.Any<Func<CancellationToken, Task<bool>>?>());
     }
 
     [Fact]

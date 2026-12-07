@@ -30,13 +30,41 @@ public class WalletRepository(AuraLearnDbContext db) : IWalletRepository
             .AnyAsync(w => w.ReservationId == reservationId
                         && w.Reason == WalletEntryReason.TutorPayout, ct);
 
-    public async Task<bool> TryDebitAsync(
+    public Task<bool> TryDebitAsync(
         Guid userId, int amountCrc, Guid reservationId, CancellationToken ct)
-    {
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        => ReliableTransaction.RunOnceAsync(
+            db,
+            async strategyCt => await DebitCoreAsync(userId, amountCrc, reservationId, strategyCt),
+            // El débito deja un asiento con la reserva y el importe: si el commit
+            // se cortó, este chequeo evita cobrar dos veces al reintentar.
+            verifySucceeded: async strategyCt => await db.WalletEntries
+                .AsNoTracking()
+                .AnyAsync(w => w.UserId == userId
+                            && w.ReservationId == reservationId
+                            && w.Reason == WalletEntryReason.WalletPayment, strategyCt),
+            ct);
 
-        // Serializa débitos concurrentes del mismo usuario: el lock dura hasta el
-        // fin de la transacción; el SUM leído a continuación ya ve el estado final.
+    /// <summary>
+    /// Débito sin abrir transacción: para el repositorio de reservas, que ya corre
+    /// dentro de su propia transacción al persistir el bloque. El lock
+    /// <c>FOR UPDATE</c> y el <c>SUM</c> quedan en la misma transacción del llamador.
+    ///
+    /// <paramref name="reservationId"/> es nullable a propósito: el asiento nace sin
+    /// ancla cuando el bloque todavía no tiene filas (se rellenaría en un segundo
+    /// paso), y la FK es Restrict.
+    /// </summary>
+    public Task<bool> TryDebitInCurrentTransactionAsync(
+        Guid userId, int amountCrc, Guid? reservationId, CancellationToken ct)
+        => DebitCoreAsync(userId, amountCrc, reservationId, ct);
+
+    /// <summary>
+    /// Serializa débitos concurrentes del mismo usuario con <c>FOR UPDATE</c>: el
+    /// lock dura hasta el fin de la transacción, así el <c>SUM</c> leído a
+    /// continuación ya ve el estado final. No abre transacción propia.
+    /// </summary>
+    private async Task<bool> DebitCoreAsync(
+        Guid userId, int amountCrc, Guid? reservationId, CancellationToken ct)
+    {
         await db.Database.ExecuteSqlInterpolatedAsync(
             $"SELECT id FROM users WHERE id = {userId} FOR UPDATE", ct);
 
@@ -45,10 +73,7 @@ public class WalletRepository(AuraLearnDbContext db) : IWalletRepository
             .SumAsync(w => w.AmountCrc, ct);
 
         if (balance < amountCrc)
-        {
-            await tx.RollbackAsync(ct);
             return false;
-        }
 
         await db.WalletEntries.AddAsync(new WalletEntry
         {
@@ -59,8 +84,8 @@ public class WalletRepository(AuraLearnDbContext db) : IWalletRepository
             ReservationId = reservationId,
             CreatedAt = DateTime.UtcNow,
         }, ct);
+
         await db.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
         return true;
     }
 }

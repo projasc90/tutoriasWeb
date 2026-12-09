@@ -10,6 +10,33 @@ maxLines: 90
 Changelog por versión. Clasificación permitida: `feat`, `fix`, `refactor`, `db`, `test`, `docs`.
 > Solo las **4 versiones más recientes**; el histórico (≤ v0.31.0) vive en `.ai/archive/version-changes-historico.md`.
 
+## v0.35.0 — 2026-12-09
+
+- **feat(meet):** andamiaje del add-on de Google Meet (pizarra colaborativa). Solo
+  **Fase 0** del plan `2026-12-09-pizarra-meet`: rutas nuevas `/meet` (layout sin
+  chrome, `noindex`), `/meet/sidepanel` (wrapper server) y
+  `components/meet/side-panel.tsx` (`"use client"`), que crea la sesión del SDK y
+  muestra el estado. Sin canvas, sin RTDB y sin `startActivity` todavía.
+- **feat(seguridad):** `next.config.ts` deja de emitir `X-Frame-Options` en `/meet`
+  para que Meet pueda incrustarlo: la regla general pasa a
+  `source: "/((?!meet).*)"` y el add-on recibe su propia regla con
+  `Content-Security-Policy: frame-ancestors 'self' https://meet.google.com`
+  **enforzada**. El resto del sitio conserva `DENY` y la CSP `Report-Only`.
+  Verificado con `curl` en `/meet`, `/meet/sidepanel`, `/`, `/tutores` y `/robots.txt`.
+- **chore(deps):** `@googleworkspace/meet-addons@1.2.0` (SDK oficial, solo cliente).
+- **feat(env):** `NEXT_PUBLIC_MEET_ADDON_PROJECT_NUMBER` (Project **Number**) leída
+  solo por `lib/env.ts`; **opcional** en `check-env.mjs` para no romper `web-ci.yml`.
+  `getMeetAddonProjectNumber()` devuelve `null` si falta o no es numérica.
+- **fix(robots):** `/meet` y `/meet/` fuera del índice.
+- Validado: `npm run lint` 0 errores (8 warnings previos) · `tsc` limpio · build
+  **37 rutas** (`/meet/sidepanel` nueva) · cabeceras verificadas con `curl` en
+  servidor compilado.
+- **GOTCHA-070** (el Proxy no borra cabeceras de `next.config.ts`) y **GOTCHA-071**
+  (`/meet/:path*` no coincide en `headers()` con path-to-regexp 8).
+- Pendiente: definir la variable en Vercel, crear el deployment en Google Cloud
+  (Marketplace SDK + Workspace add-ons API) e instalar el add-on para probar el
+  panel dentro de una reunión.
+
 ## v0.34.0 — 2026-12-08
 
 - **feat(buscador):** el hero de la portada envía `query` y `availability` a

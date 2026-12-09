@@ -76,6 +76,22 @@ export function getSiteUrl(): string {
 }
 
 /**
+ * Número de proyecto de Google Cloud del add-on de Meet.
+ *
+ * Es el **Project Number** (numérico), no el `projectId` (`tuthoras`): el SDK lo
+ * exige en `createAddonSession`. Es un valor público —viaja al navegador— pero
+ * se mantiene en entorno para no atar el código a un proyecto concreto.
+ *
+ * Devuelve `null` cuando no está configurado: el resto del sitio compila y
+ * funciona sin ella; solo las rutas de `/meet` muestran un aviso accionable.
+ */
+export function getMeetAddonProjectNumber(): string | null {
+  const value = process.env.NEXT_PUBLIC_MEET_ADDON_PROJECT_NUMBER?.trim();
+  if (!value) return null;
+  return /^\d+$/.test(value) ? value : null;
+}
+
+/**
  * URL base del API para módulos que se evalúan en tiempo de módulo (constantes
  * de nivel superior). En desarrollo nunca lanza; en producción el error aparece
  * en el build, que es donde debe aparecer.

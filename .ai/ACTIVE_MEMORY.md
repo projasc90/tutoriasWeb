@@ -10,7 +10,53 @@ maxLines: 120
 > Máximo 5 entradas. La más reciente arriba con detalle; las anteriores en tabla
 > compacta.
 
-## Sprint actual — Buscador, perfil y checkout honestos (0.34.0)
+## Sprint actual — Add-on de pizarra para Google Meet (0.35.0, Fase 0)
+
+**Periodo:** 2026-12-09 · plan `docs/plans/2026-12-09-pizarra-meet/`
+
+### Qué motivó el cambio
+El usuario quiere la pizarra colaborativa **dentro de Google Meet**, no una página
+aparte. Se entrega por fases; esta sesión cubre solo la **Fase 0**: probar que Meet
+puede incrustar el add-on y que la sesión del SDK se crea.
+
+### Decisiones cerradas (no reabrir)
+- Transporte realtime: **Firebase Realtime Database**. Sin hub SignalR (el
+  contenedor de Vercel tiene `maxDuration` de 300 s) y sin Firestore (1 escritura/s
+  por documento obliga a trocear los trazos).
+- Autorización: ***rules* de RTDB + *grant* escrito por el API**; los participantes
+  salen de `User.ExternalSubject` (ya es el UID de Firebase). Sin token de sala.
+- El add-on vive en el `web/` de Vercel; Firebase no aloja el frontend.
+- Identidad: solo Google, un login en el side panel (side panel y main stage
+  comparten partición de storage).
+- **Sin fase local**: se prueba contra `https://tuthoras.study`.
+
+### Hecho
+- `web/next.config.ts`: la regla general pasa a `/((?!meet).*)` y `/meet` gana su
+  propia regla con `frame-ancestors 'self' https://meet.google.com` **enforzada** y
+  **sin** `X-Frame-Options`.
+- `web/app/meet/layout.tsx` (sin chrome, `noindex`), `app/meet/sidepanel/page.tsx`,
+  `web/components/meet/side-panel.tsx` (crea la sesión del SDK y muestra estado).
+- `@googleworkspace/meet-addons@1.2.0`; `NEXT_PUBLIC_MEET_ADDON_PROJECT_NUMBER`
+  (opcional) vía `lib/env.ts`.
+- `robots.ts`: `/meet` fuera del índice.
+
+### Verificado
+`npm run lint` 0 errores (8 warnings previos) · `tsc` limpio · build 37 rutas ·
+cabeceras con `curl` en servidor compilado: `/meet` y `/meet/sidepanel` sin XFO y con
+CSP; `/`, `/tutores`, `/robots.txt` conservan `DENY`.
+
+### Bloqueos conocidos
+El build local exige `NEXT_PUBLIC_API_URL` no-localhost (`.env.local` apunta a
+`localhost:5037` y `prebuild` no lo lee): usar el entorno de `web-ci.yml`.
+**GOTCHA-070** (el Proxy no borra cabeceras) y **GOTCHA-071** (`/meet/:path*` no
+coincide).
+
+### Siguiente
+Definir la variable en Vercel → crear deployment en Google Cloud (Marketplace SDK +
+Workspace add-ons API, `sidePanelUrl: https://tuthoras.study/meet/sidepanel`,
+`addOnOrigins: ["https://tuthoras.study"]`) → instalar y abrir el panel en Meet.
+
+## Sprint anterior — Buscador, perfil y checkout honestos (0.34.0)
 
 **Periodo:** 2026-12-08 · plan `docs/plans/2026-12-08-buscador-perfil-checkout/`
 

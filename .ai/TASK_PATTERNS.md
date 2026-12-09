@@ -773,3 +773,38 @@ Formato: **Contexto → Error observado → Causa → Solución → Aprendido en
   guardar la prop anterior en un `useState` y, si cambió, `setForm(...)` durante el
   render. Mismo enfoque que `profile-form.tsx` con `lastProfile`.
 - **Aprendido en:** 2026-12-08 (`components/admin/sinpe-account-form.tsx`, v0.34.0).
+
+## GOTCHA-070 — El Proxy (antes middleware) NO puede borrar cabeceras de `next.config.ts`
+
+- **Contexto:** el add-on de Google Meet necesita que `/meet/*` se pueda incrustar en
+  `meet.google.com`, pero `next.config.ts` envía `X-Frame-Options: DENY` y
+  `frame-ancestors 'none'` a todo el sitio.
+- **Error observado:** con `web/proxy.ts` (matcher `/meet/:path*`),
+  `response.headers.delete("x-frame-options")` no tiene efecto: la cabecera sigue
+  llegando. En cambio `response.headers.set(...)` **sí** se aplica.
+  Verificado con `curl -sI http://localhost:3111/meet/sidepanel`.
+- **Causa:** Next aplica las cabeceras de `headers()` en el router; el Proxy sólo
+  *añade/sobrescribe* las suyas sobre la respuesta. El borrado no se propaga a la
+  cabecera ya impuesta por la configuración.
+- **Solución:** no usar el Proxy para esto. En `next.config.ts`, excluir la ruta con
+  un lookahead negativo en la regla general —`source: "/((?!meet).*)"`— y añadir una
+  regla propia para el add-on con las mismas cabeceras **sin** `X-Frame-Options` y con
+  `Content-Security-Policy: frame-ancestors …` **enforzada** (en `Report-Only` no
+  bloquea). `X-Frame-Options` no admite ningún valor que permita un ancestro externo
+  (`ALLOW-FROM` está deprecado), así que omitirla es la única salida.
+- **Aprendido en:** 2026-12-09 (`web/next.config.ts`, `docs/plans/2026-12-09-pizarra-meet`).
+
+## GOTCHA-071 — `source: "/meet/:path*"` no coincide en `headers()` (path-to-regexp 8)
+
+- **Contexto:** declarar la regla de cabeceras del add-on como
+  `source: "/meet/:path*"` en `next.config.ts`.
+- **Error observado:** la regla se ignoraba en silencio: `/meet/sidepanel` respondía sin
+  ninguna cabecera de las declaradas (ni CSP ni `nosniff`), mientras el resto del sitio
+  seguía correcto.
+- **Causa:** con path-to-regexp 8 (Next 16.3.6) el modificador `*` sobre un parámetro no
+  produjo coincidencia en `headers()`, aunque la documentación muestre `/blog/:slug*`.
+- **Solución:** usar la ruta exacta y la forma regex:
+  `{ source: "/meet" }` + `{ source: "/meet/(.*)" }`, compartiendo el mismo array de
+  cabeceras. Verificar siempre con `curl -sI` sobre la ruta nueva **y** sobre una ruta de
+  control (`/`), porque un fallo aquí quita cabeceras sin dar ningún error de build.
+- **Aprendido en:** 2026-12-09 (`web/next.config.ts`, v0.35.0).

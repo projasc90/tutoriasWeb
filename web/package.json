@@ -1,6 +1,6 @@
 {
   "name": "web",
-  "version": "0.34.0",
+  "version": "0.35.0",
   "private": true,
   "engines": {
     "node": ">=22 <23"
@@ -17,6 +17,7 @@
   },
   "dependencies": {
     "@base-ui/react": "^1.8.0",
+    "@googleworkspace/meet-addons": "^1.2.0",
     "@vercel/blob": "^2.8.2",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.4.0",

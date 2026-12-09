@@ -14,7 +14,19 @@
 const allowLocal = process.argv.includes("--allow-local");
 
 const REQUIRED = ["NEXT_PUBLIC_API_URL"];
-const OPTIONAL = ["NEXT_PUBLIC_SITE_URL"];
+const OPTIONAL = [
+  {
+    name: "NEXT_PUBLIC_SITE_URL",
+    consequence: "se usará el dominio por defecto",
+  },
+  {
+    // Add-on de Google Meet. Opcional a propósito: sin él el sitio entero
+    // compila y funciona; solo `/meet/*` muestra un aviso. Si fuera REQUIRED,
+    // el gate de `web-ci.yml` fallaría en cada PR.
+    name: "NEXT_PUBLIC_MEET_ADDON_PROJECT_NUMBER",
+    consequence: "el add-on de Meet no arrancará hasta definirla",
+  },
+];
 
 const errors = [];
 
@@ -37,9 +49,9 @@ for (const name of REQUIRED) {
   }
 }
 
-for (const name of OPTIONAL) {
+for (const { name, consequence } of OPTIONAL) {
   if (!process.env[name]) {
-    console.warn(`[env:check] ${name} no definida; se usará el dominio por defecto.`);
+    console.warn(`[env:check] ${name} no definida; ${consequence}.`);
   }
 }
 

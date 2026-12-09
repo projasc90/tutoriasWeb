@@ -27,6 +27,7 @@ Matriz única de configuración. Si una variable no aparece aquí, no es necesar
 | `NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET` | Todos | No | Opcional. |
 | `NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID` | Todos | No | Opcional. |
 | `BLOB_READ_WRITE_TOKEN` | Todos | **Sí** | Firma de subidas directas. Sin él, `/api/blob/upload` responde 501. |
+| `NEXT_PUBLIC_MEET_ADDON_PROJECT_NUMBER` | Todos | No (pública) | Add-on de Google Meet. Es el **Project Number** (numérico), no el id `tuthoras`. Opcional: sin ella el sitio funciona y `/meet/*` muestra un aviso. |
 
 ## 3. Backend (`api/`) — proyecto Vercel `api`
 

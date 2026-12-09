@@ -27,4 +27,9 @@ Cualquiera de estas condiciones:
 
 ## Estado actual
 
-No hay planes activos. El cambio inicial de gobernanza se registró en `.ai/ADR_LOG.md` (ADR-001) y no requirió plan por fases.
+**Plan activo:** `2026-12-09-pizarra-meet/` — add-on de pizarra colaborativa para Google
+Meet. **Fase 0 completada** (rutas `/meet`, cabeceras de incrustación y stub del side
+panel); fases 1–3 pendientes (backend RTDB, canvas, deployment en Google Cloud).
+
+El cambio inicial de gobernanza se registró en `.ai/ADR_LOG.md` (ADR-001) y no requirió
+plan por fases.

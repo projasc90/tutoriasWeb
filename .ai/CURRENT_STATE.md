@@ -7,44 +7,46 @@ maxLines: 60
 
 # Estado actual — TutHoras
 
-**Fecha:** 2026-12-08 · **web:** 0.34.0 · **app:** 0.1.1 · **api:** .NET 10 (470 tests)
+**Fecha:** 2026-12-09 · **web:** 0.35.0 · **app:** 0.1.1 · **api:** .NET 10 (470 tests)
 
 ## Componentes
 
 | Componente | Estado |
 |------------|--------|
 | `api/` | Activo. 462 tests xUnit pasando (8 de integración omitidos sin `AURALEARN_TEST_POSTGRES`). Cuenta SINPE editable en BD, temas de sesión y perfil de tutor configurable. |
-| `web/` | Activo. 36 rutas en build. Buscador de portada con filtros reales, perfil sin datos inventados y checkout con foto, SINPE configurable y contador real. |
+| `web/` | Activo. 37 rutas en build (`/meet/sidepanel` nueva). Buscador de portada con filtros reales, perfil sin datos inventados, checkout con foto, SINPE configurable y contador real. **Add-on de Meet en Fase 0** (stub, sin pizarra). |
 | `app/` | Activo. 49 tests. **Pendiente**: alinear checkout con `/api/sinpe-account` y exponer metodología/temas. |
 | `docs/manual/` | Activo. PDF de 46 páginas; falta captura de `/checkout/<id>`. |
 | `portal/` | Reservado. |
 
-## Último entregado (0.34.0 — 2026-12-08)
+## Último entregado (0.35.0 — 2026-12-09)
 
-**Buscador, perfil y checkout honestos.** El hero envía `query`/`availability` y
-`/tutores` los aplica al aterrizar. El perfil público perdió los KPIs inventados
-y ganó metodología configurable (título + 3 pasos) con interruptores para
-ocultarla a ella y a las reseñas, además de la zona horaria real. El checkout
-muestra la foto del tutor, cuenta la ventana de pago en segundos y publica el
-SINPE de `sinpe_account` (número, titular y motivo editables en `/admin/sinpe`);
-los temas del alumno se guardan y el tutor los ve en su panel.
+**Andamiaje del add-on de pizarra para Google Meet (Fase 0).** `web/next.config.ts`
+ya no emite `X-Frame-Options` en `/meet` (regla general `/((?!meet).*)`), y esa ruta
+recibe su propia CSP `frame-ancestors` **enforzada**: es lo que permite que Meet
+incruste el panel. Nuevas rutas `/meet` y `/meet/sidepanel` con un stub que crea la
+sesión del SDK oficial. **No hay pizarra todavía**: ni canvas, ni RTDB, ni
+`startActivity` (fases 1–3 del plan `2026-12-09-pizarra-meet`).
 
-**Anterior:** maquetación del índice del PDF (0.33.3).
+**Anterior:** buscador, perfil y checkout honestos (0.34.0).
 
 ## Pendientes inmediatos
 
-1. **App Flutter**: `checkout_screen.dart` sigue con `88888888` y
+1. **Add-on de Meet**: definir `NEXT_PUBLIC_MEET_ADDON_PROJECT_NUMBER` en Vercel,
+   crear el deployment en Google Cloud (Marketplace SDK + Workspace add-ons API) e
+   instalar el add-on para validar el panel dentro de una reunión.
+2. **App Flutter**: `checkout_screen.dart` sigue con `88888888` y
    `AURALEARN-TUTORIA`; tampoco edita metodología ni muestra temas.
-2. **Zona horaria**: la etiqueta es real, pero `booking-engine` y `lib/time.ts`
+3. **Zona horaria**: la etiqueta es real, pero `booking-engine` y `lib/time.ts`
    siguen formateando en `America/Costa_Rica`.
-3. **`/tutores` es dinámica** (lee `searchParams`): revisar impacto en Vercel.
-4. **`/checkout/<id>`**: crear una reserva y `node scripts/capture.mjs --only checkout`.
-5. Despliegue real: env de ambos proyectos Vercel + job `migrate` + `scripts/smoke.sh`.
-6. Email transaccional de confirmación de reserva.
-7. Firebase en móvil: `google-services.json` / `GoogleService-Info.plist`.
-8. CSP: revisar `Report-Only` y endurecer.
-9. Editor de catálogos en `/admin/configuracion`.
-10. Guard server-side de rutas (cookie `httpOnly`, ADR pendiente).
+4. **`/tutores` es dinámica** (lee `searchParams`): revisar impacto en Vercel.
+5. **`/checkout/<id>`**: crear una reserva y `node scripts/capture.mjs --only checkout`.
+6. Despliegue real: env de ambos proyectos Vercel + job `migrate` + `scripts/smoke.sh`.
+7. Email transaccional de confirmación de reserva.
+8. Firebase en móvil: `google-services.json` / `GoogleService-Info.plist`.
+9. CSP: revisar `Report-Only` y endurecer (en `/meet` ya va enforzada).
+10. Editor de catálogos en `/admin/configuracion`.
+11. Guard server-side de rutas (cookie `httpOnly`, ADR pendiente).
 
 ## Reglas vivas
 

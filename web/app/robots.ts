@@ -27,6 +27,10 @@ export default function robots(): MetadataRoute.Robots {
           "/mis-tutorias",
           "/login",
           "/api/",
+          // Add-on de Google Meet: solo tiene sentido dentro de una reunión, sin
+          // sesión no muestra más que un aviso.
+          "/meet",
+          "/meet/",
         ],
       },
     ],

@@ -4,6 +4,32 @@
 > 70 líneas. No es carga automática: consultar solo al investigar una versión
 > concreta.
 
+## v0.30.0 — 2026-12-06 · app 0.1.1
+
+- **fix(api):** configuración crítica **fail-fast** fuera de Development (ADR-024):
+  Vercel Blob, `Sinpe__ReceptorPhone` (publicaba `88888888`) y `Cors__Origins`.
+- **feat(api):** `ApiExceptionHandler` con `{ error, traceId }`, rate limiting
+  10 req/min en `/api/auth/*`, `UseForwardedHeaders`, `RequestContextMiddleware`,
+  health JSON y `Kestrel:Limits` 6 MB.
+- **fix(api):** `EnableRetryOnFailure(3)` + `CommandTimeout(30)` para Neon.
+  ⚠️ Rompió las transacciones manuales → corregido en v0.31.1.
+- **fix(web):** `lib/env.ts` + `check-env.mjs` en `prebuild`, 5 cabeceras de
+  seguridad + CSP `Report-Only`, SEO completo y `/tutores[/id]` como server
+  components con metadata.
+- **feat(ci):** dependabot, CodeQL + gitleaks, smoke; runbook y matriz de secretos.
+- **test:** `SinpeSettingsTests` (7) → 428/428.
+
+## v0.29.0 — 2026-12-06 · app 0.1.0
+
+- **feat(app):** app Flutter nativa (Android + iOS) para estudiantes y tutores
+  (ADR-023): Riverpod + go_router + dio, login solo Google, búsqueda, detalle,
+  motor de reserva (bloques 1–4 h), checkout SINPE con polling, monedero y
+  sesiones/disponibilidad/ganancias del tutor.
+- **feat(api):** `GET /api/catalogs` anónimo sobre `platform_catalogs` (JSON), con
+  fallback a `CatalogsJson.Defaults`; migración `AddPlatformCatalogs`.
+- **feat(web):** `lib/catalogs.ts` + `use-catalogs.ts` con fallback local.
+- **test:** 7 tests de catálogos (**420/420**) y 49 de Flutter.
+
 ## v0.22.1 — 2026-12-03
 
 - **fix(cors):** el API acepta los tres orígenes del producto — `https://tuthoras.study`, `https://www.tuthoras.study` y `https://tutorias-web.vercel.app` (`docs/plans/2026-12-03-cors-multiorigen/`).

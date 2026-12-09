@@ -2,16 +2,23 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { MaterialIcon } from "@/components/material-icon";
 import { GoogleSignInButton } from "@/components/auth/google-sign-in-button";
+import { BrandLogo } from "@/components/landing/brand-logo";
+import { MaterialIcon } from "@/components/material-icon";
+import { useLandingContent } from "@/hooks/use-landing-content";
 import { DEFAULT_LOGIN_REDIRECT, readInternalRedirect } from "@/lib/redirect";
 
 /**
  * Alta de cuenta: con Google como único proveedor, la cuenta se crea en el
  * primer inicio de sesión (el backend la da de alta como Estudiante). Esta
  * página existe para no romper enlaces/reservas que apuntan a /registro.
+ *
+ * La marca llega de `chrome.nav` (`landing_settings`), igual que el header, para
+ * que el cambio de nombre/monograma en `/admin/landing` se refleje aquí.
  */
 export default function RegistroPage() {
+  const { content } = useLandingContent();
+  const brand = content.chrome.nav;
   // Redirect se lee tras el mount (client-only) para no exigir Suspense en prerender.
   const [redirect, setRedirect] = useState<string | null>(null);
 
@@ -30,12 +37,12 @@ export default function RegistroPage() {
     <main className="flex flex-1 items-center justify-center bg-surface px-6 py-16">
       <div className="w-full max-w-md rounded-2xl bg-surface-container-lowest p-8 shadow-sm">
         <div className="mb-6 flex flex-col items-center gap-3 text-center">
-          <span
-            aria-hidden
-            className="grid h-12 w-12 place-items-center rounded-xl bg-gradient-to-br from-primary to-primary-container text-on-primary text-xl font-extrabold"
-          >
-            T
-          </span>
+          <BrandLogo
+            brandLetter={brand.brandLetter}
+            brandName={brand.brandName}
+            size="lg"
+            stacked
+          />
           <h1 className="text-headline-sm font-bold tracking-tight text-on-surface">
             Crea tu cuenta de estudiante
           </h1>

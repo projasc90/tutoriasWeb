@@ -55,6 +55,8 @@ La aplicación muestra **TutHoras** en toda la interfaz. El cambio es exclusivam
 
 ## Seguimientos
 
-1. Sustituir `favicon.ico` (hoy el icono por defecto de `create-next-app`) cuando exista el asset de TutHoras.
+1. ~~Sustituir `favicon.ico` (hoy el icono por defecto de `create-next-app`) cuando
+exista el asset de TutHoras.~~ **Resuelto en v0.32.0** (2026-12-08) con
+`design/brand/tuthoras-icon.png` + `npm run icons`.
 2. Actualizar `metadataBase` al dominio definitivo.
 3. Fase opcional: renombrar solución, proyectos, namespaces y CI de forma atómica.

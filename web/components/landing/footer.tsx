@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { BrandLogo } from "@/components/landing/brand-logo";
 import { MaterialIcon } from "@/components/material-icon";
 import type { LandingFooter, LandingLink } from "@/lib/types/landing";
 
@@ -14,17 +15,7 @@ export function SiteFooter({ footer }: { footer: LandingFooter }) {
       <div className="mx-auto max-w-[1400px] px-6 pt-16 pb-12 lg:px-12">
         <div className="mb-14 grid grid-cols-1 gap-10 md:grid-cols-2 lg:grid-cols-5">
           <div className="flex flex-col gap-4 lg:col-span-2">
-            <div className="flex items-center gap-3">
-              <span
-                aria-hidden
-                className="grid h-8 w-8 place-items-center rounded-md bg-gradient-to-br from-primary to-primary-container text-lg font-extrabold text-on-primary leading-none"
-              >
-                {footer.brandLetter}
-              </span>
-              <span className="text-headline-sm font-bold tracking-tight text-primary">
-                {footer.brandName}
-              </span>
-            </div>
+            <BrandLogo brandLetter={footer.brandLetter} brandName={footer.brandName} />
             <p className="max-w-xs text-body-md text-on-surface-variant">
               {footer.description}
             </p>

@@ -10,6 +10,47 @@ maxLines: 90
 Changelog por versión. Clasificación permitida: `feat`, `fix`, `refactor`, `db`, `test`, `docs`.
 > Solo las **4 versiones más recientes**; el histórico (≤ v0.22.1) vive en `.ai/archive/version-changes-historico.md`.
 
+## v0.33.0 — 2026-12-08
+
+- **feat(web):** la marca de `/login` y `/registro` sale de `landing_settings`
+  (`chrome.nav`), igual que el header, en lugar del monograma «T» hardcodeado.
+  - **Nuevo `components/landing/brand-logo.tsx`:** presentacional (sin hooks, sirve
+    en server y client) con `size` `sm` (32 px, nombre al lado) y `lg` (56 px,
+    apilado). Reemplaza **cuatro** copias del markup de marca: header (se borra su
+    `Logo` privado), footer, login y registro. Sin cambios visuales en header/footer.
+  - **`/login` sin formulario de correo/contraseña:** Google es el único acceso de
+    la UI; se quitan `useRouter`, `useAuth().login`, la validación y `handleSubmit`.
+    `loginUser`/`useAuth.login`/`LoginPayload` **se conservan** (contrato del API).
+  - `opengraph-image.tsx` pasa a `async` + `getLandingContent()` para monograma y
+    nombre, y el dominio sale de `getSiteUrl()`.
+- Testing gate: lint 0 errores (8 warnings previos) · `tsc --noEmit` limpio ·
+  `build` 35 rutas · verificado en runtime: `/login` y `/registro?redirect=/tutores`
+  sin formulario, con «T · TutHoras».
+
+## v0.32.0 — 2026-12-08
+
+- **feat(web):** favicon e iconos de app con la marca real de TutHoras (antes el
+  `favicon.ico` era el de `create-next-app` y `icon.tsx`/`apple-icon.tsx`
+  generaban un monograma TH gris por código).
+  - **Fuente versionada:** `design/brand/tuthoras-icon.png` (1480×1480). Nuevo
+    script `web/scripts/generate-icons.mjs` (`npm run icons`) que recorta el tile
+    azul, reconstruye alpha con flood fill desde el borde + cobertura fraccional
+    y des-premultiplica el color (sin halo claro en el contorno del squircle).
+  - **Salidas:** `app/favicon.ico` (ICO multi-tamaño 16/32/48 con payload PNG),
+    `app/icon.png` (512), `app/apple-icon.png` (180 a sangre) y
+    `public/icons/{icon-192,icon-512,maskable-512}.png`.
+  - **`manifest.ts`:** iconos con URLs estables, variante `maskable` (tile al 80 %
+    sobre azul plano) y `theme_color` `#3c59d5` (azul del tile en vez del gris
+    `#111318`) para que el splash de Android combine con el icono.
+  - **`layout.tsx`:** se elimina el bloque `metadata.icons` para no duplicar los
+    `rel="icon"`/`rel="apple-touch-icon"` que Next ya emite desde los archivos de
+    convención.
+  - Se borran `app/icon.tsx` y `app/apple-icon.tsx`; `sharp` pasa a
+    devDependency explícita (antes solo transitiva vía `next`).
+- Testing gate: `npm run lint` 0 errores (8 warnings preexistentes) ·
+  `npx tsc --noEmit` limpio · `npm run build` 35 rutas con `/icon.png` y
+  `/apple-icon.png` estáticos.
+
 ## v0.31.1 — 2026-12-06
 
 - **fix(api):** `POST /api/reservations/block` devolvía 500 `INTERNAL_ERROR`
@@ -52,30 +93,4 @@ Changelog por versión. Clasificación permitida: `feat`, `fix`, `refactor`, `db
   reembolso 100 % ni WhatsApp 24/7.
 - **test:** `AvailabilityWindowTests` (12 casos) → **440/440**.
 
-## v0.30.0 — 2026-12-06 · app 0.1.1
-
-- **fix(api):** configuración crítica **fail-fast** fuera de Development (ADR-024):
-  Vercel Blob, `Sinpe__ReceptorPhone` (publicaba `88888888`) y `Cors__Origins`.
-- **feat(api):** `ApiExceptionHandler` con `{ error, traceId }`, rate limiting
-  10 req/min en `/api/auth/*`, `UseForwardedHeaders`, `RequestContextMiddleware`,
-  health JSON y `Kestrel:Limits` 6 MB.
-- **fix(api):** `EnableRetryOnFailure(3)` + `CommandTimeout(30)` para Neon.
-  ⚠️ Rompió las transacciones manuales → corregido en v0.31.1.
-- **fix(web):** `lib/env.ts` + `check-env.mjs` en `prebuild`, 5 cabeceras de
-  seguridad + CSP `Report-Only`, SEO completo y `/tutores[/id]` como server
-  components con metadata.
-- **feat(ci):** dependabot, CodeQL + gitleaks, smoke; runbook y matriz de secretos.
-- **test:** `SinpeSettingsTests` (7) → 428/428.
-
-## v0.29.0 — 2026-12-06 · app 0.1.0
-
-- **feat(app):** app Flutter nativa (Android + iOS) para estudiantes y tutores
-  (ADR-023): Riverpod + go_router + dio, login solo Google, búsqueda, detalle,
-  motor de reserva (bloques 1–4 h), checkout SINPE con polling, monedero y
-  sesiones/disponibilidad/ganancias del tutor.
-- **feat(api):** `GET /api/catalogs` anónimo sobre `platform_catalogs` (JSON), con
-  fallback a `CatalogsJson.Defaults`; migración `AddPlatformCatalogs`.
-- **feat(web):** `lib/catalogs.ts` + `use-catalogs.ts` con fallback local.
-- **test:** 7 tests de catálogos (**420/420**) y 49 de Flutter.
-
-> v0.28.0 y anteriores en `.ai/archive/version-changes-historico.md`.
+> v0.30.0 y anteriores en `.ai/archive/version-changes-historico.md`.

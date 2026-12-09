@@ -6,6 +6,8 @@
 
 | Versión | Tema | ADR / plan |
 |---|---|---|
+| 0.28.0 | Menú con visibilidad, rutas sugeridas e imagen del hero | `2026-12-05-landing-nav-hero-image/` |
+| 0.27.0 | Monedero del tutor, orden de sesiones y cards con borde | `2026-12-04-session-order-wallet/` |
 | 0.22.1 | CORS multi-origen (`www` es origen distinto; preflight en el edge) | ADR-009 · `2026-12-03-cors-multiorigen/` |
 | 0.22.0 | Foto de Google en `users.photo_url` + `UserMenu` + rejilla de sesiones | ADR-018 · `2026-12-03-header-auth-sessions-grid/` |
 | 0.21.0 | Google Meet por reserva (cuenta de plataforma, al confirmar pago) | ADR-017 · `2026-12-02-google-meet-sessions/` |

@@ -563,3 +563,40 @@ Formato: **Contexto → Error observado → Causa → Solución → Aprendido en
 - **Extra:** con transacciones reales aparecen FKs que los mocks ocultaban — el
   débito del monedero debe ir **después** del insert de la reserva (`Restrict`).
 - **Aprendido en:** 2026-12-06 (ERR-BE-015).
+
+## GOTCHA-056 — Iconos de `web/`: archivos de convención vs `metadata.icons`
+
+- **Contexto:** cambiar el favicon o los iconos de app en `web/`.
+- **Error observado:** (a) el `favicon.ico` seguía siendo el de
+  `create-next-app` aunque hubiera `icon.tsx`; (b) declarar `metadata.icons` en
+  `layout.tsx` genera `link` duplicados; (c) al derivar alpha de un PNG con
+  fondo claro, el monograma desaparece.
+- **Causa:** Next 16 emite `rel="icon"`/`rel="apple-touch-icon"` desde los
+  archivos `app/favicon.ico`, `app/icon.png` y `app/apple-icon.png` (con hash de
+  caché), y `metadata.icons` se suma a esos `link` en lugar de reemplazarlos. El
+  alpha por mezcla aplicada a todo el tile interpreta el blanco del glifo como
+  "más allá del azul" y lo deja fuera.
+- **Solución:** un solo origen de verdad — archivos de convención en `app/` +
+  `public/icons/*` para el manifest (URLs estables, sin hash). Generar con
+  `npm run icons` (`web/scripts/generate-icons.mjs`): bounding box del tile,
+  **flood fill desde los bordes** para descartar el lienzo y cobertura
+  fraccional solo en el anillo del borde, con des-premultiplicado del color.
+  `apple-icon` va a sangre porque iOS aplica su propia máscara.
+- **Aprendido en:** 2026-12-08 (v0.32.0).
+
+## GOTCHA-057 — La marca estaba copiada a mano en cuatro sitios
+
+- **Contexto:** cambiar el logo, el monograma o el nombre de la marca en `web/`.
+- **Error observado:** `/login` y `/registro` mostraban un monograma «T» fijo
+  mientras el header mostraba otra cosa; editar `brandLetter`/`brandName` en
+  `/admin/landing` no cambiaba las pantallas de acceso, y el mismo markup
+  (`h-8 w-8 rounded-md bg-gradient-to-br from-primary…`) aparecía duplicado en
+  header, footer, login y registro.
+- **Causa:** no existía un componente de marca; cada pantalla replicaba el
+  markup y escribía la letra a mano.
+- **Solución:** `web/components/landing/brand-logo.tsx` (`BrandLogo`, sin
+  `"use client"` para servir también en server components) con `size` `sm`/`lg`
+  y `stacked`. Toda pantalla que muestre la marca lee `chrome.nav` de
+  `landing_settings` (client vía `useLandingContent`, server vía
+  `getLandingContent`). Nunca escribir la letra ni el nombre a mano.
+- **Aprendido en:** 2026-12-08 (v0.33.0).

@@ -38,6 +38,7 @@ tutoriasWeb/  (monorepo raíz)
 │   └── test/               #    Unit + widget tests (espejo de lib/)
 │
 ├── design/                 # 🎨 Assets de diseño
+│   ├── brand/              #    Arte de marca (tuthoras-icon.png: fuente de los faviconos)
 │   └── stitch/             #    Exports HTML de Stitch (AuraLearn.html), referencia visual
 │
 └── web/                    # 🖥️ Frontend Next.js — ACTIVO
@@ -78,6 +79,7 @@ tutoriasWeb/  (monorepo raíz)
     │   ├── landing/        # Secciones landing con props tipadas (sin copy hardcodeado):
     │   │                   # hero + hero-search-card (client), trust-strip, rigor, disciplines,
     │   │                   # faq, final-cta, footer, site-header (SiteHeader + chrome opcional),
+    │   │                   # brand-logo (marca de landing_settings: header, footer, /login, /registro),
     │   │                   # section-eyebrow (eyebrow/título/subtítulo reutilizables)
     │   ├── admin/landing/  # Editor del contenido: content-sidebar (menú de 12 bloques),
     │   │                   # postular-editor, chrome-editor (destinos sugeridos + visibilidad
@@ -134,7 +136,7 @@ tutoriasWeb/  (monorepo raíz)
     │   ├── use-my-reviews.ts   # Reseñas del estudiante (mapa reservationId → reseña)
     │   ├── use-user-avatar.ts  # Foto del header: perfil del tutor → foto de Google → iniciales
     │   └── use-tutor-application.ts # Hook de mutación de la postulación (idle/submitting/error/success)
-    └── public/             # Assets estáticos
+    └── public/             # Assets estáticos (icons/: manifest + maskable), file.svg, next.svg…
 ```
 
 ## Responsabilidades clave
@@ -146,12 +148,14 @@ tutoriasWeb/  (monorepo raíz)
 | `web/components/ui/` | Primitivas de UI reutilizables | Conocimiento del dominio |
 | `web/components/auth/` | `GoogleSignInButton` (único botón de auth) | Validar identidad (lo hace el backend) |
 | `web/components/material-icon.tsx` | Iconografía Material Symbols + carga de fuentes | — |
+| `web/components/landing/brand-logo.tsx` | Monograma + nombre desde `landing_settings` (tamaños `sm`/`lg`) | Copy o assets de marca |
 | `api/AuraLearn.Api` | HTTP surface: TutorsController (catálogo + GET por id), AuthController, TutorApplicationsController (postulación), TutorProfileController (GET/PUT me/profile del tutor autenticado), AdminTutorApplicationsController (decisión, rol Admin), SlotsController (ensure-ahead con horizonte de booking_rules), ReservationsController (crear/**block** de horas continuas/comprobante —con archivo obligatorio—/**comprobante/file** multipart/cancelar/complete/tutor-sessions/**meet**), ReviewsController (POST/PUT me reseña, GET mine y tutor/{id} público), AdminPaymentsController (cola + **descarga del comprobante del estudiante**, rol Admin), AdminUsersController (listado + cambio de rol + **edición/desactivación**, rol Admin), AdminTutorsController (listado con estado y métricas + edición del perfil, rol Admin), AdminPayoutsController (pendientes, historial, comprobante y registro del giro, rol Admin), TutorPayoutsController (ganancias del tutor, **Tutor,Admin**), WalletController, AvailabilityController (reglas del tutor, rol Tutor), BookingRulesController (GET público + PUT admin/booking-rules, rol Admin), TutorDocumentsController (POST/GET me/documents multipart; Verified agrega títulos/certs, ID 409 IDENTIFICATION_LOCKED), AdminTutorDocumentsController (descarga, rol Admin), TutorPhotosController (POST me/photo + GET {id}/photo público), WalletController, AuthController (register/login/**google**), JWT bearer, CORS, healthcheck | Reglas de negocio, acceso a datos |
 | `api/AuraLearn.Application` | Casos de uso (TutorService, AuthService — login clásico + LoginWithGoogleAsync, TutorApplicationService — promueve rol a Tutor al aprobar, TutorProfileService, ReservationService — cancelación/ventana de pago desde booking_rules y hooks del canal de sesión, **ReservationMeetCoordinator** — crea/borra el evento de Meet best-effort (nunca lanza), **ReviewService** — elegibilidad (Completed o EndAt+1h), edición 24 h, DisplayName y recomputo del rating del tutor, SlotAvailabilityService, AvailabilityService, BookingRulesService + UpdateBookingRulesValidator, SlotQueryService, SlotGenerationService, SinpeComprobanteValidator, TutorDocumentService — gate de documentos en DecideAsync, SubjectNormalizer, TutorPhotoService), DTOs, validación (FluentValidation), puertos (repos + IFileStorage + IBookingRulesRepository + IExternalIdentityVerifier + **IMeetingScheduler**) | Detalles de persistencia |
 | `api/AuraLearn.Domain` | Entidades (Tutor, User, Slot, Reservation, WalletEntry, TutorAvailability, TutorAvailabilityException, TutorDocument, BookingRules — fila única de reglas de reserva, **Review** — 1 por reserva), enums, ReservationStateMachine | Dependencias externas (EF, HTTP) |
 | `api/AuraLearn.Infrastructure` | EF Core (DbContext, repositorios), migraciones, `Configuration/` (conexión, Blob, **JwtSettings, FirebaseSettings, GoogleCalendarSettings, CorsSettings**), `Security/` (**FirebaseTokenVerifier** OIDC+JWKS, **FirebaseIdTokenValidator**), `Integrations/` (**GoogleCalendarMeetingScheduler** + `DisabledMeetingScheduler`, REST sin SDK) | Lógica de caso de uso |
 | `api/tests/AuraLearn.Tests` | Unit tests de Application/Domain | — |
 | `design/stitch/` | Referencia visual exportada | Código productivo (no copiar tal cual) |
+| `design/brand/` + `web/scripts/generate-icons.mjs` | Fuente de marca y derivación de `favicon.ico`/`icon.png`/`apple-icon.png` (`npm run icons`) | Editar iconos a mano |
 
 ## Regla de actualización
 

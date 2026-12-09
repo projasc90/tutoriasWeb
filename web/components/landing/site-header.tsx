@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import { UserMenu } from "@/components/auth/user-menu";
+import { BrandLogo } from "@/components/landing/brand-logo";
 import { MaterialIcon } from "@/components/material-icon";
 import { useAuth } from "@/hooks/use-auth";
 import { useLandingContent } from "@/hooks/use-landing-content";
@@ -54,7 +55,7 @@ export function SiteHeader({ chrome }: { chrome?: LandingNav }) {
   return (
     <header className="sticky top-0 z-50 w-full border-b border-outline-variant/60 bg-background/80 backdrop-blur-md">
       <div className="mx-auto flex max-w-[1400px] items-center justify-between gap-6 px-6 py-4 lg:px-12">
-        <Logo brandLetter={nav.brandLetter} brandName={nav.brandName} />
+        <BrandLogo brandLetter={nav.brandLetter} brandName={nav.brandName} />
         <nav
           aria-label="Navegación principal"
           className="hidden items-center gap-6 xl:flex"
@@ -84,22 +85,6 @@ export function SiteHeader({ chrome }: { chrome?: LandingNav }) {
         </div>
       </div>
     </header>
-  );
-}
-
-function Logo({ brandLetter, brandName }: { brandLetter: string; brandName: string }) {
-  return (
-    <Link href="/" className="flex items-center gap-2.5">
-      <span
-        aria-hidden
-        className="grid h-8 w-8 place-items-center rounded-md bg-gradient-to-br from-primary to-primary-container text-on-primary text-lg font-extrabold leading-none"
-      >
-        {brandLetter}
-      </span>
-      <span className="text-headline-sm font-bold tracking-tight text-primary">
-        {brandName}
-      </span>
-    </Link>
   );
 }
 

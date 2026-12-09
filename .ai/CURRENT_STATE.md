@@ -7,30 +7,28 @@ maxLines: 60
 
 # Estado actual — TutHoras
 
-**Fecha:** 2026-12-06 · **web:** 0.31.1 · **app:** 0.1.1 · **api:** .NET 10 (448 tests)
+**Fecha:** 2026-12-08 · **web:** 0.33.0 · **app:** 0.1.1 · **api:** .NET 10 (448 tests)
 
 ## Componentes
 
 | Componente | Estado |
 |------------|--------|
 | `api/` | Activo. 448 tests xUnit (8 de integración con PostgreSQL). Fail-fast de configuración, rate limiting, exception handler, health JSON y filtro de disponibilidad por slots reales. |
-| `web/` | Activo. 35 rutas en build. Env validado, SEO completo, cabeceras de seguridad y páginas legales (`/terminos`, `/privacidad`, `/ayuda`). |
+| `web/` | Activo. 35 rutas en build. Env validado, SEO completo, cabeceras de seguridad, páginas legales (`/terminos`, `/privacidad`, `/ayuda`) y iconos de marca reales (`npm run icons`). |
 | `app/` | Activo. 49 tests, `flutter analyze` limpio. `API_BASE_URL` obligatoria en release. |
 | `portal/` | Reservado. |
 
-## Último entregado (0.31.1 — 2026-12-06)
+## Último entregado (0.33.0 — 2026-12-08)
 
-**Fix del 500 al reservar** (`docs/plans/2026-12-06-ef-execution-strategy/`):
-`EnableRetryOnFailure` (añadido en `2955085`) invalidaba los
-`BeginTransactionAsync` manuales con `InvalidOperationException`, y esa excepción
-llegaba como `INTERNAL_ERROR`. Nuevo `ReliableTransaction` (estrategia +
-`verifySucceeded` + rechazo de constraint) aplicado a los seis sitios con
-transacción; el débito del bloque pasa a ocurrir después del insert y dentro de
-la misma transacción (la FK era `Restrict`). Primeros tests de integración del
-repo contra PostgreSQL (**ERR-BE-015**, **GOTCHA-055**).
+**Marca única en las pantallas de auth.** Nuevo `BrandLogo` (presentacional, sin
+hooks) que sustituye el markup de marca duplicado en header, footer, `/login` y
+`/registro`; la marca se lee de `chrome.nav` en `landing_settings`, así que
+cambiarla en `/admin/landing` se refleja en todo el sitio. `/login` pierde el
+formulario de correo y contraseña: Google es el único acceso visible (el endpoint
+`POST /api/auth/login` se mantiene). La tarjeta OG también usa la marca
+configurada y `getSiteUrl()`.
 
-**Anterior:** cierre funcional del directorio (0.31.0) y ADR-024 de configuración
-fail-fast.
+**Anterior:** iconos de marca reales (`npm run icons`, 0.32.0).
 
 ## Pendientes inmediatos
 

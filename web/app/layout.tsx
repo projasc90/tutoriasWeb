@@ -62,10 +62,9 @@ export const metadata: Metadata = {
       "Domina tus materias más difíciles con profesores de élite. Reserva en menos de 2 minutos.",
     images: ["/opengraph-image"],
   },
-  icons: {
-    icon: "/icon",
-    apple: "/apple-icon",
-  },
+  // Los `rel="icon"` y `rel="apple-touch-icon"` los emite Next desde los
+  // archivos de convención `app/favicon.ico`, `app/icon.png` y
+  // `app/apple-icon.png`; declararlos aquí los duplicaría.
   robots: {
     index: true,
     follow: true,

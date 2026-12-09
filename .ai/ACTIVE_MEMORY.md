@@ -10,7 +10,34 @@ maxLines: 120
 > Máximo 5 entradas. La más reciente arriba con detalle; las anteriores en tabla
 > compacta.
 
-## Sprint actual — PDF del manual: índice numerado y sin huecos (0.33.2)
+## Sprint actual — Maquetación del índice y cabeceras del PDF (0.33.3)
+
+**Periodo:** 2026-12-08 · sin plan (tres ajustes de CSS de impresión)
+
+### Qué motivó el cambio
+El índice salía plano (misma altura para capítulos y subsecciones), el separador
+entre título y página era una línea continua en vez de `......`, y la marca del
+capítulo ocupaba un renglón propio con el título debajo.
+
+### Hecho
+- **Subsecciones indentadas**: `.toc-list .toc-h3 { margin-left: 14mm }`. El
+  selector necesita el contenedor: `.toc-list li { margin: 0 … }` anulaba el
+  margen del hijo por especificidad. Ahora `h2` a 0 px y `h3` a 53 px.
+- **Puntos guía reales**: nuevo `span.toc-leader` con `flex: 1 1 auto;
+  overflow: hidden` y `::before` con una cadena larga de puntos, recortada al
+  ancho disponible. Sustituye al `li::after` con `border-bottom: dotted`, que
+  dibujaba una línea de 1 px y no puntos.
+- **Marca y título en línea**: `h2 { display: flex; align-items: baseline;
+  gap: 3.5mm }` y la marca como flex item en `::before`. Con `display: block`
+  forzaba salto de línea.
+- Sin cambios en `manual.md` ni en las capturas: solo maquetación.
+
+### Verificado
+51/51 títulos con página · 46 páginas · 0 en blanco · 3.4 MB · capítulos a 0 px
+y subsecciones a 53 px medidos con `getBoundingClientRect` · revisión visual del
+índice y de una cabecera · `web/` lint 0 errores + `tsc` limpio.
+
+## Sprint anterior — PDF del manual: índice numerado y sin huecos (0.33.2)
 
 **Periodo:** 2026-12-08 · sin plan (mejora acotada a `docs/manual/`)
 
@@ -40,76 +67,13 @@ del lienzo de marca detrás del logo y con un texto demasiado esquemático.
 `51/51` títulos con página (ninguno en el índice) · 0 páginas en blanco ·
 46 páginas, 3.4 MB · `web/` sin tocar (lint 0 errores + `tsc` limpio).
 
-## Sprint anterior — Manual de usuario con capturas reales (0.33.1)
-
-**Periodo:** 2026-12-08 · plan `docs/plans/2026-12-08-manual-usuario/`
-
-### Qué motivó el cambio
-No existía manual para usuarios ni para el equipo: toda la información vivía
-dispersa entre `web/app/ayuda/page.tsx`, el glosario y los planes. Se necesitaba
-un documento entregable (PDF) con capturas del **sitio publicado**, no del dev
-server, excluyendo la app Flutter.
-
-### Hecho
-- **`docs/manual/`** es un paquete npm aislado (`playwright`, `marked`, `sharp`).
-  **`web/package.json` no se tocó**: el gate del frontend no aplica.
-- **`scripts/lib/steps.mjs`** es la fuente única: 29 pasos en 4 grupos
-  (`public` 14, `student` 4, `tutor` 5, `admin` 6) con `kind` full/viewport,
-  `redact`, `optional` y `maxHeight`.
-- **`scripts/capture.mjs`**: `launchPersistentContext` en `.auth/<grupo>`,
-  `ignoreDefaultArgs: ["--enable-automation"]` (Google rechaza navegadores
-  automatizados), espera de login por sondeo de `localStorage["auralearn.auth"]`
-  y opción `--cdp` para reutilizar el Chrome del usuario.
-- **`scripts/lib/redact.mjs`**: difumina correos/cédulas/teléfonos y avatares
-  antes del `screenshot`. En producción solo `/admin/usuarios` tenía datos.
-- **`scripts/build-pdf.mjs`**: `marked` → figuras con pie → imágenes base64 a
-  1400 px → `page.pdf()` A4 con portada, índice y paginado.
-- **Entregado**: `manual.md` (13 capítulos), 28 PNG, `manual.pdf` de 49 páginas.
-
-### Verificado
-`node --check` de los 3 scripts · auditoría del HTML `{figures:28, captions:28,
-missing:0, toc:41}` · portada y figuras revisadas a ojo · PDF 3.3 MB / 49 págs.
-Único hueco: `/checkout/<id>` (la cuenta de estudiante no tenía reservas).
-
-## Sprint anterior — Marca única en auth y solo Google (0.33.0)
-
-**Periodo:** 2026-12-08 · sin plan (cambio acotado a `web/`)
-
-### Qué motivó el cambio
-`/login` y `/registro` pintaban un monograma «T» hardcodeado mientras el header
-mostraba `brandLetter`/`brandName` de `landing_settings`. Cambiar la marca en
-`/admin/landing` dejaba las pantallas de acceso desfasadas. Además, el acceso con
-correo y contraseña ya no tenía sentido con Google como proveedor único.
-
-### Hecho
-- **`components/landing/brand-logo.tsx`** (nuevo): `BrandLogo` presentacional
-  (sin `"use client"` ni hooks, usable desde server components) con `size`
-  `sm` (32 px, nombre al lado) y `lg` (56 px, apilado).
-- **Cuatro copias del markup de marca → uno**: `site-header.tsx` (se borra el
-  `Logo` privado), `footer.tsx`, `login/page.tsx` y `registro/page.tsx`.
-- **`/login`**: versión solo-Google. Se elimina el bloque «Usar correo y
-  contraseña», el formulario, `email`/`password`/`errors`/`serverError`/
-  `submitting`/`showPasswordForm`, `validate`, `handleSubmit`, `useRouter` y la
-  llamada a `useAuth().login`. El título pasa a «Inicia sesión» (el nombre ya lo
-  muestra el logo, apilado encima) para no repetirlo dos veces.
-- **`opengraph-image.tsx`**: `async` + `getLandingContent()` para monograma y
-  nombre; el dominio sale de `getSiteUrl()`. Si el API no responde usa defaults.
-
-### Verificado
-`npm run lint` 0 errores (8 warnings preexistentes) · `npx tsc --noEmit` limpio ·
-`npm run build` 35 rutas · revisado en runtime con `next start`: `/login` y
-`/registro?redirect=/tutores` muestran «T · TutHoras» y **ningún** formulario de
-contraseña; header y footer siguen mostrando la misma marca; la tarjeta OG se
-genera con la marca de la configuración.
-
-### Pendiente
-- Los iconos de la app Flutter siguen con el icono por defecto.
-- `web/` sigue sin runner de tests (gate = lint + tsc + build).
-
 ## Entradas anteriores
 
 | Versión | Tema | ADR / plan |
 |---|---|---|
+| 0.33.2 | PDF con índice numerado, icono sin fondo y paginación sin huecos | `docs/manual/` |
+| 0.33.1 | Manual de usuario: 28 capturas del sitio publicado + PDF | `2026-12-08-manual-usuario/` |
+| 0.33.0 | Marca única en auth y solo Google (`BrandLogo`) | ADR-018 · `web/` |
 | 0.32.0 | Favicon e iconos de app con la marca real | `design/brand/` + `npm run icons` |
 | 0.31.1 | 500 al reservar: execution strategy de EF (`ReliableTransaction`) | `2026-12-06-ef-execution-strategy/` |
 | 0.31.0 | Filtro de disponibilidad real, paginación y páginas legales | `2026-12-06-directory-completion/` |

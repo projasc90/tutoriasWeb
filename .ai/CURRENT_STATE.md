@@ -7,7 +7,7 @@ maxLines: 60
 
 # Estado actual — TutHoras
 
-**Fecha:** 2026-12-08 · **web:** 0.33.2 · **app:** 0.1.1 · **api:** .NET 10 (448 tests)
+**Fecha:** 2026-12-08 · **web:** 0.33.3 · **app:** 0.1.1 · **api:** .NET 10 (448 tests)
 
 ## Componentes
 
@@ -19,16 +19,15 @@ maxLines: 60
 | `docs/manual/` | Activo. Manual de usuario: 28 capturas reales y PDF de 46 páginas con índice numerado. Paquete npm propio; regenerable con `capture.mjs` + `build-pdf.mjs`. |
 | `portal/` | Reservado. |
 
-## Último entregado (0.33.2 — 2026-12-08)
+## Último entregado (0.33.3 — 2026-12-08)
 
-**PDF del manual: índice numerado y paginación sin huecos.** Dos pasadas con
-`pdfjs-dist` leen la página real de cada título; el marcador que las localiza es
-ASCII en blanco porque `opacity: 0` no llega a la capa de texto. Las capturas más
-altas que una A4 se parten en tramos con solape, y el monograma de la portada se
-deriva sin fondo desde `design/brand/`. El contenido ganó «Recorridos completos»,
-«Preguntas de facturación» y un mapa de pantallas.
+**Maquetación del índice y de las cabeceras del PDF.** Las subsecciones van
+indentadas 14 mm, el número de página cierra la línea tras puntos guía reales
+(`span.toc-leader` con `overflow: hidden`, no `border-bottom: dotted`) y la marca
+del capítulo queda a la izquierda del título con `h2 { display: flex }` en lugar
+de apilarse encima. Tres gotchas nuevos de CSS de impresión (064-066).
 
-**Anterior:** manual de usuario con 28 capturas (0.33.1).
+**Anterior:** índice numerado y paginación sin huecos (0.33.2).
 
 ## Pendientes inmediatos
 

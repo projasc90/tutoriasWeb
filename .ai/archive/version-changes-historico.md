@@ -419,3 +419,16 @@
     8 casos) contra PostgreSQL; servicio `postgres` en `api-ci.yml` y
     `AURALEARN_TEST_POSTGRES` en local. Sin servidor se **omiten** con motivo.
 - Testing gate: `dotnet build` 0 warnings · `dotnet test` **448/448** con Postgres
+
+## v0.32.0 — 2026-12-08
+
+- **feat(web):** favicon e iconos de app con la marca real (antes el icono era el
+  de `create-next-app`).
+  - **Fuente:** `design/brand/tuthoras-icon.png` (1480²). Nuevo
+    `web/scripts/generate-icons.mjs` (`npm run icons`): recorta el tile azul y
+    reconstruye alpha con flood fill + cobertura fraccional + des-premultiplicado.
+  - **Salidas:** `app/favicon.ico` (16/32/48), `app/icon.png` (512),
+    `app/apple-icon.png` (180 a sangre) y `public/icons/*` (+ `maskable`).
+    `manifest.ts` con URLs estables y `theme_color` `#3c59d5`. Se borran
+    `app/icon.tsx`/`apple-icon.tsx` y `layout.tsx` deja de declarar `metadata.icons`.
+- Testing gate: lint 0 errores · `tsc` limpio · `build` 35 rutas.

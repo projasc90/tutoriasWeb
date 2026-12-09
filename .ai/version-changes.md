@@ -10,6 +10,24 @@ maxLines: 90
 Changelog por versión. Clasificación permitida: `feat`, `fix`, `refactor`, `db`, `test`, `docs`.
 > Solo las **4 versiones más recientes**; el histórico (≤ v0.31.0) vive en `.ai/archive/version-changes-historico.md`.
 
+## v0.33.3 — 2026-12-08
+
+- **docs(manual):** maquetación del índice y de las cabeceras de capítulo.
+  - **Subsecciones indentadas**: `.toc-list .toc-h3 { margin-left: 14mm }`.
+    El selector incluye `.toc-list` porque `.toc-list li { margin: 0 … }` anulaba
+    el margen por especificidad: capítulos a 0 y subsecciones a 53 px.
+  - **Número al final con puntos guía**: nuevo `span.toc-leader` (cadena larga
+    recortada con `overflow: hidden`). El `li::after` con `border-bottom: dotted`
+    dibujaba una línea continua, no puntos, y dejaba el número pegado al título.
+    **GOTCHA-065.**
+  - **Marca y título en línea**: `h2 { display: flex; align-items: baseline }`
+    con la marca en `::before` como flex item. Con `display: block` la marca
+    ocupaba un renglón propio y el título caía debajo.
+  - Tres `SyntaxError` por backticks en comentarios CSS dentro del template
+    literal: **GOTCHA-063 confirmado** (ahora 4 veces).
+- Validado: 51/51 títulos con página · 46 páginas · 0 en blanco · 3.4 MB ·
+  capítulos a 0 px y subsecciones a 53 px · `web/` lint + `tsc` limpios.
+
 ## v0.33.2 — 2026-12-08
 
 - **docs(manual):** el PDF pasa de 49 a **46 páginas** con índice **numerado** y
@@ -68,18 +86,5 @@ Changelog por versión. Clasificación permitida: `feat`, `fix`, `refactor`, `db
     contrato del API. `opengraph-image.tsx` pasa a `async` + `getLandingContent()`.
 - Testing gate: lint 0 errores (8 warnings previos) · `tsc --noEmit` limpio ·
   `build` 35 rutas · `/login` y `/registro?redirect=/tutores` con «T · TutHoras».
-
-## v0.32.0 — 2026-12-08
-
-- **feat(web):** favicon e iconos de app con la marca real (antes el icono era el
-  de `create-next-app`).
-  - **Fuente:** `design/brand/tuthoras-icon.png` (1480²). Nuevo
-    `web/scripts/generate-icons.mjs` (`npm run icons`): recorta el tile azul y
-    reconstruye alpha con flood fill + cobertura fraccional + des-premultiplicado.
-  - **Salidas:** `app/favicon.ico` (16/32/48), `app/icon.png` (512),
-    `app/apple-icon.png` (180 a sangre) y `public/icons/*` (+ `maskable`).
-    `manifest.ts` con URLs estables y `theme_color` `#3c59d5`. Se borran
-    `app/icon.tsx`/`apple-icon.tsx` y `layout.tsx` deja de declarar `metadata.icons`.
-- Testing gate: lint 0 errores · `tsc` limpio · `build` 35 rutas.
 
 > v0.31.0 y anteriores en `.ai/archive/version-changes-historico.md`.

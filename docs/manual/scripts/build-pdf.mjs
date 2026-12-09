@@ -114,10 +114,13 @@ function addHeadingIdsAndToc(html, pageNumbers) {
   const items = entries
     .map((entry) => {
       const page = pageNumbers?.[entry.id];
-      const number = page === undefined ? "—" : String(page);
+      const number = page === undefined ? "" : String(page);
       return (
         `<li class="toc-h${entry.level}">` +
         `<a href="#${entry.id}">${entry.text}</a>` +
+        // Los puntos guía son un elemento real (no `li::after`) para que el
+        // número quede siempre al final de la línea, pegado a los puntos.
+        `<span class="toc-leader" aria-hidden="true"></span>` +
         `<span class="toc-page" aria-hidden="true">${number}</span>` +
         `</li>`
       );
@@ -251,8 +254,17 @@ async function coverHtml(markUri) {
 function chapterMarkCss(markUri) {
   if (!markUri) return "";
   return `
+  /*
+   * Marca y título en la misma línea: el h2 pasa a flex y la marca (generada
+   * con ::before) queda a la izquierda del texto. Con display:block la marca
+   * ocupaba una línea propia y el título caía debajo.
+   */
+  h2 {
+    display: flex; align-items: baseline; gap: 3.5mm;
+  }
   h2::before {
-    content: ""; display: block; width: 9mm; height: 9mm; margin: 0 0 1.5mm;
+    content: ""; flex: 0 0 auto; width: 9mm; height: 9mm;
+    align-self: center;
     background: url("${markUri}") center / contain no-repeat;
   }`;
 }
@@ -281,20 +293,34 @@ const CSS = `
     display: flex; align-items: baseline; gap: 0; margin: 0 0 2.4mm;
   }
   .toc-list a {
-    color: #1c1b1f; text-decoration: none; flex: 0 1 auto;
+    color: #1c1b1f; text-decoration: none; flex: 0 1 auto; max-width: 78%;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
-  /* Puntos guía entre el título y el número: sin esto ambos quedan pegados. */
-  .toc-list li::after {
-    content: ""; flex: 1 1 auto; border-bottom: 0.5pt dotted #cfcfda;
-    margin: 0 2mm 0.9mm 2mm; min-width: 8mm;
+  /*
+   * Puntos guía del índice: una cadena larga recortada por overflow:hidden.
+   * No se usa border-bottom:dotted (dibuja una línea fina, no puntos) ni
+   * leader() de CSS Generated Content, que Chrome no implementa.
+   */
+  .toc-leader {
+    flex: 1 1 auto; overflow: hidden; min-width: 4mm;
+    margin: 0 2mm 0 1.5mm; align-self: center;
+    color: #b8b8c4; font-size: 9pt; line-height: 1; letter-spacing: 0.2mm;
+  }
+  .toc-leader::before {
+    content: "....................................................................................................";
   }
   .toc-list .toc-page {
     font-variant-numeric: tabular-nums; font-size: 9.5pt; color: #6b6b74;
-    flex: 0 0 auto; min-width: 7mm; text-align: right;
+    flex: 0 0 auto; min-width: 6mm; text-align: right;
   }
   .toc-h2 { font-weight: 700; font-size: 11.5pt; margin-top: 4mm; }
-  .toc-h3 { margin-left: 8mm; font-size: 10pt; }
+  /*
+   * Indentado de subsecciones. El selector debe incluir .toc-list para ganarle
+   * en especificidad a la regla .toc-list li, que fija margin: 0 0 2.4mm; con
+   * solo .toc-h3 el margen quedaba anulado y todo salía a la misma altura.
+   */
+  .toc-list .toc-h3 { margin-left: 14mm; font-size: 10pt; }
+  .toc-list .toc-h2 { margin-left: 0; }
   .toc-h3 a { color: #4a4a52; }
 
   /* ── Capítulos ────────────────────────────────────────────────────────── */

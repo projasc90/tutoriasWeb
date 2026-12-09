@@ -687,3 +687,46 @@ Formato: **Contexto → Error observado → Causa → Solución → Aprendido en
 - **Solución:** dentro de un template literal de CSS no usar backticks, ni en
   comentarios. `node --check` antes de cada corrida lo detecta al instante.
 - **Aprendido en:** 2026-12-08 (`docs/manual`, v0.33.2).
+
+## GOTCHA-064 — Un `margin` en el hijo pierde contra la regla del contenedor
+
+- **Contexto:** indentar los submenús del índice del PDF (`.toc-h3`) sin tocar
+  los capítulos (`.toc-h2`).
+- **Error observado:** `left` idéntico (0 px) en capítulos y subsecciones; el
+  índice salía plano pese a declarar `.toc-h3 { margin-left: 14mm }`.
+- **Causa:** `.toc-list li { margin: 0 0 2.4mm }` tiene especificidad (0,1,1) y
+  `.toc-h3 { margin-left }` solo (0,1,0): la regla del contenedor gana y anula
+  el margen del hijo.
+- **Solución:** subir la especificidad con el contenedor:
+  `.toc-list .toc-h3 { margin-left: 14mm }` (y `.toc-list .toc-h2 { margin-left: 0 }`
+  para dejarlo explícito). Verificar con `getBoundingClientRect().left`, no a ojo.
+- **Aprendido en:** 2026-12-08 (`docs/manual`, v0.33.3).
+
+## GOTCHA-065 — `border-bottom: dotted` no son puntos de índice
+
+- **Contexto:** separar el título de la página en el índice del PDF con una línea
+  de puntos, como en un índice impreso.
+- **Error observado:** el separador salía como una **línea continua fina**, no
+  como `......`, y el número quedaba pegado al borde del texto.
+- **Causa:** `border-bottom: dotted` dibuja guiones de 1 px del color del borde;
+  a 0.5 pt parece una línea. Además, al ir en `li::after` no comparte el flujo
+  del enlace y no hay forma de controlar el ancho.
+- **Solución:** un `span.toc-leader` real con `flex: 1 1 auto; overflow: hidden`
+  y un `::before` con una cadena larga de puntos. El recorte del `overflow` la
+  adapta al ancho disponible sin medir caracteres ni usar `leader()` (CSS
+  Generated Content, que Chrome no implementa).
+- **Aprendido en:** 2026-12-08 (`docs/manual`, v0.33.3).
+
+## GOTCHA-066 — `::before` con `display: block` apila el título debajo del logo
+
+- **Contexto:** cabecera de capítulo con la marca a la izquierda y el título al
+  lado, no debajo.
+- **Error observado:** el logo ocupaba un renglón propio y el `h2` caía en la
+  línea siguiente, gastando 9 mm de alto por capítulo.
+- **Causa:** la marca se generaba con `h2::before { display: block }`, que por
+  definición ocupa todo el ancho y fuerza un salto de línea antes del texto.
+- **Solución:** `h2 { display: flex; align-items: baseline; gap: 3.5mm }` y la
+  marca como flex item (`flex: 0 0 auto; width/height: 9mm; align-self: center`
+  con `background-image`). El título queda a la derecha y la marca se centra
+  respecto a la línea base.
+- **Aprendido en:** 2026-12-08 (`docs/manual`, v0.33.3).

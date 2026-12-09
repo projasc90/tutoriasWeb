@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { MaterialIcon } from "@/components/material-icon";
 import { SiteHeader } from "@/components/landing/site-header";
 import { TutorRating } from "@/components/tutor/tutor-rating";
@@ -12,12 +13,18 @@ import { useCatalogs } from "@/hooks/use-catalogs";
 import type { PlatformCatalogs } from "@/lib/catalogs";
 import { applySort } from "@/lib/filters";
 import { formatSlotEsCr } from "@/lib/time";
+import { filtersToQueryString } from "@/lib/tutores/search-params";
 import type { FilterState, SortOption, Tutor } from "@/lib/types/tutor";
 
-export function TutoresDirectory() {
-  const [filters, setFilters] = useState<FilterState>(DEFAULT_FILTERS);
+export function TutoresDirectory({ initialFilters }: { initialFilters?: FilterState }) {
+  // Los filtros iniciales vienen del servidor (`/tutores?query=…`), así que la
+  // búsqueda del hero aterriza ya aplicada; sin parámetros se usan los defaults.
+  const [filters, setFilters] = useState<FilterState>(initialFilters ?? DEFAULT_FILTERS);
   const [sort, setSort] = useState<SortOption>("rating");
   const [page, setPage] = useState(1);
+  const router = useRouter();
+  // La URL solo se reescribe cuando el usuario cambia algo, no al montar.
+  const hydrated = useRef(false);
   // Listas de filtros desde la API (ADR-023); el hook ya trae fallback local.
   const { state: catalogsState } = useCatalogs();
   const catalogs = catalogsState.data;
@@ -43,6 +50,18 @@ export function TutoresDirectory() {
     setFilters(next);
     setPage(1);
   };
+
+  // Mantiene la URL compartible: `/tutores?query=…&availability=…`. Se omite en
+  // el primer render para no reescribir la URL que ya traía los parámetros.
+  useEffect(() => {
+    if (!hydrated.current) {
+      hydrated.current = true;
+      return;
+    }
+    const query = filtersToQueryString(filters);
+    router.replace(`/tutores${query}`, { scroll: false });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [JSON.stringify(filters)]);
 
   // El orden es client-side sobre la página actual (contrato API sin cambios).
   const tutors = state.status === "success" ? applySort(state.data.items, sort) : [];

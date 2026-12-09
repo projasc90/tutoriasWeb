@@ -730,3 +730,46 @@ Formato: **Contexto → Error observado → Causa → Solución → Aprendido en
   con `background-image`). El título queda a la derecha y la marca se centra
   respecto a la línea base.
 - **Aprendido en:** 2026-12-08 (`docs/manual`, v0.33.3).
+
+## GOTCHA-067 — `searchParams` es `Promise` en Next 16 y hace la ruta dinámica
+
+- **Contexto:** que `/tutores` arrancara con los filtros que el usuario escribió
+  en el buscador de la portada.
+- **Error observado (dos formas):**
+  1. Leer `props.searchParams` de forma síncrona rompe el tipado (`Promise<…>`) y
+     el valor llega `undefined` en runtime.
+  2. Leerlos con `useSearchParams()` en el componente cliente exige un límite de
+     `<Suspense>` y provoca el error de prerender.
+
+- **Solución:** declarar el `page.tsx` como `async` y `await searchParams`, parsear
+  allí con un codec puro (`lib/tutores/search-params.ts`) y pasar el resultado al
+  cliente como `initialFilters`. Confirmado en
+  `web/node_modules/next/dist/docs/01-app/03-api-reference/03-file-conventions/page.md`.
+- **Efecto colateral aceptado:** la ruta deja de ser estática (`○` → `ƒ`). Si el
+  SEO o el coste de Vercel importan, medir antes.
+- **Aprendido en:** 2026-12-08 (`web/app/tutores/page.tsx`, v0.34.0).
+
+## GOTCHA-068 — Un ctor de `Application` con dependencia nueva rompe tests a mano
+
+- **Contexto:** `ReservationService` necesitaba leer la cuenta SINPE de BD, así que
+  ganó `ISinpeAccountRepository` como último parámetro.
+- **Error observado:** 7 errores `CS7036` en **5 archivos** de tests que construyen
+  el servicio directamente (`ReservationServiceTests` ×2, `ReservationBlockTests`,
+  `BookingValidationTests` ×2, `ReservationCompletionTests` ×2).
+- **Solución:** centralizar el doble en `TestSinpeAccounts` (`Empty()` = sin fila,
+  conserva el comportamiento previo; `With(...)` = fila configurada). Al añadir
+  dependencias al ctor, actualizar los 5 sitios en el mismo commit.
+- **Regla general:** si el servicio se construye a mano en tests, una dependencia
+  nueva es un cambio de contrato de test, no solo de producción.
+- **Aprendido en:** 2026-12-08 (`api/AuraLearn.Application/Services/ReservationService.cs`, v0.34.0).
+
+## GOTCHA-069 — `setState` en `useEffect` para re-sincronizar props: error de lint
+
+- **Contexto:** el formulario del panel SINPE debía reflejar el estado canónico que
+  devuelve el servidor después de guardar.
+- **Error observado:** `react-hooks/set-state-in-effect` (error, no warning):
+  «Avoid calling setState() directly within an effect».
+- **Solución:** patrón «adjust state during render» de la documentación de React:
+  guardar la prop anterior en un `useState` y, si cambió, `setForm(...)` durante el
+  render. Mismo enfoque que `profile-form.tsx` con `lastProfile`.
+- **Aprendido en:** 2026-12-08 (`components/admin/sinpe-account-form.tsx`, v0.34.0).

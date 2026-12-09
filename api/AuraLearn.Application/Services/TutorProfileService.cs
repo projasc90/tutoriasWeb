@@ -22,6 +22,13 @@ public class UpdateTutorProfileValidator : AbstractValidator<UpdateTutorProfileR
             .WithMessage("Se permiten entre 1 y 8 materias");
         RuleFor(r => r.PriceCrc).InclusiveBetween(1000, 50000);
         RuleFor(r => r.PriceUsd).InclusiveBetween(1, 100);
+
+        // Metodología: título y hasta 3 pasos. El detalle de cada paso se valida
+        // en `ValidateApproach` porque FluentValidation no desciende a colecciones
+        // de records sin reglas propias.
+        RuleFor(r => r.ApproachTitle).MaximumLength(120);
+        RuleFor(r => r.ApproachItems).Must(items => items is null || items.Count <= ApproachItemsCodec.MaxItems)
+            .WithMessage($"Se permiten hasta {ApproachItemsCodec.MaxItems} pasos de metodología");
     }
 }
 
@@ -51,6 +58,11 @@ public class TutorProfileService(
         if (!validator.Validate(request).IsValid)
             return TutorProfileResult<TutorProfileResponse>.Invalid();
 
+        // Cada paso se valida aparte: el título no puede contener el separador de
+        // la columna `text[]` (lo partiría en dos al leerlo).
+        if (!ValidateApproach(request.ApproachItems))
+            return TutorProfileResult<TutorProfileResponse>.Invalid();
+
         var tutor = await tutors.GetByUserIdAsync(userId, ct);
         if (tutor is null)
             return TutorProfileResult<TutorProfileResponse>.NotFound();
@@ -67,13 +79,42 @@ public class TutorProfileService(
         tutor.Subjects = [.. request.Subjects.Select(SubjectNormalizer.Normalize)];
         tutor.PriceCrc = request.PriceCrc;
         tutor.PriceUsd = request.PriceUsd;
+        tutor.ApproachTitle = string.IsNullOrWhiteSpace(request.ApproachTitle)
+            ? null
+            : request.ApproachTitle.Trim();
+        tutor.ApproachItems = ApproachItemsCodec.Encode(request.ApproachItems);
+        tutor.ApproachHidden = request.ApproachHidden;
+        tutor.ReviewsHidden = request.ReviewsHidden;
 
         await tutors.UpdateAsync(tutor, ct);
         return TutorProfileResult<TutorProfileResponse>.Updated(ToResponse(tutor));
     }
 
+    /// <summary>
+    /// Reglas de cada paso de metodología: título presente (≤60) sin el separador
+    /// del storage y descripción ≤240. Los pasos sin título se descartan al
+    /// guardar, así que un formulario a medio llenar no bloquea el resto.
+    /// </summary>
+    private static bool ValidateApproach(IReadOnlyList<TutorApproachItemDto>? items)
+    {
+        if (items is null) return true;
+        if (items.Count > ApproachItemsCodec.MaxItems) return false;
+
+        return items.All(item =>
+            string.IsNullOrWhiteSpace(item.Title) ||
+            (item.Title.Trim().Length <= ApproachItemsCodec.MaxTitleLength &&
+             !item.Title.Contains(ApproachItemsCodec.Separator) &&
+             (item.Description?.Trim().Length ?? 0) <= ApproachItemsCodec.MaxDescriptionLength));
+    }
+
     private static TutorProfileResponse ToResponse(Tutor t) =>
         new(t.Id, t.Name, t.Credentials, t.Specialization, t.Institution, t.Bio,
             t.Subjects, t.PriceCrc, t.PriceUsd, t.VerificationStatus.ToString(), t.RejectionReason,
-            TutorPhotoService.PhotoUrlOrNull(t));
+            TutorPhotoService.PhotoUrlOrNull(t))
+        {
+            ApproachTitle = t.ApproachTitle,
+            ApproachItems = ApproachItemsCodec.Decode(t.ApproachItems),
+            ApproachHidden = t.ApproachHidden,
+            ReviewsHidden = t.ReviewsHidden,
+        };
 }

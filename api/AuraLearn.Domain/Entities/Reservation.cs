@@ -34,6 +34,12 @@ public class Reservation
     /// <summary>Materia elegida de las que imparte el tutor (obligatoria).</summary>
     public string? Subject { get; set; }
 
+    /// <summary>
+    /// Temas o ejercicios que el estudiante quiere resolver (opcional, ≤300).
+    /// El estudiante lo escribe en el checkout y el tutor lo ve en su sesión.
+    /// </summary>
+    public string? Topics { get; set; }
+
     /// <summary>Límite para subir comprobante; al vencer, la reserva expira y el slot se libera.</summary>
     public DateTime ExpiresAt { get; set; }
 

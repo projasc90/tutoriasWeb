@@ -16,7 +16,7 @@ import { useTutorSlots } from "@/hooks/use-tutor-slots";
 import { useReservation } from "@/hooks/use-reservation";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
-import { fetchWallet } from "@/lib/api";
+import { fetchWallet, timeZoneLabelOf } from "@/lib/api";
 import type { Slot, Tutor } from "@/lib/api";
 import { TutorProfileHeader } from "@/components/tutor/tutor-profile-header";
 import { SubjectCards } from "@/components/tutor/subject-cards";
@@ -34,7 +34,8 @@ export function TutorDetailView({ tutorId, tutor }: { tutorId: string; tutor: Tu
   // a `fetchTutor` y respondió 404 si no existe. Volver a pedirlo aquí duplicaba
   // la petición y creaba un segundo estado de error distinto al de la página.
   const { state: slotsState } = useTutorSlots(tutorId || null, token ?? undefined);
-  const { state: reviewsState, loadMore } = useTutorReviews(tutorId || null);
+  // Si el tutor ocultó las reseñas no se pide la lista: la sección no se pinta.
+  const { state: reviewsState, loadMore } = useTutorReviews(tutor.reviewsHidden ? null : tutorId || null);
   const reservation = useReservation();
   const toast = useToast();
 
@@ -173,31 +174,27 @@ export function TutorDetailView({ tutorId, tutor }: { tutorId: string; tutor: Tu
             <div className="space-y-6 lg:col-span-7 xl:col-span-8">
               <TutorProfileHeader tutor={tutor} initials={initials} />
 
-              {/* Enfoque pedagógico */}
+              {/* Enfoque pedagógico: el título y los pasos los define el tutor.
+                  Si ocultó el bloque (o no configuró pasos), solo queda la bio. */}
               <div className="space-y-4 rounded-xl bg-surface-container-lowest p-6 shadow-sm">
-                <div className="flex items-center justify-between">
-                  <h2 className="flex items-center gap-2 text-headline-md text-on-surface">
-                    <MaterialIcon name="psychology" className="text-primary" />
-                    Enfoque Pedagógico &amp; Metodología
-                  </h2>
-                  <span className="rounded-full bg-surface-container px-2.5 py-0.5 text-label-sm font-bold text-on-surface">
-                    12 Años de Cátedra
-                  </span>
-                </div>
+                <h2 className="flex items-center gap-2 text-headline-md text-on-surface">
+                  <MaterialIcon name="psychology" className="text-primary" />
+                  {tutor.approachTitle?.trim() || "Enfoque Pedagógico & Metodología"}
+                </h2>
                 <p className="text-body-lg text-on-surface-variant">{tutor.bio}</p>
-                <div className="grid grid-cols-1 gap-4 pt-2 md:grid-cols-3">
-                  {[
-                    ["Diagnóstico Conceptual", "Identificamos vacíos en pre-cálculo y álgebra previa que frenan la comprensión del tema actual."],
-                    ["Resolución Guiada", "Trabajo en vivo en pizarra infinita: desarrollo sistemático paso a paso de problemas con trampas típicas de examen."],
-                    ["Entregable Post-Sesión", "Envío inmediato del PDF indexado con ejercicios resueltos y banco de práctica."],
-                  ].map(([t, d], i) => (
-                    <div key={t} className="space-y-2 rounded-lg bg-surface-container-low p-4">
-                      <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary-fixed font-bold text-primary">{i + 1}</div>
-                      <h3 className="text-title-md text-on-surface">{t}</h3>
-                      <p className="text-body-md text-on-surface-variant">{d}</p>
-                    </div>
-                  ))}
-                </div>
+                {!tutor.approachHidden && (tutor.approachItems?.length ?? 0) > 0 && (
+                  <div className="grid grid-cols-1 gap-4 pt-2 md:grid-cols-3">
+                    {tutor.approachItems!.map((item, i) => (
+                      <div key={`${i}-${item.title}`} className="space-y-2 rounded-lg bg-surface-container-low p-4">
+                        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary-fixed font-bold text-primary">{i + 1}</div>
+                        <h3 className="text-title-md text-on-surface">{item.title}</h3>
+                        {item.description && (
+                          <p className="text-body-md text-on-surface-variant">{item.description}</p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               {/* Materias (seleccionables → sincronizan el motor) */}
@@ -243,8 +240,10 @@ export function TutorDetailView({ tutorId, tutor }: { tutorId: string; tutor: Tu
                 </div>
               </div>
 
-              {/* Reseñas */}
-              <div className="space-y-5 rounded-xl bg-surface-container-lowest p-6 shadow-sm">
+              {/* Reseñas — el tutor puede ocultar la sección desde su perfil;
+                  el rating del header sigue siendo visible (es dato real). */}
+              {!tutor.reviewsHidden && (
+                <div className="space-y-5 rounded-xl bg-surface-container-lowest p-6 shadow-sm">
                 <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
                   <div>
                     <h2 className="flex items-center gap-2 text-headline-md text-on-surface">
@@ -352,7 +351,8 @@ export function TutorDetailView({ tutorId, tutor }: { tutorId: string; tutor: Tu
                       : `Ver más reseñas (${reviewsState.totalCount - reviewsState.data.length})`}
                   </button>
                 )}
-              </div>
+                </div>
+              )}
             </div>
 
             {/* Derecha: motor de reserva sticky */}
@@ -371,6 +371,7 @@ export function TutorDetailView({ tutorId, tutor }: { tutorId: string; tutor: Tu
                 onSubmit={onReserve}
                 requiresLogin={isAnonymous}
                 subject={selectedSubject}
+                timeZoneLabel={timeZoneLabelOf(tutor.timeZoneId)}
                 loginHref={
                   isAnonymous
                     ? `/login?redirect=${encodeURIComponent(`/tutores/${tutorId}`)}` +

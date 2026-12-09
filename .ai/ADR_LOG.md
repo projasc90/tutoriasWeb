@@ -27,6 +27,7 @@ maxLines: 80
 | [ADR-017](#adr-017) | Canal de sesión: evento de Google Calendar con Meet creado al confirmar el pago | Vigente | 2026-12-02 |
 | [ADR-018](#adr-018) | Foto de Google del usuario en `users.photo_url` y menú de cuenta en el header | Vigente | 2026-12-03 |
 | [ADR-023](#adr-023) | App Flutter nativa para estudiantes y tutores + catálogos de plataforma servidos por API | Vigente | 2026-12-06 |
+| [ADR-025](#adr-025) | Config de pago editable por el Admin: `sinpe_account` como cuarta fila singleton | Vigente | 2026-12-08 |
 
 ## ADRs supersedidas
 
@@ -744,3 +745,61 @@ infraestructura encontró fallos que degradaban **en silencio**:
   `docs/ops/deploy-runbook.md` el checklist de consolas.
 - Coste asumido: romper el arranque exige que el runbook esté completo antes del
   primer deploy (por eso se versiona en el mismo cambio).
+
+---
+
+## ADR-025
+
+**Título:** La cuenta SINPE publicada al estudiante pasa a ser configuración editable por el Admin
+**Estado:** Vigente · **Fecha:** 2026-12-08
+
+**Contexto:** el checkout mostraba tres datos de pago al estudiante:
+
+- el **número receptor**, que venía solo de `Sinpe__ReceptorPhone`
+  (appsettings/env, ADR-024);
+- el **nombre del titular**, escrito a mano en
+  `components/checkout/payment-method-card.tsx` («TutHoras Centroamérica S.A.»);
+- el **motivo** del pase, idéntico en JSX y en la app Flutter
+  (`AURALEARN-TUTORIA`).
+
+Cambiar cualquiera de los tres exigía un despliegue, y un cambio de cuenta
+bancaria dejaba a los estudiantes pagando a un titular que ya no correspondía
+con el número. Además, el `GET /api/reservations/{id}` no devolvía el número: el
+checkout caía a `?? "88888888"` tras un refresco.
+
+**Decisión:**
+
+1. Nueva **fila singleton en BD** `sinpe_account` (`receptor_phone`,
+   `receptor_name`, `payment_reason`, auditoría), mismo patrón que
+   `booking_rules`, `landing_settings` y `platform_catalogs`. Es la cuarta vez
+   que se resuelve igual: configuración operativa editable ⇒ tabla de una fila,
+   no `appsettings`.
+2. `GET api/sinpe-account` es **anónimo**: los tres valores se muestran al
+   estudiante por diseño y no son PII de usuarios. `PUT api/admin/sinpe-account`
+   exige rol Admin y devuelve 422 con `{ error }` (`SINPE_ACCOUNT_INVALID_*`).
+3. El **fail-fast de arranque se conserva** (ADR-024): `Sinpe__ReceptorPhone`
+   sigue validándose y actúa como seed y como fallback cuando la fila no existe,
+   de modo que una BD recién migrada nunca publica un número vacío.
+4. `PaymentInfoDto` publica `ReceptorName` y `PaymentReason` como propiedades
+   `init` (el record posicional no cambia), y el checkout prioriza la respuesta de
+   creación → la cuenta configurada → vacío. **Nunca** un número por defecto.
+
+**Alternativas descartadas:**
+
+- *Ampliar `SinpeConfig` con titular y motivo*: los hace consistentes pero no
+  editables en runtime, que era el pedido concreto.
+- *Meterlos en `booking_rules`*: mezcla dominios (pago vs. política de reserva) y
+  obliga a que el editor de reglas valide un número de teléfono.
+- *Un endpoint `/api/config` genérico*: solapa con `/api/catalogs` y no aporta
+  nada mientras la cuenta SINPE sea lo único que necesita el checkout.
+
+**Consecuencias:**
+
+- `/admin/sinpe` es la fuente de verdad operativa; `SECRETS.md` sigue exigiendo
+  la variable porque el arranque la valida.
+- La app Flutter queda **desalineada**: `checkout_screen.dart` todavía hardcodea
+  `88888888` y `AURALEARN-TUTORIA`. El contrato nuevo es aditivo, así que no
+  rompe, pero es deuda con prioridad alta (un cambio de cuenta deja al móvil
+  pagando a la anterior).
+- `SinpeAccountService` necesita `UpsertAsync`+validador explícito: FluentValidation
+  no valida por estar en DI (GOTCHA-052).

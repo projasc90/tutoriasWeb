@@ -1,8 +1,12 @@
 "use client";
 
 /**
- * Header del perfil del tutor (Stitch 02): avatar con badge "En Línea",
- * chips de verificación, KPIs de reputación y strip de features.
+ * Header del perfil del tutor (Stitch 02): avatar, chips de verificación,
+ * KPI de reputación real y strip de features.
+ *
+ * No hay badge de presencia: no existe tracking de conexión, así que «En Línea»
+ * era decorativo. Tampoco hay «tasa de asistencia» ni «tiempo de respuesta»:
+ * esos números estaban escritos a mano en el JSX.
  */
 
 import { MaterialIcon } from "@/components/material-icon";
@@ -13,7 +17,7 @@ export function TutorProfileHeader({ tutor, initials }: { tutor: Tutor; initials
   return (
     <div className="rounded-xl bg-surface-container-lowest p-6 shadow-sm">
       <div className="flex flex-col gap-6 sm:flex-row sm:items-start">
-        {/* Avatar + En Línea */}
+        {/* Avatar */}
         <div className="relative shrink-0">
           {tutor.photoUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -27,10 +31,6 @@ export function TutorProfileHeader({ tutor, initials }: { tutor: Tutor; initials
               {initials}
             </div>
           )}
-          <span className="absolute -bottom-2 -right-2 flex items-center gap-1 rounded-full bg-surface-container-lowest px-2.5 py-1 text-label-sm font-bold text-primary shadow-md">
-            <span className="h-2 w-2 animate-pulse rounded-full bg-primary-container" />
-            En Línea
-          </span>
         </div>
 
         {/* Metadata */}
@@ -51,8 +51,8 @@ export function TutorProfileHeader({ tutor, initials }: { tutor: Tutor; initials
             {tutor.specialization ? ` — ${tutor.specialization}` : ""} • Docente en {tutor.institution}
           </p>
 
-          {/* KPI strip */}
-          <div className="grid grid-cols-2 gap-2 pt-1 sm:grid-cols-4">
+          {/* KPI strip — solo métricas reales (rating/reseñas derivados de reviews) */}
+          <div className="grid grid-cols-1 gap-2 pt-1 sm:grid-cols-2">
             <div className="rounded-lg bg-surface-container-low p-2.5 text-center sm:text-left">
               {tutor.reviews > 0 ? (
                 <>
@@ -70,17 +70,6 @@ export function TutorProfileHeader({ tutor, initials }: { tutor: Tutor; initials
                   <p className="text-label-sm text-on-surface-variant">Sin reseñas aún</p>
                 </div>
               )}
-            </div>
-            <div className="rounded-lg bg-surface-container-low p-2.5 text-center sm:text-left">
-              <span className="text-headline-sm font-bold text-on-surface">99.4%</span>
-              <p className="text-label-sm text-on-surface-variant">Tasa de asistencia</p>
-            </div>
-            <div className="rounded-lg bg-surface-container-low p-2.5 text-center sm:text-left">
-              <div className="flex items-center justify-center gap-1 text-headline-sm font-bold text-on-surface sm:justify-start">
-                <MaterialIcon name="bolt" className="text-[18px] text-primary" />
-                &lt;15 min
-              </div>
-              <p className="text-label-sm text-on-surface-variant">Tiempo de respuesta</p>
             </div>
             <div className="rounded-lg bg-surface-container-low p-2.5 text-center sm:text-left">
               <span className="text-headline-sm font-bold text-on-surface">

@@ -17,17 +17,20 @@ import { formatCrc } from "@/lib/time";
 export function OrderSummary(props: {
   tutorName: string;
   tutorCredentials: string;
+  /** URL pública de la foto del tutor (null = avatar con icono). */
+  tutorPhotoUrl: string | null;
   tutorRating: number;
   tutorReviews: number;
   priceCrc: number;
-  minutesLeft: number;
+  /** Segundos restantes de la ventana de pago (0 = vencida). */
+  secondsLeft: number;
   submitState: SubmitStateLite;
   submitLabel: string;
   onSubmit: () => void;
 }) {
   const {
-    tutorName, tutorCredentials, tutorRating, tutorReviews,
-    priceCrc, minutesLeft, submitState, submitLabel, onSubmit,
+    tutorName, tutorCredentials, tutorPhotoUrl, tutorRating, tutorReviews,
+    priceCrc, secondsLeft, submitState, submitLabel, onSubmit,
   } = props;
 
   // Anticipación mínima de cancelación definida por el Admin (default 12 h)
@@ -42,9 +45,18 @@ export function OrderSummary(props: {
       <div className="rounded-xl bg-surface-container-lowest p-4 shadow-sm">
         <div className="flex items-center gap-3">
           <div className="relative shrink-0">
-            <div className="grid h-16 w-16 place-items-center rounded-xl bg-primary-container text-on-primary-container">
-              <MaterialIcon name="person" className="text-[28px]" />
-            </div>
+            {tutorPhotoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={tutorPhotoUrl}
+                alt={`Foto de ${tutorName}`}
+                className="h-16 w-16 rounded-xl object-cover shadow-sm"
+              />
+            ) : (
+              <div className="grid h-16 w-16 place-items-center rounded-xl bg-primary-container text-on-primary-container">
+                <MaterialIcon name="person" className="text-[28px]" />
+              </div>
+            )}
             <span
               className="absolute -bottom-1 -right-1 h-4 w-4 rounded-full border-2 border-surface-container-lowest bg-[#10b981]"
               aria-label="Docente verificado activo"
@@ -110,7 +122,7 @@ export function OrderSummary(props: {
           <MaterialIcon name="lock" className="text-[20px]" />
           <span>{submitLabel}</span>
         </button>
-        {minutesLeft <= 0 && (
+        {secondsLeft <= 0 && (
           <p className="text-label-md text-error">La ventana de pago venció: la reserva expirará al recargar.</p>
         )}
         <div className="space-y-2 pt-2">

@@ -17,6 +17,7 @@ const LINKS = [
   { href: "/admin/liquidaciones", label: "Liquidaciones", icon: "account_balance_wallet" },
   { href: "/admin/landing", label: "Contenido", icon: "web" },
   { href: "/admin/configuracion", label: "Reglas", icon: "tune" },
+  { href: "/admin/sinpe", label: "SINPE", icon: "smartphone" },
 ];
 
 export function AdminSubnav() {

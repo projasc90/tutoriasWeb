@@ -32,6 +32,7 @@ const ADMIN_ITEMS: PanelItem[] = [
   { label: "Liquidaciones", href: "/admin/liquidaciones", icon: "account_balance_wallet" },
   { label: "Contenido de inicio", href: "/admin/landing", icon: "web" },
   { label: "Reglas de reserva", href: "/admin/configuracion", icon: "tune" },
+  { label: "Cuenta SINPE", href: "/admin/sinpe", icon: "smartphone" },
 ];
 
 /** Rutas del panel de tutor (las mismas que ve un Tutor, reutilizadas por el Admin). */

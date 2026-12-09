@@ -27,6 +27,7 @@ public class AuraLearnDbContext(DbContextOptions<AuraLearnDbContext> options) : 
     public DbSet<BookingRules> BookingRules => Set<BookingRules>();
     public DbSet<LandingSettings> LandingSettings => Set<LandingSettings>();
     public DbSet<PlatformCatalog> PlatformCatalogs => Set<PlatformCatalog>();
+    public DbSet<SinpeAccount> SinpeAccount => Set<SinpeAccount>();
     public DbSet<Review> Reviews => Set<Review>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -85,6 +86,10 @@ public class AuraLearnDbContext(DbContextOptions<AuraLearnDbContext> options) : 
             entity.Property(t => t.RejectionReason).HasColumnName("rejection_reason").HasMaxLength(500);
             entity.Property(t => t.PhotoPath).HasColumnName("photo_path").HasMaxLength(500);
             entity.Property(t => t.TimeZoneId).HasColumnName("timezone_id").HasMaxLength(64).IsRequired();
+            entity.Property(t => t.ApproachTitle).HasColumnName("approach_title").HasMaxLength(120);
+            entity.Property(t => t.ApproachItems).HasColumnName("approach_items");
+            entity.Property(t => t.ApproachHidden).HasColumnName("approach_hidden");
+            entity.Property(t => t.ReviewsHidden).HasColumnName("reviews_hidden");
             entity.Property(t => t.CreatedAt).HasColumnName("created_at");
 
             // Vínculo con el usuario postulante (1 tutor por usuario; nullable para el seed demo)
@@ -153,6 +158,7 @@ public class AuraLearnDbContext(DbContextOptions<AuraLearnDbContext> options) : 
             entity.Property(r => r.ConfirmationNumber).HasColumnName("confirmation_number").HasMaxLength(100);
             entity.Property(r => r.BookingGroupId).HasColumnName("booking_group_id");
             entity.Property(r => r.Subject).HasColumnName("subject").HasMaxLength(100);
+            entity.Property(r => r.Topics).HasColumnName("topics").HasMaxLength(300);
             entity.Property(r => r.ComprobanteStoragePath).HasColumnName("comprobante_storage_path")
                 .HasMaxLength(500);
             entity.Property(r => r.ComprobanteFileName).HasColumnName("comprobante_file_name")
@@ -522,6 +528,41 @@ public class AuraLearnDbContext(DbContextOptions<AuraLearnDbContext> options) : 
             // Sin HasData: el contenido por defecto vive en
             // LandingContentDefaults.SeedJson y el servicio lo sirve mientras la
             // fila no exista; así la migración no arrastra un JSON enorme.
+        });
+
+        modelBuilder.Entity<SinpeAccount>(entity =>
+        {
+            // Fila única con la cuenta SINPE que se publica al estudiante en el
+            // checkout. Antes vivía en appsettings (solo el número) y el titular y
+            // el motivo estaban escritos a mano en el JSX, así que el Admin no
+            // podía cambiarlos. El arranque sigue validando `Sinpe__ReceptorPhone`
+            // como red de seguridad/seed.
+            entity.ToTable("sinpe_account");
+            entity.HasKey(a => a.Id);
+
+            entity.Property(a => a.Id).HasColumnName("id");
+            entity.Property(a => a.ReceptorPhone).HasColumnName("receptor_phone")
+                .HasMaxLength(8).IsRequired();
+            entity.Property(a => a.ReceptorName).HasColumnName("receptor_name")
+                .HasMaxLength(120).IsRequired();
+            entity.Property(a => a.PaymentReason).HasColumnName("payment_reason")
+                .HasMaxLength(40).IsRequired();
+            entity.Property(a => a.UpdatedAt).HasColumnName("updated_at");
+            entity.Property(a => a.UpdatedByUserId).HasColumnName("updated_by_user_id");
+
+            // Sin FK a users: auditoría informativa (igual que booking_rules).
+            // Seed con los valores que estaban vigentes en el código para que el
+            // Admin los vea precargados y pueda editarlos.
+            entity.HasData(new SinpeAccount
+            {
+                // Nombre cualificado: el DbSet "SinpeAccount" oculta el tipo en este scope
+                Id = AuraLearn.Domain.Entities.SinpeAccount.SingletonId,
+                ReceptorPhone = "88888888",
+                ReceptorName = "TutHoras Centroamérica S.A.",
+                PaymentReason = "AURALEARN-TUTORIA",
+                UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+                UpdatedByUserId = null,
+            });
         });
 
         modelBuilder.Entity<PlatformCatalog>(entity =>

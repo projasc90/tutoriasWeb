@@ -61,5 +61,24 @@ public class Tutor
     /// </summary>
     public string TimeZoneId { get; set; } = "America/Costa_Rica";
 
+    /// <summary>
+    /// Título del bloque de metodología del perfil público. Null = usa el título
+    /// por defecto del frontend («Enfoque Pedagógico &amp; Metodología»).
+    /// </summary>
+    public string? ApproachTitle { get; set; }
+
+    /// <summary>
+    /// Hasta 3 pasos de metodología, cada uno con formato «Título|Descripción».
+    /// Lista vacía = el frontend no pinta el bloque. Se guarda como <c>text[]</c>,
+    /// igual que <see cref="Subjects"/>.
+    /// </summary>
+    public List<string> ApproachItems { get; set; } = [];
+
+    /// <summary>Oculta el bloque de metodología del perfil público (conserva el texto).</summary>
+    public bool ApproachHidden { get; set; }
+
+    /// <summary>Oculta la sección de reseñas del perfil público (el rating del header se mantiene).</summary>
+    public bool ReviewsHidden { get; set; }
+
     public DateTime CreatedAt { get; set; }
 }

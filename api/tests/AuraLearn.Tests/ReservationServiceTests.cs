@@ -65,7 +65,8 @@ public class ReservationServiceTests
             _reservations, _slots, _wallet, new SinpeConfig("88888888"),
             new SinpeComprobanteValidator(), _bookingRules,
             TestMeetCoordinator.Disabled(_reservations, _users),
-            Substitute.For<IFileStorage>());
+            Substitute.For<IFileStorage>(),
+            TestSinpeAccounts.Empty());
     }
 
     // --- Creacion: replay idempotente ---
@@ -167,7 +168,8 @@ public class ReservationServiceTests
         var service = new ReservationService(
             _reservations, _slots, _wallet, new SinpeConfig("89997777"), new SinpeComprobanteValidator(), _bookingRules,
             TestMeetCoordinator.Disabled(_reservations, _users),
-            Substitute.For<IFileStorage>());
+            Substitute.For<IFileStorage>(),
+            TestSinpeAccounts.Empty());
         var slot = CreateSlot();
         var studentId = Guid.NewGuid();
 
@@ -343,6 +345,91 @@ public class ReservationServiceTests
             reservation.Id, new SubmitComprobanteRequest("CONF123", 14500, null), default);
 
         Assert.True(result.IsConflict);
+    }
+
+    // --- Temas de la sesión escritos en el checkout ---
+
+    [Fact]
+    public async Task UpdateTopics_guarda_el_texto_del_estudiante()
+    {
+        var studentId = Guid.NewGuid();
+        var slot = CreateSlot();
+        var reservation = CreateReservation(slot.Id, studentId, ReservationStatus.PendingPayment);
+
+        _reservations.GetByIdAsync(reservation.Id, Arg.Any<CancellationToken>()).Returns(reservation);
+        _slots.GetByIdAsync(slot.Id, Arg.Any<CancellationToken>()).Returns(slot);
+
+        var result = await _service.UpdateTopicsAsync(
+            reservation.Id, studentId, new UpdateReservationTopicsRequest("  Derivadas  "), default);
+
+        Assert.True(result.IsFound);
+        Assert.Equal("Derivadas", reservation.Topics);
+        Assert.Equal("Derivadas", result.Value!.Topics);
+        await _reservations.Received(1).UpdateAsync(reservation, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task UpdateTopics_con_texto_vacio_borra_los_temas()
+    {
+        var studentId = Guid.NewGuid();
+        var slot = CreateSlot();
+        var reservation = CreateReservation(slot.Id, studentId, ReservationStatus.Confirmed);
+        reservation.Topics = "Temas viejos";
+
+        _reservations.GetByIdAsync(reservation.Id, Arg.Any<CancellationToken>()).Returns(reservation);
+        _slots.GetByIdAsync(slot.Id, Arg.Any<CancellationToken>()).Returns(slot);
+
+        var result = await _service.UpdateTopicsAsync(
+            reservation.Id, studentId, new UpdateReservationTopicsRequest("   "), default);
+
+        Assert.True(result.IsFound);
+        Assert.Null(reservation.Topics);
+    }
+
+    [Fact]
+    public async Task UpdateTopics_de_otro_estudiante_devuelve_Forbidden()
+    {
+        var slot = CreateSlot();
+        var reservation = CreateReservation(slot.Id, Guid.NewGuid(), ReservationStatus.PendingPayment);
+
+        _reservations.GetByIdAsync(reservation.Id, Arg.Any<CancellationToken>()).Returns(reservation);
+
+        var result = await _service.UpdateTopicsAsync(
+            reservation.Id, Guid.NewGuid(), new UpdateReservationTopicsRequest("Robo"), default);
+
+        Assert.True(result.IsForbidden);
+        await _reservations.DidNotReceive().UpdateAsync(Arg.Any<Reservation>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task UpdateTopics_en_reserva_cancelada_devuelve_Conflict()
+    {
+        var studentId = Guid.NewGuid();
+        var slot = CreateSlot();
+        var reservation = CreateReservation(slot.Id, studentId, ReservationStatus.Cancelled);
+
+        _reservations.GetByIdAsync(reservation.Id, Arg.Any<CancellationToken>()).Returns(reservation);
+
+        var result = await _service.UpdateTopicsAsync(
+            reservation.Id, studentId, new UpdateReservationTopicsRequest("Tarde"), default);
+
+        Assert.True(result.IsConflict);
+    }
+
+    [Fact]
+    public async Task UpdateTopics_con_mas_de_300_caracteres_devuelve_Invalid()
+    {
+        var studentId = Guid.NewGuid();
+        var slot = CreateSlot();
+        var reservation = CreateReservation(slot.Id, studentId, ReservationStatus.PendingPayment);
+
+        _reservations.GetByIdAsync(reservation.Id, Arg.Any<CancellationToken>()).Returns(reservation);
+
+        var result = await _service.UpdateTopicsAsync(
+            reservation.Id, studentId,
+            new UpdateReservationTopicsRequest(new string('x', 301)), default);
+
+        Assert.True(result.IsInvalid);
     }
 
     // --- Cancelacion en PendingPayment: nunca credita monedero (no hubo pago) ---

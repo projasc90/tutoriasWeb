@@ -15,6 +15,9 @@ export function BookingDetails({
   startAt,
   endAt,
   group,
+  topics,
+  onTopicsChange,
+  timeZoneLabel,
 }: {
   tutorName: string;
   subject: string;
@@ -22,6 +25,11 @@ export function BookingDetails({
   endAt: string;
   /** Bloque de sesiones continuas (null = reserva individual). */
   group?: BookingGroup | null;
+  /** Temas que el estudiante quiere tratar (se guardan y los ve el tutor). */
+  topics: string;
+  onTopicsChange: (value: string) => void;
+  /** Etiqueta legible de la zona horaria del tutor. */
+  timeZoneLabel: string;
 }) {
   const isBlock = Boolean(group && group.sessionCount > 1);
 
@@ -53,7 +61,7 @@ export function BookingDetails({
           <p className="text-title-md capitalize text-on-surface">{formatSlotEsCr(startAt)}</p>
           <p className="text-body-md flex items-center gap-1 text-on-surface-variant">
             <MaterialIcon name="schedule" className="text-[16px] text-primary" />
-            {formatHourEsCr(startAt)} – {formatHourEsCr(endAt)} (Hora Costa Rica, GMT-6)
+            {formatHourEsCr(startAt)} – {formatHourEsCr(endAt)} ({timeZoneLabel})
           </p>
         </div>
       </div>
@@ -107,8 +115,13 @@ export function BookingDetails({
           maxLength={300}
           rows={2}
           placeholder="Ej. Repasar derivadas de funciones trigonométricas para el parcial del viernes."
+          value={topics}
+          onChange={(e) => onTopicsChange(e.target.value)}
           className="w-full rounded-lg bg-surface-container-low px-3 py-2.5 text-body-md text-on-surface placeholder:text-outline focus:outline-none focus:ring-2 focus:ring-primary/40"
         />
+        <p className="text-label-sm text-outline">
+          Tu tutor lo verá junto a tus datos en su panel de sesiones.
+        </p>
       </div>
     </section>
   );

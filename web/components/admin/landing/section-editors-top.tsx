@@ -203,18 +203,23 @@ export function HeroEditor({
         />
       </EditorCard>
 
-      <EditorCard title="Buscador" description="Solo presentación: la búsqueda real vive en /tutores.">
+      <EditorCard
+        title="Buscador"
+        description="Al enviar, lleva a la ruta indicada con la materia y la disponibilidad elegidas. El destino por defecto es /tutores."
+      >
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <TextField label="Etiqueta de materia" value={hero.search.subjectLabel} maxLength={120} onChange={(subjectLabel) => setSearch({ subjectLabel })} />
           <TextField label="Placeholder de materia" value={hero.search.subjectPlaceholder} maxLength={120} onChange={(subjectPlaceholder) => setSearch({ subjectPlaceholder })} />
           <TextField label="Materia por defecto" value={hero.search.subjectDefault} maxLength={120} onChange={(subjectDefault) => setSearch({ subjectDefault })} />
-          <TextField label="Etiqueta de nivel" value={hero.search.levelLabel} maxLength={120} onChange={(levelLabel) => setSearch({ levelLabel })} />
           <TextField label="Etiqueta de disponibilidad" value={hero.search.availabilityLabel} maxLength={120} onChange={(availabilityLabel) => setSearch({ availabilityLabel })} />
           <TextField label="Etiqueta «frecuentes»" value={hero.search.frequentLabel} maxLength={120} onChange={(frequentLabel) => setSearch({ frequentLabel })} />
           <TextField label="Texto del botón" value={hero.search.submitLabel} maxLength={120} onChange={(submitLabel) => setSearch({ submitLabel })} />
           <TextField label="Destino del botón" value={hero.search.submitHref} maxLength={300} hint="Ruta interna, p. ej. /tutores" onChange={(submitHref) => setSearch({ submitHref })} />
         </div>
-        <StringListField label="Opciones de nivel académico" values={hero.search.levelOptions} max={8} onChange={(levelOptions) => setSearch({ levelOptions })} />
+        <p className="text-label-sm text-outline">
+          Las opciones de disponibilidad deben usar el vocabulario del directorio:
+          «Hoy», «Esta semana» o «Fines de semana» (el hero acepta «Hoy mismo» como sinónimo).
+        </p>
         <StringListField label="Opciones de disponibilidad" values={hero.search.availabilityOptions} max={6} onChange={(availabilityOptions) => setSearch({ availabilityOptions })} />
         <StringListField label="Materias frecuentes" values={hero.search.frequentTags} max={8} onChange={(frequentTags) => setSearch({ frequentTags })} />
       </EditorCard>

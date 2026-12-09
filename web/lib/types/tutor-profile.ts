@@ -5,6 +5,8 @@
  * (AuraLearn.Application/Dto/TutorProfileDto.cs — GET/PUT /api/tutors/me/profile).
  */
 
+import type { TutorApproachItem } from "@/lib/api";
+
 export type VerificationStatusName =
   | "PendingReview"
   | "UnderReview"
@@ -26,6 +28,14 @@ export type TutorProfile = {
   rejectionReason: string | null;
   /** URL pública relativa de la foto de perfil (null = sin foto, mostrar iniciales). */
   photoUrl: string | null;
+  /** Título del bloque de metodología (null = título por defecto de la UI). */
+  approachTitle: string | null;
+  /** Pasos de metodología (0-3). */
+  approachItems: TutorApproachItem[];
+  /** Oculta el bloque de metodología en el perfil público. */
+  approachHidden: boolean;
+  /** Oculta la sección de reseñas en el perfil público. */
+  reviewsHidden: boolean;
 };
 
 /** Cuerpo del PUT /api/tutors/me/profile (solo campos editables por el tutor). */
@@ -37,4 +47,8 @@ export type UpdateTutorProfilePayload = {
   subjects: string[];
   priceCrc: number;
   priceUsd: number;
+  approachTitle: string | null;
+  approachItems: TutorApproachItem[];
+  approachHidden: boolean;
+  reviewsHidden: boolean;
 };

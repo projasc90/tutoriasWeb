@@ -10,7 +10,47 @@ maxLines: 120
 > Máximo 5 entradas. La más reciente arriba con detalle; las anteriores en tabla
 > compacta.
 
-## Sprint actual — Maquetación del índice y cabeceras del PDF (0.33.3)
+## Sprint actual — Buscador, perfil y checkout honestos (0.34.0)
+
+**Periodo:** 2026-12-08 · plan `docs/plans/2026-12-08-buscador-perfil-checkout/`
+
+### Qué motivó el cambio
+Cuatro deudas de honestidad del producto: el buscador del hero no filtraba, el
+perfil mostraba métricas inventadas, el checkout enseñaba datos de pago escritos a
+mano y los «temas de la sesión» se perdían al no existir columna.
+
+### Hecho
+- **Buscador**: `lib/tutores/search-params.ts` (codec + `normalizeAvailability`
+  `Hoy mismo → Hoy`). `/tutores/page.tsx` pasa a `async` con
+  `searchParams: Promise<…>` y entrega `initialFilters`. El directorio reescribe la
+  URL al filtrar (una sola vez, con guard de hidratación). El hero usa `FormData` +
+  `router.push` fusionando la query del `submitHref`.
+- **Nivel eliminado** del hero: `Tutor` no tiene la columna (GOTCHA-053). El
+  validador del CMS acepta 0 `levelOptions`; el DTO/JSON se conservan.
+- **Perfil**: `ApproachTitle`/`ApproachItems` (serializados `Título|Descripción` en
+  `text[]` como `subjects`), `ApproachHidden`, `ReviewsHidden`. Fuera badge «En
+  Línea», 99.4 %, <15 min, «12 Años de Cátedra» y «horario especial».
+- **SINPE**: tabla `sinpe_account` (singleton `…0003`) + `SinpeAccountService` +
+  `/admin/sinpe`. `ReservationService` gana `ISinpeAccountRepository` y resuelve
+  número/titular/motivo con fallback a `SinpeConfig`.
+- **Checkout**: foto real, `secondsLeft` con tick de 1 s, emisor 8 dígitos,
+  `reservations.topics` con endpoint propio.
+
+### Verificado
+`dotnet test` 462/462 (8 omitidos) · migración aplicada en dev · web lint 0 errores
+(8 warnings previos) · `tsc` limpio · build **36 rutas** (`/admin/sinpe` nueva;
+`/tutores` de `○` a `ƒ`).
+
+### Lecciones
+- Añadir una dependencia al ctor de `ReservationService` rompe **5 sitios** de
+  tests (`ReservationServiceTests` ×2, `Block`, `Validation` ×2, `Completion` ×2);
+  el doble queda centralizado en `TestSinpeAccounts`.
+- `setState` en un `useEffect` para re-sincronizar props dispara
+  `react-hooks/set-state-in-effect`: usar «adjust state during render» (ver
+  `sinpe-account-form.tsx`).
+- Leer `searchParams` hace la ruta dinámica: `/tutores` deja de prerenderizarse.
+
+## Sprint anterior — Maquetación del índice y cabeceras del PDF (0.33.3)
 
 **Periodo:** 2026-12-08 · sin plan (tres ajustes de CSS de impresión)
 
@@ -71,6 +111,8 @@ del lienzo de marca detrás del logo y con un texto demasiado esquemático.
 
 | Versión | Tema | ADR / plan |
 |---|---|---|
+| 0.34.0 | Buscador con filtros reales, perfil sin datos falsos, SINPE editable | `2026-12-08-buscador-perfil-checkout/` |
+| 0.33.3 | Índice del PDF con puntos guía y marca en línea | `docs/manual/` |
 | 0.33.2 | PDF con índice numerado, icono sin fondo y paginación sin huecos | `docs/manual/` |
 | 0.33.1 | Manual de usuario: 28 capturas del sitio publicado + PDF | `2026-12-08-manual-usuario/` |
 | 0.33.0 | Marca única en auth y solo Google (`BrandLogo`) | ADR-018 · `web/` |

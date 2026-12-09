@@ -123,6 +123,32 @@ public class ReservationsController : ControllerBase
         return CreatedAtAction(nameof(GetById), new { id = result.Value!.Id }, result.Value);
     }
 
+    /// <summary>
+    /// Guarda los temas de la sesión que el estudiante escribe en el checkout
+    /// (opcional). El tutor los ve junto al nombre del alumno en su panel.
+    /// Se puede llamar antes o después de subir el comprobante: no bloquea el pago.
+    /// </summary>
+    [HttpPut("{id:guid}/topics")]
+    [Authorize(Roles = "Estudiante")]
+    [ProducesResponseType(typeof(ReservationDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(object), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(object), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<ActionResult<ReservationDto>> UpdateTopics(
+        Guid id,
+        [FromBody] UpdateReservationTopicsRequest request,
+        CancellationToken ct)
+    {
+        var result = await _service.UpdateTopicsAsync(id, GetUserId(), request, ct);
+
+        if (result.IsNotFound) return NotFound();
+        if (result.IsForbidden) return Forbid();
+        if (result.IsConflict) return Conflict(new { error = "RESERVATION_NOT_EDITABLE" });
+        if (result.IsInvalid) return UnprocessableEntity(new { error = "TOPICS_TOO_LONG" });
+
+        return Ok(result.Value);
+    }
+
     /// <summary>Estudiante sube el comprobante SINPE (queda en cola del Admin). Solo Estudiante.</summary>
     [HttpPost("{id:guid}/comprobante")]
     [Authorize(Roles = "Estudiante")]

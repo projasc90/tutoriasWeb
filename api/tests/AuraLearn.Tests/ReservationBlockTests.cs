@@ -42,7 +42,8 @@ public class ReservationBlockTests
             new SinpeComprobanteValidator(),
             Substitute.For<IBookingRulesRepository>(),
             TestMeetCoordinator.Disabled(_reservations),
-            Substitute.For<IFileStorage>());
+            Substitute.For<IFileStorage>(),
+            TestSinpeAccounts.Empty());
 
         // Por defecto el guardado atómico funciona: el repositorio real ejecutaría el
         // delegado de cobro dentro de su transacción, así que el doble también lo hace.

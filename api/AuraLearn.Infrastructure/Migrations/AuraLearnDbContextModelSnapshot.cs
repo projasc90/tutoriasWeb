@@ -240,6 +240,11 @@ namespace AuraLearn.Infrastructure.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("subject");
 
+                    b.Property<string>("Topics")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("topics");
+
                     b.HasKey("Id");
 
                     b.HasIndex("ConfirmationNumber")
@@ -317,6 +322,54 @@ namespace AuraLearn.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("AuraLearn.Domain.Entities.SinpeAccount", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("PaymentReason")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("payment_reason");
+
+                    b.Property<string>("ReceptorName")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("receptor_name");
+
+                    b.Property<string>("ReceptorPhone")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("receptor_phone");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by_user_id");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("sinpe_account", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0000-000000000003"),
+                            PaymentReason = "AURALEARN-TUTORIA",
+                            ReceptorName = "TutHoras Centroamérica S.A.",
+                            ReceptorPhone = "88888888",
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc)
+                        });
+                });
+
             modelBuilder.Entity("AuraLearn.Domain.Entities.Slot", b =>
                 {
                     b.Property<Guid>("Id")
@@ -351,6 +404,20 @@ namespace AuraLearn.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
+
+                    b.Property<bool>("ApproachHidden")
+                        .HasColumnType("boolean")
+                        .HasColumnName("approach_hidden");
+
+                    b.PrimitiveCollection<List<string>>("ApproachItems")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("approach_items");
+
+                    b.Property<string>("ApproachTitle")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("approach_title");
 
                     b.Property<string>("Bio")
                         .IsRequired()
@@ -411,6 +478,10 @@ namespace AuraLearn.Infrastructure.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("reviews");
 
+                    b.Property<bool>("ReviewsHidden")
+                        .HasColumnType("boolean")
+                        .HasColumnName("reviews_hidden");
+
                     b.Property<string>("Specialization")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
@@ -453,6 +524,8 @@ namespace AuraLearn.Infrastructure.Migrations
                         new
                         {
                             Id = new Guid("3f2504e0-4f89-11d3-9a0c-0305e82c3301"),
+                            ApproachHidden = false,
+                            ApproachItems = new List<string>(),
                             Bio = "8 años de experiencia en tutoría universitaria. Metodología orientada a resultados.",
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Credentials = "PhD Matemáticas",
@@ -463,6 +536,7 @@ namespace AuraLearn.Infrastructure.Migrations
                             PriceUsd = 28,
                             Rating = 0m,
                             Reviews = 0,
+                            ReviewsHidden = false,
                             Subjects = new List<string> { "Cálculo I", "Cálculo II", "Álgebra Lineal", "EDOs" },
                             TimeZoneId = "America/Costa_Rica",
                             VerificationStatus = 3
@@ -470,6 +544,8 @@ namespace AuraLearn.Infrastructure.Migrations
                         new
                         {
                             Id = new Guid("3f2504e0-4f89-11d3-9a0c-0305e82c3302"),
+                            ApproachHidden = false,
+                            ApproachItems = new List<string>(),
                             Bio = "Especialista en preparación técnica para entrevistas en big tech.",
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Credentials = "M.Sc. Computación",
@@ -480,6 +556,7 @@ namespace AuraLearn.Infrastructure.Migrations
                             PriceUsd = 31,
                             Rating = 0m,
                             Reviews = 0,
+                            ReviewsHidden = false,
                             Subjects = new List<string> { "Python", "Algoritmos", "Estructuras de Datos", "IA" },
                             TimeZoneId = "America/Costa_Rica",
                             VerificationStatus = 3
@@ -487,6 +564,8 @@ namespace AuraLearn.Infrastructure.Migrations
                         new
                         {
                             Id = new Guid("3f2504e0-4f89-11d3-9a0c-0305e82c3303"),
+                            ApproachHidden = false,
+                            ApproachItems = new List<string>(),
                             Bio = "Profesor agregado UCR. Enfoque práctico con más de 500 estudiantes ayudados.",
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Credentials = "M.Sc. Física",
@@ -497,6 +576,7 @@ namespace AuraLearn.Infrastructure.Migrations
                             PriceUsd = 23,
                             Rating = 0m,
                             Reviews = 0,
+                            ReviewsHidden = false,
                             Subjects = new List<string> { "Física I", "Física II", "Termodinámica", "Mecánica" },
                             TimeZoneId = "America/Costa_Rica",
                             VerificationStatus = 3
@@ -504,6 +584,8 @@ namespace AuraLearn.Infrastructure.Migrations
                         new
                         {
                             Id = new Guid("3f2504e0-4f89-11d3-9a0c-0305e82c3304"),
+                            ApproachHidden = false,
+                            ApproachItems = new List<string>(),
                             Bio = "Investigadora postdoctoral. Especialista en química orgánica para carreras de salud.",
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Credentials = "PhD Química",
@@ -514,6 +596,7 @@ namespace AuraLearn.Infrastructure.Migrations
                             PriceUsd = 29,
                             Rating = 0m,
                             Reviews = 0,
+                            ReviewsHidden = false,
                             Subjects = new List<string> { "Química Orgánica", "Bioquímica", "Farmacología" },
                             TimeZoneId = "America/Costa_Rica",
                             VerificationStatus = 3
@@ -521,6 +604,8 @@ namespace AuraLearn.Infrastructure.Migrations
                         new
                         {
                             Id = new Guid("3f2504e0-4f89-11d3-9a0c-0305e82c3305"),
+                            ApproachHidden = false,
+                            ApproachItems = new List<string>(),
                             Bio = "Economista senior con experiencia en organismos internacionales.",
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Credentials = "M.Sc. Economía",
@@ -531,6 +616,7 @@ namespace AuraLearn.Infrastructure.Migrations
                             PriceUsd = 26,
                             Rating = 0m,
                             Reviews = 0,
+                            ReviewsHidden = false,
                             Subjects = new List<string> { "Econometría", "Microeconomía", "Macroeconomía", "Finanzas" },
                             TimeZoneId = "America/Costa_Rica",
                             VerificationStatus = 3
@@ -538,6 +624,8 @@ namespace AuraLearn.Infrastructure.Migrations
                         new
                         {
                             Id = new Guid("3f2504e0-4f89-11d3-9a0c-0305e82c3306"),
+                            ApproachHidden = false,
+                            ApproachItems = new List<string>(),
                             Bio = "Docente-investigadora con énfasis en biología molecular y genética.",
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Credentials = "PhD Biología",
@@ -548,6 +636,7 @@ namespace AuraLearn.Infrastructure.Migrations
                             PriceUsd = 27,
                             Rating = 0m,
                             Reviews = 0,
+                            ReviewsHidden = false,
                             Subjects = new List<string> { "Biología Celular", "Genética", "Microbiología" },
                             TimeZoneId = "America/Costa_Rica",
                             VerificationStatus = 3
@@ -555,6 +644,8 @@ namespace AuraLearn.Infrastructure.Migrations
                         new
                         {
                             Id = new Guid("3f2504e0-4f89-11d3-9a0c-0305e82c3307"),
+                            ApproachHidden = false,
+                            ApproachItems = new List<string>(),
                             Bio = "Ingeniero electricista con Maestría en TEC. 6 años de experiencia.",
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Credentials = "M.Sc. Ing. Eléctrica",
@@ -565,6 +656,7 @@ namespace AuraLearn.Infrastructure.Migrations
                             PriceUsd = 25,
                             Rating = 0m,
                             Reviews = 0,
+                            ReviewsHidden = false,
                             Subjects = new List<string> { "Circuitos", "Electrónica", "Señales", "Control" },
                             TimeZoneId = "America/Costa_Rica",
                             VerificationStatus = 3
@@ -572,6 +664,8 @@ namespace AuraLearn.Infrastructure.Migrations
                         new
                         {
                             Id = new Guid("3f2504e0-4f89-11d3-9a0c-0305e82c3308"),
+                            ApproachHidden = false,
+                            ApproachItems = new List<string>(),
                             Bio = "Profesora jubilada UCR. 20 años en estadística aplicada.",
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Credentials = "PhD Estadística",
@@ -582,6 +676,7 @@ namespace AuraLearn.Infrastructure.Migrations
                             PriceUsd = 30,
                             Rating = 0m,
                             Reviews = 0,
+                            ReviewsHidden = false,
                             Subjects = new List<string> { "Estadística", "Probabilidad", "R", "Análisis de Datos" },
                             TimeZoneId = "America/Costa_Rica",
                             VerificationStatus = 3
@@ -589,6 +684,8 @@ namespace AuraLearn.Infrastructure.Migrations
                         new
                         {
                             Id = new Guid("3f2504e0-4f89-11d3-9a0c-0305e82c3309"),
+                            ApproachHidden = false,
+                            ApproachItems = new List<string>(),
                             Bio = "Matemático puro. Doctorado en vías. Dominio completo del cálculo avanzado.",
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Credentials = "M.Sc. Matemáticas",
@@ -599,6 +696,7 @@ namespace AuraLearn.Infrastructure.Migrations
                             PriceUsd = 24,
                             Rating = 0m,
                             Reviews = 0,
+                            ReviewsHidden = false,
                             Subjects = new List<string> { "Cálculo III", "Variable Compleja", "Topología" },
                             TimeZoneId = "America/Costa_Rica",
                             VerificationStatus = 3
@@ -606,6 +704,8 @@ namespace AuraLearn.Infrastructure.Migrations
                         new
                         {
                             Id = new Guid("3f2504e0-4f89-11d3-9a0c-0305e82c3310"),
+                            ApproachHidden = false,
+                            ApproachItems = new List<string>(),
                             Bio = "Preparadora certificada TOEFL. Metodología inmersiva con materiales auténticos.",
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Credentials = "M.Sc. Lingüística",
@@ -616,6 +716,7 @@ namespace AuraLearn.Infrastructure.Migrations
                             PriceUsd = 21,
                             Rating = 0m,
                             Reviews = 0,
+                            ReviewsHidden = false,
                             Subjects = new List<string> { "Inglés Académico", "TOEFL", "Redacción", "Español" },
                             TimeZoneId = "America/Costa_Rica",
                             VerificationStatus = 3
@@ -623,6 +724,8 @@ namespace AuraLearn.Infrastructure.Migrations
                         new
                         {
                             Id = new Guid("3f2504e0-4f89-11d3-9a0c-0305e82c3311"),
+                            ApproachHidden = false,
+                            ApproachItems = new List<string>(),
                             Bio = "Físico médico hospitalario. Prepara para exámenes de boards profesionales.",
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Credentials = "PhD Física Médica",
@@ -633,6 +736,7 @@ namespace AuraLearn.Infrastructure.Migrations
                             PriceUsd = 33,
                             Rating = 0m,
                             Reviews = 0,
+                            ReviewsHidden = false,
                             Subjects = new List<string> { "Física Médica", "Radiología", "Protección Radiológica" },
                             TimeZoneId = "America/Costa_Rica",
                             VerificationStatus = 3
@@ -640,6 +744,8 @@ namespace AuraLearn.Infrastructure.Migrations
                         new
                         {
                             Id = new Guid("3f2504e0-4f89-11d3-9a0c-0305e82c3312"),
+                            ApproachHidden = false,
+                            ApproachItems = new List<string>(),
                             Bio = "Ingeniera civil con maestría en estructuras. Experiencia en proyecto y supervisión.",
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Credentials = "Ing. Civil",
@@ -650,6 +756,7 @@ namespace AuraLearn.Infrastructure.Migrations
                             PriceUsd = 27,
                             Rating = 0m,
                             Reviews = 0,
+                            ReviewsHidden = false,
                             Subjects = new List<string> { "Estática", "Resistencia", "Hormigón", "Diseño Estructural" },
                             TimeZoneId = "America/Costa_Rica",
                             VerificationStatus = 3

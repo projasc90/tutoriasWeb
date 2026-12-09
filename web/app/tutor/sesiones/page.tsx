@@ -156,6 +156,23 @@ export default function TutorSessionsPage() {
                             {" · "}
                             <span className="text-numeric-table">{formatCrc(r.priceCrc)}</span>
                           </p>
+                          {/* Qué debe preparar el tutor: materia obligatoria y temas
+                              opcionales que el alumno escribió en el checkout. */}
+                          {r.subject && (
+                            <p className="mt-2 flex items-center gap-1.5 text-label-md font-semibold text-primary">
+                              <MaterialIcon name="menu_book" className="text-[16px]" aria-hidden="true" />
+                              {r.subject}
+                            </p>
+                          )}
+                          {r.topics && (
+                            <div className="mt-2 rounded-lg bg-surface-container-low p-3">
+                              <p className="flex items-center gap-1.5 text-label-sm font-bold uppercase tracking-wider text-secondary">
+                                <MaterialIcon name="notes" className="text-[14px]" aria-hidden="true" />
+                                Temas de la sesión
+                              </p>
+                              <p className="mt-1 text-body-md text-on-surface">{r.topics}</p>
+                            </div>
+                          )}
                           {r.status === "Completed" && (
                             <p className="mt-2 text-label-md text-on-primary-container rounded-lg bg-primary-container p-3">
                               Sesión completada: el neto ya está en tu monedero.

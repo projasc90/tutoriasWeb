@@ -19,7 +19,26 @@ public record TutorDto(
     string Bio,
     bool Featured,
     DateTime? NextSlotAt,
-    string? PhotoUrl = null);
+    string? PhotoUrl = null)
+{
+    /// <summary>
+    /// Zona horaria IANA del tutor (para etiquetar el motor de reserva). Null en
+    /// documentos previos → el frontend cae a la zona de negocio.
+    /// </summary>
+    public string? TimeZoneId { get; init; }
+
+    /// <summary>Título del bloque de metodología. Null = título por defecto de la UI.</summary>
+    public string? ApproachTitle { get; init; }
+
+    /// <summary>Pasos de metodología configurados por el tutor (0-3).</summary>
+    public IReadOnlyList<TutorApproachItemDto>? ApproachItems { get; init; }
+
+    /// <summary>El tutor ocultó el bloque de metodología en su perfil público.</summary>
+    public bool ApproachHidden { get; init; }
+
+    /// <summary>El tutor ocultó la sección de reseñas en su perfil público.</summary>
+    public bool ReviewsHidden { get; init; }
+}
 
 /// <summary>Resultado paginado genérico.</summary>
 public record PagedResult<T>(IReadOnlyList<T> Items, int Page, int PageSize, int TotalCount);

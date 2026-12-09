@@ -7,41 +7,44 @@ maxLines: 60
 
 # Estado actual — TutHoras
 
-**Fecha:** 2026-12-08 · **web:** 0.33.3 · **app:** 0.1.1 · **api:** .NET 10 (448 tests)
+**Fecha:** 2026-12-08 · **web:** 0.34.0 · **app:** 0.1.1 · **api:** .NET 10 (470 tests)
 
 ## Componentes
 
 | Componente | Estado |
 |------------|--------|
-| `api/` | Activo. 448 tests xUnit (8 de integración con PostgreSQL). Fail-fast de configuración, rate limiting, exception handler, health JSON y filtro de disponibilidad por slots reales. |
-| `web/` | Activo. 35 rutas en build. Env validado, SEO completo, cabeceras de seguridad, páginas legales (`/terminos`, `/privacidad`, `/ayuda`) y iconos de marca reales (`npm run icons`). |
-| `app/` | Activo. 49 tests, `flutter analyze` limpio. `API_BASE_URL` obligatoria en release. |
-| `docs/manual/` | Activo. Manual de usuario: 28 capturas reales y PDF de 46 páginas con índice numerado. Paquete npm propio; regenerable con `capture.mjs` + `build-pdf.mjs`. |
+| `api/` | Activo. 462 tests xUnit pasando (8 de integración omitidos sin `AURALEARN_TEST_POSTGRES`). Cuenta SINPE editable en BD, temas de sesión y perfil de tutor configurable. |
+| `web/` | Activo. 36 rutas en build. Buscador de portada con filtros reales, perfil sin datos inventados y checkout con foto, SINPE configurable y contador real. |
+| `app/` | Activo. 49 tests. **Pendiente**: alinear checkout con `/api/sinpe-account` y exponer metodología/temas. |
+| `docs/manual/` | Activo. PDF de 46 páginas; falta captura de `/checkout/<id>`. |
 | `portal/` | Reservado. |
 
-## Último entregado (0.33.3 — 2026-12-08)
+## Último entregado (0.34.0 — 2026-12-08)
 
-**Maquetación del índice y de las cabeceras del PDF.** Las subsecciones van
-indentadas 14 mm, el número de página cierra la línea tras puntos guía reales
-(`span.toc-leader` con `overflow: hidden`, no `border-bottom: dotted`) y la marca
-del capítulo queda a la izquierda del título con `h2 { display: flex }` en lugar
-de apilarse encima. Tres gotchas nuevos de CSS de impresión (064-066).
+**Buscador, perfil y checkout honestos.** El hero envía `query`/`availability` y
+`/tutores` los aplica al aterrizar. El perfil público perdió los KPIs inventados
+y ganó metodología configurable (título + 3 pasos) con interruptores para
+ocultarla a ella y a las reseñas, además de la zona horaria real. El checkout
+muestra la foto del tutor, cuenta la ventana de pago en segundos y publica el
+SINPE de `sinpe_account` (número, titular y motivo editables en `/admin/sinpe`);
+los temas del alumno se guardan y el tutor los ve en su panel.
 
-**Anterior:** índice numerado y paginación sin huecos (0.33.2).
+**Anterior:** maquetación del índice del PDF (0.33.3).
 
 ## Pendientes inmediatos
 
-1. **`/checkout/<id>`**: crear una reserva y correr
-   `node scripts/capture.mjs --only checkout` para cerrar el único hueco del manual.
-2. **Despliegue real**: env de ambos proyectos Vercel + job `migrate` +
-   `scripts/smoke.sh` (`docs/ops/deploy-runbook.md`).
-3. **Email transaccional**: no hay confirmación de reserva por correo.
-4. **Firebase en móvil**: `google-services.json`/`GoogleService-Info.plist`.
-5. **CSP**: revisar `Report-Only` y endurecer.
-6. **Editor de catálogos** en `/admin/configuracion` (hoy solo reglas de reserva).
-7. **Guard server-side de rutas**: requiere cookie `httpOnly` (ADR pendiente).
-8. Sin runner de tests en `web/` (gate = lint + tsc + build).
-9. Roadmap P1: pizarra realtime, grabación, notificaciones.
+1. **App Flutter**: `checkout_screen.dart` sigue con `88888888` y
+   `AURALEARN-TUTORIA`; tampoco edita metodología ni muestra temas.
+2. **Zona horaria**: la etiqueta es real, pero `booking-engine` y `lib/time.ts`
+   siguen formateando en `America/Costa_Rica`.
+3. **`/tutores` es dinámica** (lee `searchParams`): revisar impacto en Vercel.
+4. **`/checkout/<id>`**: crear una reserva y `node scripts/capture.mjs --only checkout`.
+5. Despliegue real: env de ambos proyectos Vercel + job `migrate` + `scripts/smoke.sh`.
+6. Email transaccional de confirmación de reserva.
+7. Firebase en móvil: `google-services.json` / `GoogleService-Info.plist`.
+8. CSP: revisar `Report-Only` y endurecer.
+9. Editor de catálogos en `/admin/configuracion`.
+10. Guard server-side de rutas (cookie `httpOnly`, ADR pendiente).
 
 ## Reglas vivas
 
@@ -49,10 +52,13 @@ de apilarse encima. Tres gotchas nuevos de CSS de impresión (064-066).
 - Variables de entorno del web se leen **solo** desde `web/lib/env.ts`.
 - Catálogos: **nunca** hardcodear en `web/` ni en `app/`; usar `/api/catalogs`.
 - Configuración crítica es **fail-fast**: no arrancar > servir datos incorrectos.
+- Config editable por Admin = **fila singleton en BD** (`booking_rules`,
+  `landing_settings`, `platform_catalogs`, `sinpe_account`) + validador explícito.
 - El contrato de error del API es `{ error }` (+ `traceId` en 500).
 - Filtros del directorio se validan **en el backend**; el copy solo promete lo implementado.
 - Con `EnableRetryOnFailure` **nunca** `BeginTransactionAsync` a mano: usar `ReliableTransaction`.
 - Ninguna FK depende de un id inexistente: persistir primero, cobrar después, misma transacción.
 - `idempotencyKey` de bloque: `block-<uuid4>` (columna `varchar(100)`).
+- Records posicionales: campos nuevos como `{ get; init; }` o al final con default.
 - La app no cubre `/admin/*` ni el wizard de postulación de tutor.
 - Tests de integración: `AURALEARN_TEST_POSTGRES`; sin él se **omiten**, nunca pasan en silencio.

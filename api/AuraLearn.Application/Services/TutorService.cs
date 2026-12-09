@@ -66,7 +66,14 @@ public class TutorService(
                 t.Id, t.Name, t.Credentials, t.Specialization, t.Institution, t.Rating, t.Reviews,
                 t.Subjects, t.PriceCrc, t.PriceUsd, t.Bio, t.Featured,
                 slotsMap.TryGetValue(t.Id, out var ns) ? ns : null,
-                TutorPhotoService.PhotoUrlOrNull(t)))
+                TutorPhotoService.PhotoUrlOrNull(t))
+            {
+                TimeZoneId = t.TimeZoneId,
+                ApproachTitle = t.ApproachTitle,
+                ApproachItems = ApproachItemsCodec.Decode(t.ApproachItems),
+                ApproachHidden = t.ApproachHidden,
+                ReviewsHidden = t.ReviewsHidden,
+            })
             .ToList();
 
         return new PagedResult<TutorDto>(dtos, criteria.Page, criteria.PageSize, totalCount);
@@ -97,7 +104,14 @@ public class TutorService(
             tutor.Rating, tutor.Reviews, tutor.Subjects,
             tutor.PriceCrc, tutor.PriceUsd, tutor.Bio, tutor.Featured,
             nextSlot,
-            TutorPhotoService.PhotoUrlOrNull(tutor));
+            TutorPhotoService.PhotoUrlOrNull(tutor))
+        {
+            TimeZoneId = tutor.TimeZoneId,
+            ApproachTitle = tutor.ApproachTitle,
+            ApproachItems = ApproachItemsCodec.Decode(tutor.ApproachItems),
+            ApproachHidden = tutor.ApproachHidden,
+            ReviewsHidden = tutor.ReviewsHidden,
+        };
     }
 
     /// <summary>Ventana máxima de reserva definida por el Admin (default 14 días).</summary>

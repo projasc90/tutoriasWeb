@@ -17,7 +17,20 @@ public record TutorProfileResponse(
     int PriceUsd,
     string VerificationStatus,
     string? RejectionReason,
-    string? PhotoUrl = null);
+    string? PhotoUrl = null)
+{
+    /// <summary>Título del bloque de metodología (null = título por defecto de la UI).</summary>
+    public string? ApproachTitle { get; init; }
+
+    /// <summary>Pasos de metodología (0-3) en el contrato tipado.</summary>
+    public IReadOnlyList<TutorApproachItemDto> ApproachItems { get; init; } = [];
+
+    /// <summary>Oculta el bloque de metodología en el perfil público.</summary>
+    public bool ApproachHidden { get; init; }
+
+    /// <summary>Oculta la sección de reseñas en el perfil público.</summary>
+    public bool ReviewsHidden { get; init; }
+}
 
 /// <summary>
 /// Actualización del perfil por parte del tutor autenticado (PUT /api/tutors/me/profile).
@@ -30,7 +43,20 @@ public record UpdateTutorProfileRequest(
     string Bio,
     IReadOnlyList<string> Subjects,
     int PriceCrc,
-    int PriceUsd);
+    int PriceUsd)
+{
+    /// <summary>Título del bloque de metodología (≤120). Null = título por defecto.</summary>
+    public string? ApproachTitle { get; init; }
+
+    /// <summary>Pasos de metodología (máximo 3, cada título ≤60 y descripción ≤240).</summary>
+    public IReadOnlyList<TutorApproachItemDto>? ApproachItems { get; init; }
+
+    /// <summary>Oculta el bloque de metodología en el perfil público.</summary>
+    public bool ApproachHidden { get; init; }
+
+    /// <summary>Oculta la sección de reseñas en el perfil público.</summary>
+    public bool ReviewsHidden { get; init; }
+}
 
 /// <summary>Códigos de error del perfil del tutor.</summary>
 public static class TutorProfileErrors

@@ -6,7 +6,14 @@ namespace AuraLearn.Application.Dto;
 public record SlotDto(Guid Id, Guid TutorId, DateTime StartAt, DateTime EndAt);
 
 /// <summary>Información de pago SINPE para completar la reserva.</summary>
-public record PaymentInfoDto(string ReceptorPhone, int AmountCrc, string Currency, DateTime ExpiresAt);
+public record PaymentInfoDto(string ReceptorPhone, int AmountCrc, string Currency, DateTime ExpiresAt)
+{
+    /// <summary>Nombre del titular de la cuenta receptora (configurado por el Admin).</summary>
+    public string? ReceptorName { get; init; }
+
+    /// <summary>Motivo que el estudiante debe escribir en el pase SINPE.</summary>
+    public string? PaymentReason { get; init; }
+}
 
 /// <summary>
 /// Reserva desde la perspectiva del estudiante.
@@ -45,6 +52,12 @@ public record ReservationDto(
 
     /// <summary>Materia elegida de las que imparte el tutor.</summary>
     public string? Subject { get; init; }
+
+    /// <summary>
+    /// Temas o ejercicios concretos que el estudiante escribió en el checkout.
+    /// El tutor los ve junto a los datos del alumno en su panel de sesiones.
+    /// </summary>
+    public string? Topics { get; init; }
 
     /// <summary>Ruta de storage del comprobante adjunto (null si no se subió).</summary>
     public string? ComprobanteStoragePath { get; init; }
@@ -153,6 +166,17 @@ public record SubmitComprobanteRequest(
 
 /// <summary>Decisión del admin sobre un comprobante.</summary>
 public record DecidePaymentRequest(string Decision, string? Reason);
+
+/// <summary>
+/// Temas de la sesión que el estudiante escribe en el checkout (opcional).
+/// Se puede enviar antes o después del comprobante: no bloquea el pago.
+/// </summary>
+/// <param name="Topics">Texto libre ≤300 caracteres; vacío o null lo borra.</param>
+public record UpdateReservationTopicsRequest(string? Topics)
+{
+    /// <summary>Longitud máxima permitida (espejo de la columna <c>reservations.topics</c>).</summary>
+    public const int MaxTopicsLength = 300;
+}
 
 /// <summary>Comprobante pendiente de revisión (cola del admin).</summary>
 public record AdminPaymentDto(

@@ -45,6 +45,22 @@ export type Tutor = {
   nextSlotAt: string | null;
   /** URL pública relativa de la foto de perfil (null = sin foto, mostrar iniciales). */
   photoUrl: string | null;
+  /** Zona horaria IANA del tutor (null = usar la de negocio). */
+  timeZoneId?: string | null;
+  /** Título del bloque de metodología (null = título por defecto de la UI). */
+  approachTitle?: string | null;
+  /** Pasos de metodología configurados por el tutor (0-3). */
+  approachItems?: TutorApproachItem[] | null;
+  /** El tutor ocultó el bloque de metodología. */
+  approachHidden?: boolean;
+  /** El tutor ocultó la sección de reseñas (el rating del header se mantiene). */
+  reviewsHidden?: boolean;
+};
+
+/** Paso del bloque «Enfoque pedagógico» (espejo de TutorApproachItemDto). */
+export type TutorApproachItem = {
+  title: string;
+  description: string;
 };
 
 // ── Contratos de slots/reservas/pagos (espejo de ReservationDto.cs) ─
@@ -64,6 +80,10 @@ export type PaymentInfo = {
   currency: string;
   /** ISO 8601 UTC. */
   expiresAt: string;
+  /** Nombre del titular de la cuenta receptora (lo configura el Admin). */
+  receptorName?: string | null;
+  /** Motivo que el estudiante debe escribir en el pase SINPE. */
+  paymentReason?: string | null;
 };
 
 export type ReservationStatus =
@@ -101,6 +121,10 @@ export type Reservation = {
   meetSyncError?: string | null;
   /** Bloque de sesiones continuas al que pertenece (null si es suelta). */
   bookingGroupId?: string | null;
+  /** Materia elegida de las que imparte el tutor. */
+  subject?: string | null;
+  /** Temas o ejercicios que el estudiante escribió en el checkout. */
+  topics?: string | null;
   /** Resumen del bloque: todas sus sesiones y el monto total a pagar. */
   group?: BookingGroup | null;
   /** Solo presente en la respuesta 201 de creación. */
@@ -1635,6 +1659,47 @@ export async function fetchReservation(
   }
 }
 
+/**
+ * PUT /api/reservations/{id}/topics — guarda los temas de la sesión.
+ *
+ * Es independiente del comprobante: se envía antes o después y un fallo no
+ * bloquea el pago (el checkout lo trata como best-effort con aviso).
+ */
+export async function updateReservationTopics(
+  token: string,
+  reservationId: string,
+  topics: string,
+): Promise<ApiResult<Reservation>> {
+  try {
+    const res = await fetch(`${BASE_URL}/api/reservations/${reservationId}/topics`, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ topics }),
+    });
+
+    if (res.status === 409) {
+      return { ok: false, error: "La reserva ya no admite cambios." };
+    }
+    if (res.status === 422) {
+      return { ok: false, error: "El texto de los temas supera los 300 caracteres." };
+    }
+    if (res.status === 401) {
+      return { ok: false, error: "Tu sesión expiró. Vuelve a iniciar sesión." };
+    }
+    if (!res.ok) {
+      return { ok: false, error: "No se pudieron guardar los temas de la sesión." };
+    }
+
+    const data = (await res.json()) as Reservation;
+    return { ok: true, data };
+  } catch {
+    return { ok: false, error: "No se pudo conectar con el servidor" };
+  }
+}
+
 /** POST /api/reservations/{id}/comprobante — sube comprobante SINPE (queda en cola). */
 export async function submitComprobante(
   token: string,
@@ -1843,6 +1908,18 @@ export const SUPPORTED_TIME_ZONES = [
   { id: "UTC", label: "UTC" },
 ] as const;
 
+/** Zona de negocio por defecto (la misma que `Tutor.TimeZoneId`). */
+export const DEFAULT_TIME_ZONE = "America/Costa_Rica";
+
+/**
+ * Etiqueta legible de una zona IANA, para mostrar junto al motor de reserva.
+ * Una zona desconocida devuelve el propio id (nunca queda vacío).
+ */
+export function timeZoneLabelOf(timeZoneId: string | null | undefined): string {
+  const id = timeZoneId?.trim() || DEFAULT_TIME_ZONE;
+  return SUPPORTED_TIME_ZONES.find((z) => z.id === id)?.label ?? id;
+}
+
 /** GET /api/tutors/me/availability — configuración completa de la agenda. */
 export async function fetchAvailability(
   token: string,
@@ -2011,6 +2088,88 @@ export async function updateBookingRules(
       return { ok: false, error: "No se pudieron guardar las reglas." };
     }
     const data = (await res.json()) as BookingRules;
+    return { ok: true, data };
+  } catch {
+    return { ok: false, error: "No se pudo conectar con el servidor" };
+  }
+}
+
+// ── Cuenta SINPE de plataforma (espejo de SinpeAccountController) ──
+
+/**
+ * Cuenta SINPE Móvil publicada al estudiante en el checkout. La configura el
+ * Admin (número, titular y motivo); el número sigue validándose en el arranque
+ * de la API como red de seguridad.
+ */
+export type SinpeAccount = {
+  receptorPhone: string;
+  receptorName: string;
+  paymentReason: string;
+  /** Última actualización (ISO UTC); fecha mínima si nunca se configuró. */
+  updatedAt: string;
+};
+
+/** Cuerpo del PUT /api/admin/sinpe-account. */
+export type SinpeAccountInput = Pick<
+  SinpeAccount,
+  "receptorPhone" | "receptorName" | "paymentReason"
+>;
+
+/** Valores que usaba el código antes de ser configurable (respaldo de UI). */
+export const SINPE_ACCOUNT_DEFAULTS: SinpeAccountInput = {
+  receptorPhone: "",
+  receptorName: "TutHoras Centroamérica S.A.",
+  paymentReason: "AURALEARN-TUTORIA",
+};
+
+/** GET /api/sinpe-account — cuenta vigente (endpoint público, sin PII). */
+export async function fetchSinpeAccount(): Promise<ApiResult<SinpeAccount>> {
+  try {
+    const res = await fetch(`${BASE_URL}/api/sinpe-account`);
+    if (!res.ok) {
+      return { ok: false, error: "No se pudo cargar la cuenta SINPE." };
+    }
+    const data = (await res.json()) as SinpeAccount;
+    return { ok: true, data };
+  } catch {
+    return { ok: false, error: "No se pudo conectar con el servidor" };
+  }
+}
+
+/** PUT /api/admin/sinpe-account — configura la cuenta SINPE (solo Admin). */
+export async function updateSinpeAccount(
+  token: string,
+  account: SinpeAccountInput,
+): Promise<ApiResult<SinpeAccount>> {
+  try {
+    const res = await fetch(`${BASE_URL}/api/admin/sinpe-account`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify(account),
+    });
+    if (res.status === 401) {
+      return { ok: false, error: "Tu sesión expiró. Vuelve a iniciar sesión." };
+    }
+    if (res.status === 403) {
+      return { ok: false, error: "No tienes permisos de administrador." };
+    }
+    if (res.status === 422) {
+      const body = (await res.json().catch(() => null)) as { error?: string } | null;
+      switch (body?.error) {
+        case "SINPE_ACCOUNT_INVALID_PHONE":
+          return { ok: false, error: "El número receptor debe tener exactamente 8 dígitos." };
+        case "SINPE_ACCOUNT_INVALID_NAME":
+          return { ok: false, error: "El nombre del titular debe tener entre 3 y 120 caracteres." };
+        case "SINPE_ACCOUNT_INVALID_REASON":
+          return { ok: false, error: "El motivo debe tener entre 3 y 40 caracteres." };
+        default:
+          return { ok: false, error: "Hay valores inválidos en la cuenta SINPE." };
+      }
+    }
+    if (!res.ok) {
+      return { ok: false, error: "No se pudo guardar la cuenta SINPE." };
+    }
+    const data = (await res.json()) as SinpeAccount;
     return { ok: true, data };
   } catch {
     return { ok: false, error: "No se pudo conectar con el servidor" };

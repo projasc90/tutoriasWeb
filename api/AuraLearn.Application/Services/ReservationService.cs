@@ -20,16 +20,32 @@ public class ReservationService(
     SinpeComprobanteValidator comprobanteValidator,
     IBookingRulesRepository bookingRules,
     ReservationMeetCoordinator meetCoordinator,
-    IFileStorage storage)
+    IFileStorage storage,
+    ISinpeAccountRepository sinpeAccounts)
 {
     /// <summary>
-    /// Tipos de archivo admitidos como comprobante (imagen o PDF).
+    /// Tipo de archivo admitido como comprobante (imagen o PDF).
     /// </summary>
     private static readonly string[] AllowedProofContentTypes =
         ["application/pdf", "image/jpeg", "image/png"];
 
     /// <summary>Tope por archivo del comprobante (5 MB), espejo del cliente.</summary>
     private const long MaxProofBytes = 5 * 1024 * 1024;
+
+    /// <summary>
+    /// Cuenta SINPE que se publica al estudiante: la configura el Admin en BD.
+    /// Si la fila no existe (BD recién migrada), se usa el número de arranque
+    /// (<c>Sinpe__ReceptorPhone</c>, validado en el fail-fast) y los valores por
+    /// defecto del titular y del motivo.
+    /// </summary>
+    private async Task<(string Phone, string? Name, string? Reason)> ResolveSinpeAsync(
+        CancellationToken ct)
+    {
+        var account = await sinpeAccounts.GetAsync(ct);
+        return account is null
+            ? (sinpe.ReceptorPhone, SinpeAccountDefaults.ReceptorName, SinpeAccountDefaults.PaymentReason)
+            : (account.ReceptorPhone, account.ReceptorName, account.PaymentReason);
+    }
 
     /// <summary>
     /// Crea una reserva idempotente. Reintentos del cliente con la misma idempotencyKey
@@ -117,11 +133,16 @@ public class ReservationService(
             return ReservationResult<ReservationDto>.Created(dtoConfirmado);
         }
 
+        var account = await ResolveSinpeAsync(ct);
         var paymentInfo = new PaymentInfoDto(
-            ReceptorPhone: sinpe.ReceptorPhone,
+            ReceptorPhone: account.Phone,
             AmountCrc: reservation.PriceCrc,
             Currency: "CRC",
-            ExpiresAt: reservation.ExpiresAt);
+            ExpiresAt: reservation.ExpiresAt)
+        {
+            ReceptorName = account.Name,
+            PaymentReason = account.Reason,
+        };
 
         var dto = ToDto(reservation, slot.Tutor.Name, slot.StartAt, slot.EndAt, paymentInfo);
         return ReservationResult<ReservationDto>.Created(dto);
@@ -295,11 +316,16 @@ public class ReservationService(
             return ReservationResult<ReservationDto>.Created(paidDto);
         }
 
+        var account = await ResolveSinpeAsync(ct);
         var paymentInfo = new PaymentInfoDto(
-            ReceptorPhone: sinpe.ReceptorPhone,
+            ReceptorPhone: account.Phone,
             AmountCrc: total,
             Currency: "CRC",
-            ExpiresAt: groupReservations[0].ExpiresAt);
+            ExpiresAt: groupReservations[0].ExpiresAt)
+        {
+            ReceptorName = account.Name,
+            PaymentReason = account.Reason,
+        };
 
         var dto = ToDto(groupReservations[0], first.Tutor.Name, first.StartAt, first.EndAt, paymentInfo)
             with { Group = groupDto };
@@ -350,11 +376,12 @@ public class ReservationService(
 
         // Validación automática del comprobante
         var slot = await slots.GetByIdAsync(reservation.SlotId, ct);
+        var account = await ResolveSinpeAsync(ct);
         var dto = new SinpeComprobanteDto(
             ConfirmationNumber: request.ConfirmationNumber,
             AmountCrc: request.AmountCrc,
-            ReceptorPhone: sinpe.ReceptorPhone,
-            ReservationPhone: sinpe.ReceptorPhone,
+            ReceptorPhone: account.Phone,
+            ReservationPhone: account.Phone,
             WindowStart: reservation.CreatedAt,
             WindowEnd: reservation.ExpiresAt,
             PriceCrc: expectedAmount,
@@ -579,6 +606,61 @@ public class ReservationService(
             ToDto(reservation, slot?.Tutor.Name ?? "", slot?.StartAt ?? DateTime.MinValue, slot?.EndAt ?? DateTime.MinValue));
     }
 
+    /// <summary>
+    /// Guarda los temas que el estudiante quiere tratar en la sesión (los escribe
+    /// en el checkout y el tutor los ve en su panel junto al nombre del alumno).
+    ///
+    /// <para>
+    /// Es independiente del comprobante: se puede guardar antes o después de
+    /// subirlo, y un fallo aquí no debe bloquear el pago. Solo el dueño de la
+    /// reserva puede editarlo, y únicamente mientras la sesión siga viva
+    /// (PendingPayment, Confirmed o Completed); en un bloque se escribe en todas
+    /// sus sesiones para que el tutor no vea el contexto a medias.
+    /// </para>
+    /// </summary>
+    public async Task<ReservationResult<ReservationDto>> UpdateTopicsAsync(
+        Guid reservationId, Guid studentId, UpdateReservationTopicsRequest request, CancellationToken ct)
+    {
+        var reservation = await reservations.GetByIdAsync(reservationId, ct);
+        if (reservation is null)
+            return ReservationResult<ReservationDto>.NotFound();
+
+        if (reservation.StudentId != studentId)
+            return ReservationResult<ReservationDto>.Forbidden();
+
+        if (reservation.Status is not (ReservationStatus.PendingPayment
+            or ReservationStatus.Confirmed
+            or ReservationStatus.Completed))
+        {
+            return ReservationResult<ReservationDto>.Conflict();
+        }
+
+        var topics = request.Topics?.Trim() ?? string.Empty;
+        if (topics.Length > UpdateReservationTopicsRequest.MaxTopicsLength)
+            return ReservationResult<ReservationDto>.Invalid();
+
+        // Vacío = borrar el texto (el estudiante puede arrepentirse).
+        var value = topics.Length == 0 ? null : topics;
+
+        if (reservation.BookingGroupId is { } groupId)
+        {
+            await reservations.MutateGroupAsync(groupId, group =>
+            {
+                foreach (var r in group)
+                    r.Topics = value;
+            }, ct);
+        }
+        else
+        {
+            reservation.Topics = value;
+            await reservations.UpdateAsync(reservation, ct);
+        }
+
+        var slot = await slots.GetByIdAsync(reservation.SlotId, ct);
+        return ReservationResult<ReservationDto>.Found(
+            ToDto(reservation, slot?.Tutor.Name ?? "", slot?.StartAt ?? DateTime.MinValue, slot?.EndAt ?? DateTime.MinValue));
+    }
+
     /// <summary>Reservas del estudiante (para /mis-tutorias).</summary>
     public async Task<IReadOnlyList<ReservationDto>> GetByStudentAsync(
         Guid studentId, CancellationToken ct)
@@ -797,5 +879,6 @@ public class ReservationService(
             MeetSyncError = r.MeetSyncError,
             BookingGroupId = r.BookingGroupId,
             Subject = r.Subject,
+            Topics = r.Topics,
         };
 }

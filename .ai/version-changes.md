@@ -10,6 +10,36 @@ maxLines: 90
 Changelog por versión. Clasificación permitida: `feat`, `fix`, `refactor`, `db`, `test`, `docs`.
 > Solo las **4 versiones más recientes**; el histórico (≤ v0.31.0) vive en `.ai/archive/version-changes-historico.md`.
 
+## v0.34.0 — 2026-12-08
+
+- **feat(buscador):** el hero de la portada envía `query` y `availability` a
+  `/tutores`; el directorio los parsea en el servidor (`lib/tutores/search-params.ts`)
+  y reescribe la URL al filtrar. `Hoy mismo` → `Hoy`. Select «Nivel» eliminado
+  (GOTCHA-053: no existe en `Tutor`); el DTO/JSON del CMS lo conservan.
+- **feat(perfil):** fuera badge «En Línea», «99.4 % asistencia», «<15 min
+  respuesta», «12 Años de Cátedra» y la tarjeta «¿Requieres un horario especial?».
+  Metodología configurable (título + 3 pasos `Título|Descripción` en `text[]`) con
+  interruptor de ocultar; reseñas ocultables. Zona horaria real bajo
+  «3. Horarios Disponibles» (`timeZoneLabelOf`). `TutorDto` gana `TimeZoneId`,
+  `ApproachTitle`, `ApproachItems`, `ApproachHidden`, `ReviewsHidden` como `init`.
+- **feat(checkout):** foto real del tutor, contador `mm:ss` con tick de 1 s y
+  `role="timer"`, teléfono emisor a 8 dígitos con `+506`. `reservations.topics` +
+  `PUT /api/reservations/{id}/topics`: el alumno escribe los temas y el tutor los
+  ve en `/tutor/sesiones` con la materia.
+- **feat(sinpe):** tabla singleton `sinpe_account` (`receptor_phone`,
+  `receptor_name`, `payment_reason`) editable en `/admin/sinpe`; `GET
+  /api/sinpe-account` anónimo + `PUT /api/admin/sinpe-account`. `PaymentInfoDto`
+  publica titular y motivo; se eliminó el `?? "88888888"`. El fail-fast de
+  `Sinpe__ReceptorPhone` sigue vigente como seed/fallback.
+- **db:** migración `20261209053819_AddProfileCustomizationAndSinpeAccount`
+  (`approach_*`, `reviews_hidden`, `topics`, `sinpe_account`) con
+  `// ROLLBACK MANUAL`.
+- Validado: `dotnet test` **462/462** (8 omitidos) · web lint 0 errores (8
+  warnings previos), `tsc` limpio, build **36 rutas** (`/admin/sinpe` nueva,
+  `/tutores` pasa a `ƒ`).
+- Pendiente app Flutter: `checkout_screen.dart` sigue con `88888888` y
+  `AURALEARN-TUTORIA`; no edita metodología ni muestra temas.
+
 ## v0.33.3 — 2026-12-08
 
 - **docs(manual):** maquetación del índice y de las cabeceras de capítulo.

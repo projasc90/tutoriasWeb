@@ -119,8 +119,12 @@ public class LandingContentValidator : AbstractValidator<LandingContentDto>
 
         if (!InRange(hero.Badges?.Count, 0, 4))
             FailCount(ctx, "hero.badges", "El hero admite hasta 4 distintivos.");
-        if (!InRange(hero.Search.LevelOptions?.Count, 1, 8))
-            FailCount(ctx, "hero.search.levelOptions", "El nivel académico necesita entre 1 y 8 opciones.");
+        // `levelLabel`/`levelOptions` siguen en el contrato por compatibilidad con
+        // documentos ya guardados, pero el directorio no filtra por nivel
+        // (Tutor no tiene esa columna), así que el hero ya no lo muestra. Se deja
+        // opcional (0 opciones) para que un documento antiguo o nuevo guarde igual.
+        if (!InRange(hero.Search.LevelOptions?.Count, 0, 8))
+            FailCount(ctx, "hero.search.levelOptions", "El nivel académico admite hasta 8 opciones.");
         if (!InRange(hero.Search.AvailabilityOptions?.Count, 1, 6))
             FailCount(ctx, "hero.search.availabilityOptions", "La disponibilidad necesita entre 1 y 6 opciones.");
         if (!InRange(hero.Search.FrequentTags?.Count, 0, 8))

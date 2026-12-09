@@ -4,10 +4,14 @@
  * Motor de reserva sticky (Stitch 02, columna derecha):
  * 1. Modalidad: siempre 1-a-1 (no hay packs)
  * 2. Tira horizontal de días (solo los que tienen horas libres)
- * 3. Horarios agrupados Mañana / Tarde / Noche (hora CR), solo horas libres
+ * 3. Horarios agrupados Mañana / Tarde / Noche, solo horas libres, con la zona
+ *    horaria real del tutor (el formateo sigue en hora de Costa Rica: ver nota
+ *    en `lib/time.ts` — mostrar la zona sin convertir sería peor, así que la
+ *    etiqueta advierte la zona configurada por el tutor y el texto de la cita
+ *    sigue indicando la hora local del motor).
  * 4. Selección de una hora o de un bloque de horas CONSECUTIVAS (un solo pago)
  * 5. Cita(s) seleccionada(s) + subtotal + CTA "Continuar al Pago/Checkout"
- * 6. Garantía + métodos de pago aceptados
+ * 6. Métodos de pago aceptados
  */
 
 import Link from "next/link";
@@ -44,6 +48,8 @@ export function BookingEngine(props: {
   loginHref: string | null;
   /** Materia elegida (obligatoria para reservar). */
   subject: string | null;
+  /** Etiqueta legible de la zona horaria del tutor (ej. «Costa Rica (GMT-6)»). */
+  timeZoneLabel: string;
 }) {
   const {
     slots, selectedSlotIds, onToggleSlot,
@@ -52,6 +58,7 @@ export function BookingEngine(props: {
     disabled, loading, onSubmit,
     requiresLogin, loginHref,
     subject,
+    timeZoneLabel,
   } = props;
 
   // Agrupa por día (key determinista YYYY-MM-DD en zona CR) + label es-CR
@@ -102,14 +109,9 @@ export function BookingEngine(props: {
     <aside className="space-y-4 lg:sticky lg:top-24">
       <div className="relative overflow-hidden rounded-2xl bg-surface-container-lowest p-6 shadow-xl">
         {/* Header */}
-        <div className="flex items-center justify-between pb-2">
-          <div className="flex items-center gap-2">
-            <MaterialIcon name="event_available" className="text-[22px] text-primary" />
-            <h3 className="text-headline-sm text-on-surface">Motor de Reserva</h3>
-          </div>
-          <span className="inline-flex items-center rounded-full bg-surface-container px-2 py-0.5 text-label-sm font-bold text-primary">
-            En Vivo
-          </span>
+        <div className="flex items-center gap-2 pb-2">
+          <MaterialIcon name="event_available" className="text-[22px] text-primary" />
+          <h3 className="text-headline-sm text-on-surface">Motor de Reserva</h3>
         </div>
 
         {/* 1. Modalidad: siempre 1-a-1 (el pack de 4 sesiones ya no existe) */}
@@ -174,13 +176,17 @@ export function BookingEngine(props: {
         <div className="space-y-3 pt-4">
           <div className="flex items-center justify-between">
             <label className="text-label-md font-semibold text-on-surface">
-              3. Horarios Disponibles (Hora San José - UTC-6)
+              3. Horarios Disponibles
             </label>
             <span className="flex items-center gap-0.5 text-label-sm text-primary">
               <span className="h-1.5 w-1.5 animate-ping rounded-full bg-primary" />
               {slotsOfSelectedDay().length} libres
             </span>
           </div>
+          {/* Zona horaria real del tutor (la configura en /tutor/disponibilidad) */}
+          <p className="text-label-sm text-on-surface-variant">
+            {timeZoneLabel}
+          </p>
           {slotsOfSelectedDay().length === 0 ? (
             <p className="rounded-lg bg-surface-container-low p-3 text-body-md text-on-surface-variant">
               Este día ya no tiene horas libres. Elige otro día.
@@ -247,7 +253,7 @@ export function BookingEngine(props: {
                 ? `Día elegido: ${byDay.get(activeDayKey)?.label}. Falta el horario`
                 : "Elige día y horario"
               : sessionCount === 1
-                ? `${dayLabelOf(first!)}, ${formatHourEsCr(first!.startAt)} (Hora de Costa Rica / UTC-6)`
+                ? `${dayLabelOf(first!)}, ${formatHourEsCr(first!.startAt)}`
                 : `${dayLabelOf(first!)} · ${formatHourEsCr(first!.startAt)} – ${endHourOf(last!)} · ${sessionCount} sesiones`}
           </p>
         </div>
@@ -348,25 +354,6 @@ export function BookingEngine(props: {
           <span>•</span>
           <span>Colones costarricenses (₡)</span>
         </div>
-      </div>
-
-      {/* Horario especial */}
-      <div className="flex items-center justify-between rounded-xl bg-surface-container-lowest p-4 shadow-sm">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary-fixed text-primary">
-            <MaterialIcon name="calendar_month" className="text-[20px]" />
-          </div>
-          <div>
-            <p className="text-label-md font-bold text-on-surface">¿Requieres un horario especial?</p>
-            <p className="text-label-sm text-on-surface-variant">El tutor responde consultas de agenda por mensaje privado</p>
-          </div>
-        </div>
-        <button
-          type="button"
-          className="rounded-lg bg-surface-container px-3 py-1.5 text-label-md font-bold text-on-surface transition-colors hover:bg-surface-container-high"
-        >
-          Enviar Mensaje
-        </button>
       </div>
     </aside>
   );

@@ -42,7 +42,8 @@ public class BookingValidationTests
             new SinpeComprobanteValidator(),
             Substitute.For<IBookingRulesRepository>(),
             TestMeetCoordinator.Disabled(_reservations),
-            _storage);
+            _storage,
+            TestSinpeAccounts.Empty());
 
         _reservations.TryAddBlockAsync(Arg.Any<IReadOnlyList<Reservation>>(), Arg.Any<CancellationToken>(), Arg.Any<Func<CancellationToken, Task<bool>>?>())
             .Returns(true);
@@ -333,7 +334,8 @@ public class BookingGroupProofRegressionTests
             new SinpeComprobanteValidator(),
             Substitute.For<IBookingRulesRepository>(),
             TestMeetCoordinator.Disabled(_reservations),
-            _storage);
+            _storage,
+            TestSinpeAccounts.Empty());
     }
 
     private static Tutor MakeTutor() => new()

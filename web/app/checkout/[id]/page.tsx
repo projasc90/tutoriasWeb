@@ -17,7 +17,8 @@ import { useAuth } from "@/hooks/use-auth";
 import { useReservation, useReservationPoll } from "@/hooks/use-reservation";
 import { useToast } from "@/hooks/use-toast";
 import { useTutor } from "@/hooks/use-tutor";
-import { uploadComprobante } from "@/lib/api";
+import { useSinpeAccount } from "@/hooks/use-sinpe-account";
+import { uploadComprobante, updateReservationTopics, tutorPhotoUrl, timeZoneLabelOf } from "@/lib/api";
 import { formatCrc } from "@/lib/time";
 import type { Reservation } from "@/lib/api";
 import { CheckoutStepper } from "@/components/checkout/checkout-stepper";
@@ -46,16 +47,27 @@ export default function CheckoutPage() {
 
   const [confirmationNumber, setConfirmationNumber] = useState("");
   const [phone, setPhone] = useState("");
+  const [topics, setTopics] = useState("");
+  const [topicsLoaded, setTopicsLoaded] = useState(false);
   const [proof, setProof] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
+
+  // Si el estudiante ya había escrito los temas (volvió al checkout), se
+  // precargan una sola vez. Patrón «adjust state during render»: así el polling
+  // no pisa lo que está escribiendo.
+  if (!topicsLoaded && reservation) {
+    setTopicsLoaded(true);
+    setTopics(reservation.topics ?? "");
+  }
 
   // El monto del comprobante es siempre el precio de la reserva (validación
   // exacta del backend); se muestra y envía tal cual.
 
-  // Reloj para el banner temporizador (refresco por minuto)
+  // Reloj para la cuenta regresiva: tick de 1 s (antes era de 30 s, así que el
+  // contador ni siquiera bajaba al ritmo real).
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 30_000);
+    const t = setInterval(() => setNow(Date.now()), 1_000);
     return () => clearInterval(t);
   }, []);
 
@@ -85,6 +97,8 @@ export default function CheckoutPage() {
       setConfirmationNumber={setConfirmationNumber}
       phone={phone}
       setPhone={setPhone}
+      topics={topics}
+      setTopics={setTopics}
       proof={proof}
       setProof={setProof}
       uploading={uploading}
@@ -112,6 +126,14 @@ export default function CheckoutPage() {
         if (!uploaded.ok) {
           toast.error(uploaded.error);
           return { ok: false, error: uploaded.error };
+        }
+
+        // Los temas son opcionales y no bloquean el pago: si fallan se avisa y
+        // se sigue (el estudiante puede reenviarlos al recargar el checkout).
+        const trimmedTopics = topics.trim();
+        if (trimmedTopics && trimmedTopics !== (reservation.topics ?? "")) {
+          const topicsResult = await updateReservationTopics(token, reservation.id, trimmedTopics);
+          if (!topicsResult.ok) toast.error(topicsResult.error);
         }
 
         const result = await reservationApi.submitComprobante(token, reservation.id, {
@@ -170,6 +192,8 @@ type CheckoutFormProps = {
   setConfirmationNumber: (v: string) => void;
   phone: string;
   setPhone: (v: string) => void;
+  topics: string;
+  setTopics: (v: string) => void;
   proof: File | null;
   setProof: (file: File | null) => void;
   uploading: boolean;
@@ -184,22 +208,30 @@ function CheckoutForm(props: CheckoutFormProps) {
   const {
     reservation, confirmationNumber, setConfirmationNumber,
     phone, setPhone,
+    topics, setTopics,
     proof, setProof, uploading,
     now, submitState, submit, onSubmitted,
   } = props;
 
   // Datos del tutor para el snapshot (catálogo real; null-safe si aún carga)
   const { tutor } = useTutor(reservation.tutorId || null);
+  // Cuenta SINPE configurada por el Admin: número, titular y motivo.
+  const { state: sinpeState } = useSinpeAccount();
 
   const payment = reservation.paymentInfo;
-  const receptorPhone = payment?.receptorPhone ?? "88888888";
+  // Prioridad: lo que devolvió la creación (201) → la cuenta configurada → vacío.
+  const sinpeAccount = sinpeState.status === "success" ? sinpeState.data : null;
+  const receptorPhone = payment?.receptorPhone ?? sinpeAccount?.receptorPhone ?? "";
+  const receptorName = payment?.receptorName ?? sinpeAccount?.receptorName ?? "";
+  const paymentReason = payment?.paymentReason ?? sinpeAccount?.paymentReason ?? "";
   // En un bloque, el comprobante cubre la suma de todas las sesiones (PaymentInfo
   // ya trae ese total en la respuesta de creación; Group lo repite al recargar).
   const group = reservation.group ?? null;
   const expectedAmount = payment?.amountCrc ?? group?.totalCrc ?? reservation.priceCrc;
   const expiresAt = payment?.expiresAt ?? reservation.expiresAt;
   const submitted = !!reservation.confirmationNumber;
-  const minutesLeft = Math.max(0, Math.floor((new Date(expiresAt).getTime() - now) / 60000));
+  // Segundos reales restantes (el banner los pinta como mm:ss).
+  const secondsLeft = Math.max(0, Math.ceil((new Date(expiresAt).getTime() - now) / 1000));
 
   const onFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -227,7 +259,7 @@ function CheckoutForm(props: CheckoutFormProps) {
           <CheckoutStepper />
 
           <div className="mt-4">
-            <TimerBanner minutesLeft={minutesLeft} />
+            <TimerBanner secondsLeft={secondsLeft} />
           </div>
 
           <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
@@ -235,15 +267,20 @@ function CheckoutForm(props: CheckoutFormProps) {
             <div className="space-y-6 lg:col-span-7 xl:col-span-8">
               <BookingDetails
                 tutorName={reservation.tutorName}
-                subject={tutor?.subjects[0] ?? "Tutoría 1-a-1"}
+                subject={reservation.subject ?? tutor?.subjects[0] ?? "Tutoría 1-a-1"}
                 startAt={group?.startAt ?? reservation.startAt}
                 endAt={group?.endAt ?? reservation.endAt}
                 group={group}
+                topics={topics}
+                onTopicsChange={setTopics}
+                timeZoneLabel={timeZoneLabelOf(tutor?.timeZoneId)}
               />
 
               <form id="checkout-form" onSubmit={onFormSubmit}>
                 <PaymentMethodCard
                   receptorPhone={receptorPhone}
+                  receptorName={receptorName}
+                  paymentReason={paymentReason}
                   amountCrc={expectedAmount}
                   confirmationNumber={confirmationNumber}
                   setConfirmationNumber={setConfirmationNumber}
@@ -273,10 +310,11 @@ function CheckoutForm(props: CheckoutFormProps) {
               <OrderSummary
                 tutorName={reservation.tutorName}
                 tutorCredentials={tutor ? `${tutor.credentials} · ${tutor.institution}` : "Tutor verificado"}
+                tutorPhotoUrl={tutor?.photoUrl ? tutorPhotoUrl(tutor.id) : null}
                 tutorRating={tutor?.rating ?? 0}
                 tutorReviews={tutor?.reviews ?? 0}
                 priceCrc={expectedAmount}
-                minutesLeft={minutesLeft}
+                secondsLeft={secondsLeft}
                 submitState={submitState}
                 submitLabel={submitLabel}
                 onSubmit={confirmClick}

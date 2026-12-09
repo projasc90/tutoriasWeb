@@ -21,6 +21,10 @@ const MAX_BYTES = 5 * 1024 * 1024;
 
 export function PaymentMethodCard(props: {
   receptorPhone: string;
+  /** Nombre del titular configurado por el Admin (null = sin dato aún). */
+  receptorName: string;
+  /** Motivo que el estudiante debe escribir (configurado por el Admin). */
+  paymentReason: string;
   amountCrc: number;
   confirmationNumber: string;
   setConfirmationNumber: (v: string) => void;
@@ -37,7 +41,7 @@ export function PaymentMethodCard(props: {
   const [fileError, setFileError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const {
-    receptorPhone, amountCrc,
+    receptorPhone, receptorName, paymentReason, amountCrc,
     confirmationNumber, setConfirmationNumber,
     phone, setPhone,
     submitted,
@@ -93,7 +97,7 @@ export function PaymentMethodCard(props: {
             <span className="text-label-sm font-bold uppercase tracking-wider text-primary">
               Transferencia Rápida Nacional
             </span>
-            <p className="mt-0.5 text-title-md text-on-surface">TutHoras Centroamérica S.A.</p>
+            <p className="mt-0.5 text-title-md text-on-surface">{receptorName}</p>
             <div className="mt-1 flex items-center gap-2 text-on-surface">
               <span className="rounded bg-surface-container-highest px-2 py-0.5 font-mono font-bold tracking-wider text-primary">
                 {receptorPhone}
@@ -115,7 +119,7 @@ export function PaymentMethodCard(props: {
               {formatCrc(amountCrc)}
             </span>
             <span className="block text-label-sm text-on-surface-variant">
-              Motivo: &quot;AURALEARN-TUTORIA&quot;
+              Motivo: &quot;{paymentReason}&quot;
             </span>
           </div>
         </div>
@@ -130,15 +134,20 @@ export function PaymentMethodCard(props: {
               <input
                 id="sinpe-phone"
                 type="tel"
-                maxLength={9}
-                placeholder="8765-4321"
+                inputMode="numeric"
+                maxLength={8}
+                placeholder="87654321"
                 disabled={submitted}
                 value={phone}
-                onChange={(e) => setPhone(e.target.value)}
+                // SINPE Móvil usa 8 dígitos: se descarta cualquier otro carácter en
+                // lugar de guardar un número que el banco no reconoce.
+                onChange={(e) => setPhone(e.target.value.replace(/\D/g, "").slice(0, 8))}
                 className="font-numeric w-full rounded-lg bg-surface-container-low py-2.5 pl-12 pr-3 text-on-surface placeholder:text-outline focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:opacity-60"
               />
             </div>
-            <p className="text-label-sm text-outline">El número desde el que ejecutó el pase SINPE.</p>
+            <p className="text-label-sm text-outline">
+              El número de 8 dígitos desde el que ejecutó el pase SINPE.
+            </p>
           </div>
           <div className="space-y-1.5">
             <label htmlFor="sinpe-ref" className="text-label-md text-on-surface">

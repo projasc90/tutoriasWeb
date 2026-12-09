@@ -14,6 +14,14 @@ import { INSTITUTION_GROUPS, institutionsByGroup } from "@/lib/data/institutions
 import { normalizeSubject, suggestSubjectCorrection } from "@/lib/subjects";
 import { crcToUsdReference } from "@/lib/payments";
 import { useCatalogs } from "@/hooks/use-catalogs";
+import {
+  ApproachEditor,
+  MAX_APPROACH_DESCRIPTION,
+  MAX_APPROACH_ITEMS,
+  MAX_APPROACH_TITLE,
+  withEmptyApproachRows,
+} from "@/components/tutor/profile/approach-editor";
+import type { TutorApproachItem } from "@/lib/api";
 import type {
   TutorProfile,
   UpdateTutorProfilePayload,
@@ -32,6 +40,11 @@ type FormState = {
   bio: string;
   subjects: string[];
   priceCrc: string;
+  approachTitle: string;
+  /** Siempre 3 filas: las vacías no se envían. */
+  approachItems: TutorApproachItem[];
+  approachHidden: boolean;
+  reviewsHidden: boolean;
 };
 
 const toForm = (p: TutorProfile): FormState => ({
@@ -41,6 +54,10 @@ const toForm = (p: TutorProfile): FormState => ({
   bio: p.bio,
   subjects: p.subjects,
   priceCrc: String(p.priceCrc),
+  approachTitle: p.approachTitle ?? "",
+  approachItems: withEmptyApproachRows(p.approachItems ?? []),
+  approachHidden: p.approachHidden,
+  reviewsHidden: p.reviewsHidden,
 });
 
 export function ProfileForm({
@@ -102,6 +119,14 @@ export function ProfileForm({
     if (!priceNumber || priceNumber < 1000) next.priceCrc = "Ingresa una tarifa válida (mínimo ₡1.000).";
     if (priceNumber > 50000) next.priceCrc = "La tarifa máxima es ₡50.000 por hora.";
     if (form.bio.trim().length < 40) next.bio = "Cuéntanos un poco más (mínimo 40 caracteres).";
+    // Metodología: el mismo límite que el backend para no perder texto al guardar.
+    const longStep = form.approachItems.find(
+      (item) =>
+        item.title.length > MAX_APPROACH_TITLE ||
+        item.description.length > MAX_APPROACH_DESCRIPTION,
+    );
+    if (longStep) next.approachItems = `Máximo ${MAX_APPROACH_TITLE} caracteres en el título y ${MAX_APPROACH_DESCRIPTION} en la descripción.`;
+    if (form.approachTitle.length > 120) next.approachTitle = "Máximo 120 caracteres.";
     setErrors(next);
     return Object.keys(next).length === 0;
   };
@@ -109,6 +134,16 @@ export function ProfileForm({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!validate()) return;
+
+    // Las filas sin título no se publican: se descartan antes de enviar.
+    const approachItems = form.approachItems
+      .filter((item) => item.title.trim().length > 0)
+      .slice(0, MAX_APPROACH_ITEMS)
+      .map((item) => ({
+        title: item.title.trim(),
+        description: item.description.trim(),
+      }));
+
     onSave({
       credentials: form.credentials.trim(),
       specialization: form.specialization.trim() || null,
@@ -117,6 +152,10 @@ export function ProfileForm({
       subjects: form.subjects,
       priceCrc: priceNumber,
       priceUsd: usdReference,
+      approachTitle: form.approachTitle.trim() || null,
+      approachItems,
+      approachHidden: form.approachHidden,
+      reviewsHidden: form.reviewsHidden,
     });
   };
 
@@ -330,6 +369,27 @@ export function ProfileForm({
           className={`${inputClass} resize-y`}
         />
       </Field>
+
+      <ApproachEditor
+        title={form.approachTitle}
+        items={form.approachItems}
+        hidden={form.approachHidden}
+        reviewsHidden={form.reviewsHidden}
+        onChange={(next) =>
+          setForm((f) => ({
+            ...f,
+            approachTitle: next.approachTitle,
+            approachItems: next.approachItems,
+            approachHidden: next.approachHidden,
+            reviewsHidden: next.reviewsHidden,
+          }))
+        }
+      />
+      {(errors.approachTitle || errors.approachItems) && (
+        <p role="alert" className="text-label-md text-error">
+          {errors.approachTitle ?? errors.approachItems}
+        </p>
+      )}
 
       {saveError && (
         <p role="alert" className="rounded-lg bg-error-container/30 px-4 py-3 text-label-md text-error">

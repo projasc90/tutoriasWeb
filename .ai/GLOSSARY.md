@@ -21,6 +21,9 @@ maxLines: 100
 | **Verificación de credenciales** | Proceso de revisión de atestados y títulos del tutor contra el registro de su institución (colegio o universidad). |
 | **Atestado** | Certificado de antecedentes/acreditación profesional presentado por el tutor. |
 | **SINPE Móvil** | Sistema de pagos instantáneos de Costa Rica; método principal de pago en colones. |
+| **Cuenta SINPE** | Datos que la plataforma publica al estudiante para pagar: **número receptor** (8 dígitos), **nombre del titular** y **motivo** del pase. Viven en la fila única `sinpe_account` y los edita el Admin en `/admin/sinpe`. |
+| **Motivo del SINPE** | Texto que el estudiante debe escribir en la descripción del pase (por defecto `AURALEARN-TUTORIA`). Se configura junto con la cuenta. |
+| **Teléfono emisor** | Número de 8 dígitos desde el que el estudiante ejecutó el pase; es opcional y queda en `reservations.comprobante_phone` para auditoría. |
 | **Comprobante SINPE** | Notificación/receipt de la transferencia; el backend valida su firma digital. |
 | **Firma digital** | Validación criptográfica/administrativa del comprobante SINPE para acreditar el pago. |
 | **Slot** | Espacio horario reservable en la agenda del tutor; motor de reservas garantiza exclusividad. |
@@ -33,7 +36,9 @@ maxLines: 100
 | **Reprogramación** | Cambio de horario implementado como cancelar + crear nueva reserva (decisión 2026-10-01): sin PATCH reschedule para no desincronizar el comprobante pagado. Con ≥12 h de anticipación la cancelación acredita el monedero. |
 | **Monedero** | Saldo acreditado en la cuenta del estudiante tras cancelaciones. |
 | **Institución** | Colegio o universidad de procedencia del tutor. Campo `institution` del contrato (la columna física sigue llamándose `university`, ver ADR-012). |
-| **Nivel académico** | Colegio (Secundaria), Bachillerato Internacional (IB), Examen de Admisión (PAA), Grado, Posgrado. |
+| **Nivel académico** | Colegio (Secundaria), Bachillerato Internacional (IB), Examen de Admisión (PAA), Grado, Posgrado. **No** es un atributo del tutor: el directorio no filtra por nivel y el buscador de la portada ya no lo ofrece. |
+| **Enfoque pedagógico** | Bloque del perfil público con un **título** y hasta **3 pasos** (título + descripción) que escribe el tutor (`tutors.approach_*`). Puede ocultarse sin borrar el texto (`ApproachHidden`). |
+| **Temas de la sesión** | Texto libre (≤300) que el estudiante escribe en el checkout sobre qué quiere resolver. Vive en `reservations.topics` y el tutor lo ve en `/tutor/sesiones`. No confundir con **materia** (`reservations.subject`), que es obligatoria y debe ser una que imparta el tutor. |
 | **PAA** | Prueba de Aptitud Académica (admisión UCR/TEC). |
 
 ## Técnicos

@@ -116,6 +116,7 @@ builder.Services.AddScoped<ITutorAvailabilityRepository, TutorAvailabilityReposi
 builder.Services.AddScoped<ITutorAvailabilityExceptionRepository, TutorAvailabilityExceptionRepository>();
 builder.Services.AddScoped<ITutorDocumentRepository, TutorDocumentRepository>();
 builder.Services.AddScoped<IBookingRulesRepository, BookingRulesRepository>();
+builder.Services.AddScoped<ISinpeAccountRepository, SinpeAccountRepository>();
 builder.Services.AddScoped<ILandingContentRepository, LandingContentRepository>();
 builder.Services.AddScoped<ICatalogsRepository, CatalogsRepository>();
 builder.Services.AddScoped<IReviewRepository, ReviewRepository>();
@@ -157,6 +158,7 @@ builder.Services.AddScoped<ReservationService>();
 builder.Services.AddScoped<SlotAvailabilityService>();
 builder.Services.AddScoped<AvailabilityService>();
 builder.Services.AddScoped<BookingRulesService>();
+builder.Services.AddScoped<SinpeAccountService>();
 builder.Services.AddScoped<LandingContentService>();
 builder.Services.AddScoped<CatalogsService>();
 builder.Services.AddScoped<LandingImageService>();

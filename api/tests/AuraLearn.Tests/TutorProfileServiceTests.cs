@@ -191,4 +191,105 @@ public class TutorProfileServiceTests
         Assert.Equal(VerificationStatus.PendingReview, tutor.VerificationStatus);
         await _tutors.Received(1).UpdateAsync(tutor, Arg.Any<CancellationToken>());
     }
+
+    // ── Metodología y visibilidad de reseñas ──────────────────────
+
+    [Fact]
+    public async Task UpdateProfile_WithApproach_PersistsTitleItemsAndToggles()
+    {
+        var tutor = CreateTutor();
+        _tutors.GetByUserIdAsync(tutor.UserId!.Value, Arg.Any<CancellationToken>())
+            .Returns(tutor);
+
+        var service = CreateService();
+        var request = CreateValidRequest() with
+        {
+            ApproachTitle = "  Mi método  ",
+            ApproachItems =
+            [
+                new TutorApproachItemDto("Diagnóstico", "Ubico los vacíos antes de empezar."),
+                new TutorApproachItemDto("Práctica guiada", "Resolvemos juntos paso a paso."),
+            ],
+            ApproachHidden = false,
+            ReviewsHidden = true,
+        };
+
+        var result = await service.UpdateProfileForCurrentUserAsync(
+            tutor.UserId!.Value, request, CancellationToken.None);
+
+        Assert.True(result.IsUpdated);
+        Assert.Equal("Mi método", tutor.ApproachTitle);
+        Assert.Equal(2, tutor.ApproachItems.Count);
+        Assert.Equal("Diagnóstico|Ubico los vacíos antes de empezar.", tutor.ApproachItems[0]);
+        Assert.True(tutor.ReviewsHidden);
+        Assert.False(tutor.ApproachHidden);
+
+        // El response devuelve el contrato tipado, no la fila cruda.
+        Assert.Equal(2, result.Value!.ApproachItems.Count);
+        Assert.Equal("Diagnóstico", result.Value!.ApproachItems[0].Title);
+        Assert.True(result.Value!.ReviewsHidden);
+    }
+
+    [Fact]
+    public async Task UpdateProfile_WithBlankApproachTitle_StoresNull()
+    {
+        var tutor = CreateTutor();
+        tutor.ApproachTitle = "Viejo título";
+        _tutors.GetByUserIdAsync(tutor.UserId!.Value, Arg.Any<CancellationToken>())
+            .Returns(tutor);
+
+        var service = CreateService();
+        var request = CreateValidRequest() with { ApproachTitle = "   " };
+        await service.UpdateProfileForCurrentUserAsync(
+            tutor.UserId!.Value, request, CancellationToken.None);
+
+        Assert.Null(tutor.ApproachTitle);
+    }
+
+    [Fact]
+    public async Task UpdateProfile_WithMoreThanThreeApproachItems_ReturnsInvalid()
+    {
+        var tutor = CreateTutor();
+        _tutors.GetByUserIdAsync(tutor.UserId!.Value, Arg.Any<CancellationToken>())
+            .Returns(tutor);
+
+        var service = CreateService();
+        var request = CreateValidRequest() with
+        {
+            ApproachItems =
+            [
+                new TutorApproachItemDto("Uno", ""),
+                new TutorApproachItemDto("Dos", ""),
+                new TutorApproachItemDto("Tres", ""),
+                new TutorApproachItemDto("Cuatro", ""),
+            ],
+        };
+
+        var result = await service.UpdateProfileForCurrentUserAsync(
+            tutor.UserId!.Value, request, CancellationToken.None);
+
+        Assert.True(result.IsInvalid);
+        await _tutors.DidNotReceive().UpdateAsync(Arg.Any<Tutor>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task UpdateProfile_WithSeparatorInApproachTitle_ReturnsInvalid()
+    {
+        // El carácter «|» es el separador de la columna text[]: un título que lo
+        // contenga se partiría en dos al leerlo.
+        var tutor = CreateTutor();
+        _tutors.GetByUserIdAsync(tutor.UserId!.Value, Arg.Any<CancellationToken>())
+            .Returns(tutor);
+
+        var service = CreateService();
+        var request = CreateValidRequest() with
+        {
+            ApproachItems = [new TutorApproachItemDto("A|B", "Descripción")],
+        };
+
+        var result = await service.UpdateProfileForCurrentUserAsync(
+            tutor.UserId!.Value, request, CancellationToken.None);
+
+        Assert.True(result.IsInvalid);
+    }
 }

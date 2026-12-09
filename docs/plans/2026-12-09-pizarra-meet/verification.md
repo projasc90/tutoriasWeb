@@ -143,6 +143,39 @@ rechaza con un `PERMISSION_DENIED` que no explica la causa.
 sin mirar el enlace) y el panel consulta las **dos** fuentes en paralelo, ignorando
 en silencio la que responda 403.
 
+### Bug 2 — 422 y 500 al abrir la sala (2026-12-09, GOTCHA-073)
+
+**Síntoma:** al pulsar «Abrir pizarra», `POST /api/whiteboard/rooms` devolvía
+**422** y, acto seguido, **500** en la misma pantalla.
+
+**Causa doble:**
+
+1. **422 `WHITEBOARD_ACCOUNT_NOT_LINKED`** — el servicio exigía identidad de Firebase
+   del estudiante **y** del tutor. Los tutores del seed no tienen `User.UserId`, así que
+   su `ExternalSubject` es `null` y la sala se rechazaba por el lado que no estaba
+   pidiendo entrar.
+2. **500** — al canjear la service account, `RSA.ImportFromPem` lanza
+   **`ArgumentException`** (no `CryptographicException`) si la clave no es PEM válida,
+   que es justo lo que pasa al pegar el JSON con los `\n` mal escapados. Solo se
+   capturaba la segunda excepción.
+
+**Corrección:**
+
+- `ResolveParticipantsAsync` incluye **siempre** al solicitante (ya validado como
+  partícipe) y al otro lado solo si tiene identidad vinculada. La autorización no se
+  debilita: `participants` solo contiene gente que el servicio ya confirmó.
+- `CreateAssertion` captura `CryptographicException | ArgumentException | FormatException`
+  y `PutAsync` captura los fallos de transporte: el endpoint responde **503**
+  `WHITEBOARD_STORE_UNAVAILABLE`, no un 500 sin causa.
+
+**Regresión añadida:** `EnsureRoom_funciona_si_el_otro_participe_no_tiene_google_vinculado`
+(reproduce el 422). Total: **490/490** tests.
+
+> **Pendiente en producción del proyecto `api`:** la variable
+> `Firebase__ServiceAccountJson` debe contener el JSON compactado en **una línea**. Si
+> se pegó con saltos reales o con `\n` dobles, la firma falla y ahora se verá como 503
+> (antes 500).
+
 ## Riesgos residuales de la fase
 
 

@@ -128,7 +128,7 @@ public class WhiteboardRoomService(
         if (now < opensAt || now > expiresAt)
             return WhiteboardRoomResult.Invalid(WhiteboardErrors.OutsideWindow);
 
-        var participants = await ResolveParticipantsAsync(reservation, ct);
+        var participants = await ResolveParticipantsAsync(reservation, userId, ct);
         if (participants is null)
             return WhiteboardRoomResult.Invalid(WhiteboardErrors.AccountNotLinked);
 
@@ -141,8 +141,11 @@ public class WhiteboardRoomService(
             expiresAt,
             WhiteboardRoomGrant.OpenStatus);
 
+        // Fallo del transporte (credencial mal formada, red, permisos): 503, no 422.
+        // La diferencia importa: 422 significa «tu petición no es válida» y aquí el
+        // problema es del servidor, no del usuario.
         if (!await store.SaveGrantAsync(grant, ct))
-            return WhiteboardRoomResult.Invalid(WhiteboardErrors.StoreUnavailable);
+            return WhiteboardRoomResult.Unavailable();
 
         return WhiteboardRoomResult.Ok(new WhiteboardRoomDto(
             roomId,
@@ -175,7 +178,7 @@ public class WhiteboardRoomService(
         if (reservation.Status != ReservationStatus.Confirmed)
             return WhiteboardSessionResult.Invalid(WhiteboardErrors.ReservationNotConfirmed);
 
-        var participants = await ResolveParticipantsAsync(reservation, ct);
+        var participants = await ResolveParticipantsAsync(reservation, userId, ct);
         if (participants is null)
             return WhiteboardSessionResult.Invalid(WhiteboardErrors.AccountNotLinked);
 
@@ -235,24 +238,40 @@ public class WhiteboardRoomService(
         || (reservation.Slot.Tutor.UserId is { } tutorUserId && tutorUserId == userId);
 
     /// <summary>
-    /// Identidades de Firebase de los dos lados. Las cuentas sin vínculo externo no
-    /// pueden participar: las *rules* comparan `auth.uid`, y un `Guid` del API no
-    /// existe en Firebase.
+    /// Identidades de Firebase para el *grant*.
+    ///
+    /// **El solicitante siempre entra**, porque ya se validó que es partícipe; el
+    /// otro lado solo si tiene cuenta de Google vinculada. Antes exigíamos las dos
+    /// y una reserva con un tutor sin `UserId` (los del seed) devolvía
+    /// `ACCOUNT_NOT_LINKED` aunque el estudiante sí pudiera dibujar: bloqueaba la
+    /// pizarra por el lado que no estaba pidiendo entrar.
+    ///
+    /// No debilita la autorización: `participants` solo contiene identidades de
+    /// personas que este servicio ya confirmó como parte de la reserva. Si el otro
+    /// participante abre la sala, su propia llamada lo añade.
     /// </summary>
     private async Task<Participants?> ResolveParticipantsAsync(
-        Reservation reservation, CancellationToken ct)
+        Reservation reservation, Guid requesterId, CancellationToken ct)
     {
-        var studentUid = await GetFirebaseUidAsync(reservation.StudentId, ct);
-        var tutorUid = reservation.Slot.Tutor.UserId is { } tutorUserId
-            ? await GetFirebaseUidAsync(tutorUserId, ct)
-            : null;
-
-        if (studentUid is null || tutorUid is null)
+        var requesterUid = await GetFirebaseUidAsync(requesterId, ct);
+        if (requesterUid is null)
             return null;
 
-        var all = new List<string> { studentUid };
-        if (!string.Equals(studentUid, tutorUid, StringComparison.Ordinal))
-            all.Add(tutorUid);
+        var otherId = requesterId == reservation.StudentId
+            ? reservation.Slot.Tutor.UserId
+            : reservation.StudentId;
+
+        var otherUid = otherId is { } id ? await GetFirebaseUidAsync(id, ct) : null;
+
+        var all = new List<string> { requesterUid };
+        if (otherUid is not null && !string.Equals(otherUid, requesterUid, StringComparison.Ordinal))
+            all.Add(otherUid);
+
+        // `tutorUid` es informativo: si el tutor no tiene cuenta vinculada se deja
+        // al solicitante, para no publicar un identificador inventado.
+        var tutorUid = requesterId == reservation.StudentId
+            ? otherUid ?? requesterUid
+            : requesterUid;
 
         return new Participants(all, tutorUid);
     }

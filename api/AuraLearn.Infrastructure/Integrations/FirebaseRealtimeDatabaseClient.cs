@@ -88,23 +88,33 @@ public sealed class FirebaseRealtimeDatabaseClient : IWhiteboardRoomStore, IDisp
         if (_settings is null)
             return false;
 
-        var token = await GetAccessTokenAsync(ct);
-        if (token is null)
-            return false;
-
-        var url = $"{_settings.DatabaseUrl}/{path}.json";
-        using var request = new HttpRequestMessage(HttpMethod.Put, url)
+        try
         {
-            Content = new StringContent(
-                JsonSerializer.Serialize(payload, JsonOptions), Encoding.UTF8, "application/json"),
-        };
+            var token = await GetAccessTokenAsync(ct);
+            if (token is null)
+                return false;
 
-        // RTDB acepta el access token como query (`?access_token=`) o cabecera
-        // Bearer; se usa la cabecera para no dejar el token en logs de URL.
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            var url = $"{_settings.DatabaseUrl}/{path}.json";
+            using var request = new HttpRequestMessage(HttpMethod.Put, url)
+            {
+                Content = new StringContent(
+                    JsonSerializer.Serialize(payload, JsonOptions), Encoding.UTF8, "application/json"),
+            };
 
-        using var response = await _http.SendAsync(request, ct);
-        return response.IsSuccessStatusCode;
+            // RTDB acepta el access token como query (`?access_token=`) o cabecera
+            // Bearer; se usa la cabecera para no dejar el token en logs de URL.
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+            using var response = await _http.SendAsync(request, ct);
+            return response.IsSuccessStatusCode;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException)
+        {
+            // Un fallo del transporte no debe tumbar la petición con un 500 opaco:
+            // el endpoint responde 422 WHITEBOARD_STORE_UNAVAILABLE y el usuario ve
+            // un mensaje accionable. La pizarra es aditiva, no crítica.
+            return false;
+        }
     }
 
     /// <summary>
@@ -197,8 +207,13 @@ public sealed class FirebaseRealtimeDatabaseClient : IWhiteboardRoomStore, IDisp
 
             return new JwtSecurityTokenHandler().WriteToken(token);
         }
-        catch (CryptographicException)
+        catch (Exception ex) when (ex is CryptographicException or ArgumentException or FormatException)
         {
+            // `RSA.ImportFromPem` lanza ArgumentException (no CryptographicException)
+            // cuando la clave no es PEM válida — típico al pegar el JSON de la service
+            // account con los `\n` doblemente escapados. Sin este catch la excepción
+            // subía como 500 sin explicar nada; ahora el endpoint responde 503 con un
+            // código que se puede buscar.
             return null;
         }
     }

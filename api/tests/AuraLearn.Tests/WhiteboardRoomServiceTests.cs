@@ -190,6 +190,28 @@ public class WhiteboardRoomServiceTests
         Assert.Equal(WhiteboardErrors.AccountNotLinked, result.ErrorCode);
     }
 
+    /// <summary>
+    /// Regresión del 422 en producción (2026-12-09): el tutor del seed no tiene
+    /// `UserId`, así que no tenía identidad de Firebase y la sala se rechazaba
+    /// aunque el estudiante (quien abría) sí estuviera vinculado. El solicitante
+    /// siempre entra; el otro lado solo si tiene cuenta.
+    /// </summary>
+    [Fact]
+    public async Task EnsureRoom_funciona_si_el_otro_participe_no_tiene_google_vinculado()
+    {
+        var reservation = CreateReservation();
+        reservation.Slot.Tutor.UserId = null; // tutor del seed: sin cuenta de usuario
+        Arrange(reservation);
+
+        var result = await CreateService().EnsureRoomAsync(StudentId, reservation.Id, CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        await _store.Received(1).SaveGrantAsync(
+            Arg.Is<WhiteboardRoomGrant>(g =>
+                g.Participants.Count == 1 && g.Participants[0] == StudentUid),
+            Arg.Any<CancellationToken>());
+    }
+
     [Fact]
     public async Task EnsureRoom_sin_transporte_configurado_devuelve_503()
     {

@@ -827,3 +827,27 @@ Formato: **Contexto → Error observado → Causa → Solución → Aprendido en
   Regla general: si el nombre del helper menciona una entidad (`join`, `meet`), no
   sirve para otra aunque los parámetros coincidan.
 - **Aprendido en:** 2026-12-09 (`web/lib/sessions.ts`, `components/meet/side-panel.tsx`, v0.36.0).
+
+## GOTCHA-073 — Exigir identidad de Firebase a *los dos* lados bloquea la sala del que sí la tiene
+
+- **Contexto:** al abrir la pizarra, el API resolvía las dos identidades (estudiante y
+  tutor) y exigía ambas para escribir el *grant*.
+- **Error observado:** `POST /api/whiteboard/rooms` → **422** con
+  `WHITEBOARD_ACCOUNT_NOT_LINKED` aunque quien abría era el estudiante, con cuenta de
+  Google correcta. Inmediatamente después, la misma llamada devolvía **500**.
+- **Causa:** (a) los tutores del seed no tienen `User.UserId`, así que su
+  `ExternalSubject` es `null`; exigir el vínculo del otro participante rechazaba la
+  petición por un lado que ni siquiera estaba pidiendo entrar. (b) El 500 era distinto:
+  `RSA.ImportFromPem` lanza `ArgumentException` (no `CryptographicException`) cuando la
+  clave no es PEM válida —el caso real de pegar el JSON con los `\n` mal escapados— y
+  solo se capturaba la segunda, así que la excepción subía sin control.
+- **Solución:** el **solicitante siempre entra** (ya se validó que es partícipe); el otro
+  lado solo si tiene identidad vinculada. No debilita la autorización: `participants`
+  solo contiene gente que el servicio ya confirmó. Y capturar
+  `CryptographicException | ArgumentException | FormatException` al importar la clave,
+  devolviendo `503 WHITEBOARD_STORE_UNAVAILABLE` en vez de un 500 opaco.
+- **Regla:** un 422 significa «tu petición no es válida». Un fallo de credencial o de red
+  del servidor **no** es 422; es 503. Mezclarlos hace que el cliente muestre el mensaje
+  equivocado.
+- **Aprendido en:** 2026-12-09 (`WhiteboardRoomService.ResolveParticipantsAsync`,
+  `FirebaseRealtimeDatabaseClient.CreateAssertion`, v0.36.0).

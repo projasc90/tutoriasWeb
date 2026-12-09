@@ -934,3 +934,22 @@ Formato: **Contexto → Error observado → Causa → Solución → Aprendido en
 - **Regla:** cuando un SDK valide «mismo origen», derivarlo del frame en ejecución, no
   de configuración de despliegue.
 - **Aprendido en:** 2026-12-09 (`web/lib/meet-addon.ts`, `side-panel.tsx`, v0.36.0).
+
+## GOTCHA-078 — Un 400 vacío de `[ApiController]` es indepurable desde la UI
+
+- **Contexto:** `POST /api/whiteboard/rooms` con un `record` de un solo campo
+  (`Guid ReservationId`).
+- **Error observado:** **400 Bad Request** con cuerpo vacío. La UI solo pudo mostrar
+  «No se pudo completar la operación de la pizarra»: el código HTTP llegaba, la causa no.
+- **Causa:** `[ApiController]` corta la petición antes de entrar al action cuando el body
+  no enlaza —campo ausente o nombre distinto— y responde 400 sin detalle. Con un DTO de
+  un único campo obligatorio, cualquier desajuste de nombre entre cliente y servidor se
+  convierte en un fallo ciego, y diagnosticarlo cuesta un ciclo de deploy.
+- **Solución:** DTO con **alias opcionales** (`ReservationId?`, `RoomId?` + `ResolveId()`),
+  chequeo explícito de `ModelState` que devuelve `{ error, details[] }`, y el cliente
+  envía los dos nombres a la vez. Un identificador ausente pasa a ser **422 con código**
+  (`WHITEBOARD_INVALID_REQUEST`) en lugar de un 400 mudo.
+- **Regla:** ningún endpoint nuevo con body debe depender del nombre exacto de un campo
+  para dar un error legible. Si el fallo de enlace es posible, hay que hacerlo explícito.
+- **Aprendido en:** 2026-12-09 (`WhiteboardController.Create`, `CreateWhiteboardRoomRequest`,
+  v0.36.0).

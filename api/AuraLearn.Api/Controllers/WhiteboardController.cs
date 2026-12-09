@@ -34,7 +34,41 @@ public class WhiteboardController(WhiteboardRoomService service) : ControllerBas
     public async Task<ActionResult<WhiteboardRoomDto>> Create(
         [FromBody] CreateWhiteboardRoomRequest request, CancellationToken ct)
     {
-        var result = await service.EnsureRoomAsync(GetUserId(), request.ReservationId, ct);
+        // `[ApiController]` devuelve un 400 vacío cuando el body no enlaza (campo
+        // ausente o con formato inválido). Sin este detalle, el panel solo puede
+        // mostrar «no se pudo»: el cliente ve el código pero no la causa.
+        if (!ModelState.IsValid)
+        {
+            return BadRequest(new
+            {
+                error = "WHITEBOARD_INVALID_REQUEST",
+                details = ModelState
+                    .Where(entry => entry.Value?.Errors.Count > 0)
+                    .Select(entry => new
+                    {
+                        field = entry.Key,
+                        messages = entry.Value!.Errors.Select(error =>
+                            string.IsNullOrWhiteSpace(error.ErrorMessage)
+                                ? "valor ausente o con formato inválido"
+                                : error.ErrorMessage),
+                    }),
+            });
+        }
+
+        var reservationId = request.ResolveId();
+        if (reservationId is null)
+        {
+            return UnprocessableEntity(new
+            {
+                error = "WHITEBOARD_INVALID_REQUEST",
+                details = new[]
+                {
+                    new { field = "reservationId", messages = new[] { "Falta el identificador de la reserva." } },
+                },
+            });
+        }
+
+        var result = await service.EnsureRoomAsync(GetUserId(), reservationId.Value, ct);
         return result.ToActionResult();
     }
 

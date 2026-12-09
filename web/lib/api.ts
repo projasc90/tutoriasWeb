@@ -2736,6 +2736,8 @@ function describeWhiteboardError(code: string | null, status: number): string {
       return "La sesión dibujó demasiado para guardarse de una vez.";
     case "WHITEBOARD_EVENTS_OUT_OF_ORDER":
       return "El registro del lienzo llegó desordenado; se guardará lo que ya está en la sala.";
+    case "WHITEBOARD_INVALID_REQUEST":
+      return "El servidor no entendió la petición de la pizarra.";
     default:
       return status === 401
         ? "Tu sesión expiró. Vuelve a iniciar sesión."
@@ -2758,12 +2760,31 @@ export async function createWhiteboardRoom(
     const res = await fetch(`${BASE_URL}/api/whiteboard/rooms`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ reservationId }),
+      // Se envían los dos nombres a propósito: si la versión desplegada del API lee
+      // `roomId` (o `reservationId`), el enlace funciona igual. Un 400 aquí no dice
+      // nada al usuario y cuesta un ciclo de deploy diagnosticarlo.
+      body: JSON.stringify({ reservationId, roomId: reservationId }),
     });
 
     if (!res.ok) {
-      const body = (await res.json().catch(() => ({}))) as { error?: string };
-      return { ok: false, error: describeWhiteboardError(body.error ?? null, res.status) };
+      const body = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        details?: { field?: string; messages?: string[] }[];
+      };
+
+      // Un 400 de `[ApiController]` sin detalle es indepurable; si el servidor
+      // explica qué campo falló, se muestra.
+      const fieldDetail = body.details
+        ?.map((detail) => [detail.field, ...(detail.messages ?? [])].filter(Boolean).join(": "))
+        .filter(Boolean)
+        .join(" · ");
+
+      return {
+        ok: false,
+        error: fieldDetail
+          ? `${describeWhiteboardError(body.error ?? null, res.status)} (${fieldDetail})`
+          : describeWhiteboardError(body.error ?? null, res.status),
+      };
     }
 
     return { ok: true, data: (await res.json()) as WhiteboardRoom };

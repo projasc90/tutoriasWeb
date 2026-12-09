@@ -30,8 +30,25 @@ public sealed record WhiteboardEventDto(
 /// </summary>
 public sealed record FinalizeWhiteboardRequest(IReadOnlyList<WhiteboardEventDto> Events);
 
-/// <summary>Petición de apertura: la reserva que se va a dibujar.</summary>
-public sealed record CreateWhiteboardRoomRequest(Guid ReservationId);
+/// <summary>
+/// Petición de apertura de sala.
+///
+/// Acepta **dos alias** y ambos son opcionales a propósito:
+///
+/// - `reservationId`: lo que envía el panel lateral, que conoce la reserva.
+/// - `roomId`: lo que reenvía el escenario principal, que solo tiene el identificador
+///   que viajó en `additionalData` (es el mismo valor en formato `"N"`).
+///
+/// Si los dos campos fueran obligatorios y con un solo nombre, cualquier desajuste
+/// entre versiones del cliente y el servidor se manifiesta como un **400 vacío** de
+/// `[ApiController]`, imposible de diagnosticar desde la UI. Con esta forma, el
+/// servicio responde un 422 con código propio y el usuario ve la causa.
+/// </summary>
+public sealed record CreateWhiteboardRoomRequest(Guid? ReservationId = null, Guid? RoomId = null)
+{
+    /// <summary>Identificador efectivo, sea cual sea el alias usado.</summary>
+    public Guid? ResolveId() => ReservationId ?? RoomId;
+}
 
 /// <summary>Sesión cerrada y persistida.</summary>
 public sealed record WhiteboardSessionDto(

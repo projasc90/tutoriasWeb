@@ -43,6 +43,11 @@ Changelog por versión. Clasificación permitida: `feat`, `fix`, `refactor`, `db
   que distingue `NO_CONFIG` / `KEY_NOT_PEM` / `OAUTH_REJECTED` / `WRITE_REJECTED`, y
   `NormalizePrivateKey` repara los `\n` doblemente escapados. **GOTCHA-074 y
   GOTCHA-075.** 491/491 tests.
+- **fix(meet):** `POST /api/whiteboard/rooms` devolvía **400 vacío** cuando el body no
+  enlazaba (`[ApiController]` corta antes del action y no devuelve detalle). El DTO pasa
+  a dos alias opcionales (`ReservationId?`, `RoomId?` + `ResolveId()`), se comprueba
+  `ModelState` con `{ error, details[] }` y un identificador ausente responde **422** con
+  código en vez de 400 mudo. **GOTCHA-078.** 491/491 tests.
 - **fix(meet):** `mainStageUrl` se construía con `NEXT_PUBLIC_SITE_URL`, y el SDK exige
   que su origen coincida **exactamente** con `addOnOrigins` del manifest. Ahora se
   deriva de `window.location.origin` (el frame ya está incrustado, así que su origen es

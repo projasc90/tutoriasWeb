@@ -236,6 +236,26 @@ coordinar la consola con las variables de Vercel.
 
 **Verificado:** `tsc` limpio · lint 0 errores.
 
+### Bug 6 — 400 vacío al abrir la sala (2026-12-09, GOTCHA-078)
+
+**Síntoma:** `POST /api/whiteboard/rooms` → **400 Bad Request** con cuerpo vacío. El
+panel solo podía mostrar «No se pudo completar la operación de la pizarra».
+
+**Causa:** `[ApiController]` corta la petición **antes** del action cuando el body no
+enlaza, y responde 400 sin detalle. El DTO era un `record` de un solo campo obligatorio
+(`Guid ReservationId`), así que cualquier desajuste de nombre entre el cliente y el
+servidor se manifestaba como un fallo ciego.
+
+**Corrección:**
+
+- `CreateWhiteboardRoomRequest(Guid? ReservationId = null, Guid? RoomId = null)` con
+  `ResolveId()`: acepta el alias que envía cada frame.
+- Chequeo explícito de `ModelState` → `400 { error, details[] }` con el campo culpable.
+- Identificador ausente o no enlazable → **422 `WHITEBOARD_INVALID_REQUEST`**, no 400.
+- El cliente envía ambos nombres y muestra el detalle si existe.
+
+**Verificado:** `dotnet test` **491/491** · `tsc` limpio.
+
 ## Riesgos residuales de la fase
 
 

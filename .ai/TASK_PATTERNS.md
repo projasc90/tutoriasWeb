@@ -851,3 +851,26 @@ Formato: **Contexto → Error observado → Causa → Solución → Aprendido en
   equivocado.
 - **Aprendido en:** 2026-12-09 (`WhiteboardRoomService.ResolveParticipantsAsync`,
   `FirebaseRealtimeDatabaseClient.CreateAssertion`, v0.36.0).
+
+## GOTCHA-074 — Una service account en variable de entorno llega con `\n` literales
+
+- **Contexto:** pegar el JSON de la service account de Firebase en
+  `Firebase__ServiceAccountJson` (proyecto `api` de Vercel).
+- **Error observado:** el arranque registra
+  `[auralearn] Pizarra realtime en https://… (proyecto tuthoras)` —parece correcto— pero
+  al abrir una sala el endpoint devuelve `503 {"error":"WHITEBOARD_STORE_UNAVAILABLE"}`.
+  Antes de capturar la excepción era un 500 sin mensaje.
+- **Causa:** al copiar el JSON ya escapado, los saltos de línea quedan **doblemente
+  escapados**: el valor contiene la secuencia literal `\` + `n` en vez de saltos reales.
+  `RSA.ImportFromPem` lanza `ArgumentException` y la firma falla. La validación de
+  arranque no lo detectaba porque solo comprobaba que el texto contenía
+  «BEGIN PRIVATE KEY», que sigue siendo cierto.
+- **Solución:** `NormalizePrivateKey` en `FirebaseRealtimeDatabaseSettings` convierte
+  `\n` literales en saltos reales (un PEM válido siempre los tiene, así que el
+  reemplazo es inocuo). Además el cliente RTDB recibe un `ILogger`: un 401 del canje
+  OAuth o del `PUT` ahora deja el cuerpo de la respuesta en el log en vez de un 503 mudo.
+- **Regla:** cualquier secreto multlínea (PEM, JSON con claves) debe normalizarse al
+  leerlo, y el fallo debe dejar rastro. Un `503` sin log es un ticket de soporte.
+- **Aprendido en:** 2026-12-09 (`FirebaseRealtimeDatabaseSettings.NormalizePrivateKey`,
+  `FirebaseRealtimeDatabaseClient`, v0.36.0). Test:
+  `Clave_con_saltos_doblemente_escapados_se_normaliza_y_firma`.

@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using AuraLearn.Application.Interfaces;
 using AuraLearn.Infrastructure.Configuration;
+using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.Tokens;
 using System.IdentityModel.Tokens.Jwt;
 
@@ -34,6 +35,7 @@ public sealed class FirebaseRealtimeDatabaseClient : IWhiteboardRoomStore, IDisp
     private readonly HttpClient _http;
     private readonly bool _ownsHttpClient;
     private readonly FirebaseRealtimeDatabaseSettings? _settings;
+    private readonly ILogger? _logger;
     private readonly SemaphoreSlim _tokenLock = new(1, 1);
 
     private string? _cachedToken;
@@ -44,12 +46,21 @@ public sealed class FirebaseRealtimeDatabaseClient : IWhiteboardRoomStore, IDisp
     /// existe para que el contenedor de DI no cambie, pero <see cref="IsConfigured"/>
     /// es false y los métodos son no-op.
     /// </param>
+    /// <param name="logger">
+    /// Opcional. Sin él, un fallo del transporte se traduce en un
+    /// `WHITEBOARD_STORE_UNAVAILABLE` que el operador no puede diagnosticar: la
+    /// causa (clave PEM inválida, canje OAuth rechazado, `PUT` con 401…) solo existe
+    /// en el proceso. Con logger queda en el log estructurado del contenedor.
+    /// </param>
     public FirebaseRealtimeDatabaseClient(
-        FirebaseRealtimeDatabaseSettings? settings, HttpClient? httpClient = null)
+        FirebaseRealtimeDatabaseSettings? settings,
+        HttpClient? httpClient = null,
+        ILogger? logger = null)
     {
         _settings = settings;
         _http = httpClient ?? new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
         _ownsHttpClient = httpClient is null;
+        _logger = logger;
     }
 
     public bool IsConfigured => _settings is not null;
@@ -106,6 +117,18 @@ public sealed class FirebaseRealtimeDatabaseClient : IWhiteboardRoomStore, IDisp
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
             using var response = await _http.SendAsync(request, ct);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                // El cuerpo de RTDB explica el motivo («Permission denied», «Invalid
+                // credential»…). Sin esto, un 401 del transporte es indistinguible de
+                // una base inexistente y el operador solo ve STORE_UNAVAILABLE.
+                var body = await response.Content.ReadAsStringAsync(ct);
+                _logger?.LogWarning(
+                    "RTDB rechazó la escritura en {Path}: {Status} {Body}",
+                    path, (int)response.StatusCode, Truncate(body, 300));
+            }
+
             return response.IsSuccessStatusCode;
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException)
@@ -113,9 +136,14 @@ public sealed class FirebaseRealtimeDatabaseClient : IWhiteboardRoomStore, IDisp
             // Un fallo del transporte no debe tumbar la petición con un 500 opaco:
             // el endpoint responde 422 WHITEBOARD_STORE_UNAVAILABLE y el usuario ve
             // un mensaje accionable. La pizarra es aditiva, no crítica.
+            _logger?.LogWarning(ex, "Fallo de red al escribir el grant de la pizarra en {Path}", path);
             return false;
         }
     }
+
+    /// <summary>Recorta cuerpos largos para no inundar el log con HTML de error.</summary>
+    private static string Truncate(string value, int max) =>
+        value.Length <= max ? value : value[..max] + "…";
 
     /// <summary>
     /// Devuelve un access token válido, reutilizando el cacheado si aún sirve.
@@ -152,7 +180,13 @@ public sealed class FirebaseRealtimeDatabaseClient : IWhiteboardRoomStore, IDisp
 
             using var response = await _http.SendAsync(request, ct);
             if (!response.IsSuccessStatusCode)
+            {
+                var body = await response.Content.ReadAsStringAsync(ct);
+                _logger?.LogWarning(
+                    "canje OAuth de la service account rechazado: {Status} {Body}",
+                    (int)response.StatusCode, Truncate(body, 300));
                 return null;
+            }
 
             await using var stream = await response.Content.ReadAsStreamAsync(ct);
             using var document = await JsonDocument.ParseAsync(stream, cancellationToken: ct);
@@ -183,7 +217,7 @@ public sealed class FirebaseRealtimeDatabaseClient : IWhiteboardRoomStore, IDisp
     /// Firma el JWT que Google acepta para canjear por un access token de service
     /// account (flujo «JWT bearer»). Sin clave válida devuelve null.
     /// </summary>
-    private static string? CreateAssertion(FirebaseRealtimeDatabaseSettings settings)
+    private string? CreateAssertion(FirebaseRealtimeDatabaseSettings settings)
     {
         try
         {
@@ -214,6 +248,10 @@ public sealed class FirebaseRealtimeDatabaseClient : IWhiteboardRoomStore, IDisp
             // account con los `\n` doblemente escapados. Sin este catch la excepción
             // subía como 500 sin explicar nada; ahora el endpoint responde 503 con un
             // código que se puede buscar.
+            _logger?.LogError(ex,
+                "La clave privada de {Variable} no es un PEM válido. " +
+                "¿Se pegó el JSON con los saltos de línea doblemente escapados?",
+                FirebaseRealtimeDatabaseSettings.ServiceAccountVariable);
             return null;
         }
     }

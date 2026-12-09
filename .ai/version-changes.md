@@ -32,11 +32,15 @@ Changelog por versión. Clasificación permitida: `feat`, `fix`, `refactor`, `db
   del estudiante **y** del tutor, ignorando en silencio la que responda 403.
   **GOTCHA-072.**
 - **fix(pizarra):** `POST /api/whiteboard/rooms` devolvía 422 si el **otro** participe
-  no tenía Google vinculado (los tutores del seed no tienen `UserId`), y 500 cuando la
-  service account no era PEM válida (`RSA.ImportFromPem` lanza `ArgumentException`, no
-  `CryptographicException`). Ahora el solicitante siempre entra, y los fallos de
-  credencial/transporte devuelven **503** en vez de 500. **GOTCHA-073.** +1 test de
-  regresión (490/490).
+  no tenía Google vinculado (los tutores del seed no tienen `UserId`). Ahora el
+  solicitante siempre entra y los fallos del transporte devuelven **503** en vez de un
+  500 opaco. **GOTCHA-073.**
+- **fix(pizarra):** `503 WHITEBOARD_STORE_UNAVAILABLE` con el arranque aparentemente
+  correcto. La service account llegaba con los `\n` **doblemente escapados** (secuencia
+  literal en vez de saltos reales) y `RSA.ImportFromPem` fallaba; el arranque no lo
+  detectaba porque solo comprobaba «BEGIN PRIVATE KEY». `NormalizePrivateKey` repara el
+  valor y el cliente RTDB gana `ILogger` para que un 401 del canje o del `PUT` deje
+  rastro. **GOTCHA-074.** +1 test (491/491).
 - Validado: `dotnet build` 0/0 · `dotnet test` **489/489** (8 omitidos) ·
   `tsc` limpio · lint 0 errores (8 warnings previos) · `next build` con
   `/meet/mainstage` y `/meet/sidepanel`.

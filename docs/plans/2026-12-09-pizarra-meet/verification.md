@@ -176,6 +176,32 @@ en silencio la que responda 403.
 > se pegó con saltos reales o con `\n` dobles, la firma falla y ahora se verá como 503
 > (antes 500).
 
+### Bug 3 — 503 `WHITEBOARD_STORE_UNAVAILABLE` con el arranque «correcto» (2026-12-09, GOTCHA-074)
+
+**Síntoma:** el log de arranque mostraba
+`[auralearn] Pizarra realtime en https://tuthoras-default-rtdb.firebaseio.com (proyecto tuthoras)`
+—que parece sano— pero `POST /api/whiteboard/rooms` devolvía
+`503 {"error":"WHITEBOARD_STORE_UNAVAILABLE"}`.
+
+**Causa:** el JSON de la service account se pegó **doblemente escapado**, así que la
+clave privada contenía la secuencia literal `\` + `n` en vez de saltos de línea reales.
+El arranque no lo detectaba porque solo validaba que el texto contuviera
+«BEGIN PRIVATE KEY»; la firma sí falla (`RSA.ImportFromPem` → `ArgumentException`).
+
+**Corrección:**
+
+- `NormalizePrivateKey` convierte `\n` literales en saltos reales al resolver la
+  configuración. Un PEM válido siempre tiene saltos, así que el reemplazo es inocuo.
+- El cliente RTDB recibe `ILogger`: el canje OAuth y el `PUT` ahora registran estado y
+  cuerpo truncado de la respuesta. Un 503 ya no es mudo.
+
+**Regresión añadida:** `Clave_con_saltos_doblemente_escapados_se_normaliza_y_firma`.
+Total: **491/491** tests.
+
+**Diagnóstico para el operador:** si tras desplegar vuelve el 503, el log del
+contenedor de `api` dirá exactamente qué falló (clave no PEM, canje rechazado o `PUT`
+con 401). Antes solo se veía el código.
+
 ## Riesgos residuales de la fase
 
 

@@ -63,7 +63,7 @@ public sealed record FirebaseRealtimeDatabaseSettings(
             var root = document.RootElement;
             var projectId = Required(root, "project_id");
             var clientEmail = Required(root, "client_email");
-            var privateKey = Required(root, "private_key");
+            var privateKey = NormalizePrivateKey(Required(root, "private_key"));
 
             if (!privateKey.Contains("BEGIN PRIVATE KEY", StringComparison.Ordinal))
             {
@@ -102,4 +102,19 @@ public sealed record FirebaseRealtimeDatabaseSettings(
             : throw new InvalidOperationException(
                 $"{ServiceAccountVariable} no tiene «{property}». " +
                 "Descarga el JSON completo desde Firebase → Configuración → Cuentas de servicio.");
+
+    /// <summary>
+    /// Repara el caso más común al pegar el JSON en una variable de entorno: la clave
+    /// llega con **`\n` literales** (barra invertida + n) en lugar de saltos de línea
+    /// reales, porque el JSON se escapó dos veces. `RSA.ImportFromPem` lo rechaza con
+    /// un `ArgumentException` genérico y el síntoma en producción es
+    /// `WHITEBOARD_STORE_UNAVAILABLE` sin más pistas.
+    ///
+    /// Un PEM real siempre tiene saltos de línea, así que convertir los literales es
+    /// seguro: si el valor ya era correcto, no hay nada que reemplazar.
+    /// </summary>
+    private static string NormalizePrivateKey(string privateKey) =>
+        privateKey.Contains("\\n", StringComparison.Ordinal)
+            ? privateKey.Replace("\\n", "\n", StringComparison.Ordinal)
+            : privateKey;
 }

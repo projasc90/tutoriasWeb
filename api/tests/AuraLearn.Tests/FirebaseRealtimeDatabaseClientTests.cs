@@ -152,6 +152,42 @@ public class FirebaseRealtimeDatabaseClientTests
         }
     }
 
+    /// <summary>
+    /// Regresión del 503 en producción (2026-12-09): al pegar el JSON en una variable
+    /// de entorno es fácil que los saltos de línea queden **doblemente escapados**
+    /// (`\\n` literales). `RSA.ImportFromPem` lo rechaza y el síntoma es
+    /// `WHITEBOARD_STORE_UNAVAILABLE` sin pistas. El resolver debe repararlo.
+    /// </summary>
+    [Fact]
+    public void Clave_con_saltos_doblemente_escapados_se_normaliza_y_firma()
+    {
+        var (pem, rsa) = CreateKeyPair();
+        using (rsa)
+        {
+            // Así llega el valor cuando se pegó el JSON ya escapado una segunda vez:
+            // saltos de línea literales (barra invertida + n) dentro del PEM.
+            var overEscaped = pem.Replace("\r\n", "\\n").Replace("\n", "\\n");
+
+            var json = $$"""
+                {
+                  "type": "service_account",
+                  "project_id": "tuthoras",
+                  "client_email": "pizarra@tuthoras.iam.gserviceaccount.com",
+                  "private_key": {{System.Text.Json.JsonSerializer.Serialize(overEscaped)}},
+                  "token_uri": "https://oauth2.googleapis.com/token"
+                }
+                """;
+
+            var settings = FirebaseRealtimeDatabaseSettings.Resolve(
+                name => name == FirebaseRealtimeDatabaseSettings.ServiceAccountVariable ? json : null);
+
+            // La clave resuelta debe tener saltos reales, no literales.
+            Assert.NotNull(settings);
+            Assert.DoesNotContain("\\n", settings!.PrivateKeyPem, StringComparison.Ordinal);
+            Assert.Contains("-----BEGIN PRIVATE KEY-----\n", settings.PrivateKeyPem, StringComparison.Ordinal);
+        }
+    }
+
     // ── Comportamiento del cliente ────────────────────────────────────
 
     [Fact]
@@ -287,8 +323,8 @@ public class FirebaseRealtimeDatabaseClientTests
 
             // 3 peticiones, no 4: el segundo grant reutiliza el token.
             Assert.Equal(3, handler.Requests.Count);
-            Assert.Single(handler.Requests.Where(r =>
-                r.RequestUri!.AbsoluteUri.Contains("oauth2", StringComparison.Ordinal)));
+            Assert.Single(handler.Requests, r =>
+                r.RequestUri!.AbsoluteUri.Contains("oauth2", StringComparison.Ordinal));
         }
     }
 }

@@ -236,8 +236,12 @@ Console.WriteLine(whiteboardSettings is null
     : $"[auralearn] Pizarra realtime en {whiteboardSettings.DatabaseUrl} " +
       $"(proyecto {whiteboardSettings.ProjectId})");
 
-builder.Services.AddSingleton<IWhiteboardRoomStore>(
-    _ => new FirebaseRealtimeDatabaseClient(whiteboardSettings));
+builder.Services.AddSingleton<IWhiteboardRoomStore>(sp =>
+    new FirebaseRealtimeDatabaseClient(
+        whiteboardSettings,
+        // Logger opcional: sin él, un fallo del transporte se ve como
+        // WHITEBOARD_STORE_UNAVAILABLE sin causa en el log del contenedor.
+        logger: sp.GetService<ILoggerFactory>()?.CreateLogger<FirebaseRealtimeDatabaseClient>()));
 builder.Services.AddScoped<IWhiteboardSessionRepository, WhiteboardSessionRepository>();
 builder.Services.AddScoped<WhiteboardRoomService>();
 

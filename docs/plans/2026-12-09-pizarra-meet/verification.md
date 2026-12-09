@@ -123,6 +123,26 @@ Las reglas del transporte exigen `type`, `authorUid` y `at` (número) en cada
 evento. `at` es el reloj del cliente, **no** viaja al API y sin él la escritura se
 rechaza con un `PERMISSION_DENIED` que no explica la causa.
 
+### Bug encontrado en la primera prueba real (2026-12-09)
+
+**Síntoma:** 13 minutos antes de una sesión confirmada, el panel mostraba
+«No tienes sesiones abiertas ahora».
+
+**Causa doble (GOTCHA-072):**
+
+1. El filtro usaba `joinWindow(...) === "open"`. Esa función exige `meetLink` y
+   devuelve `unavailable` cuando falta; con Google Calendar deshabilitado **ninguna**
+   reserva tiene enlace, así que nada pasaba el filtro. La pizarra no depende del
+   enlace de Meet.
+2. Solo se consultaba `fetchMyReservations` (`/api/reservations`, del estudiante).
+   El tutor usa el mismo add-on y sus sesiones viven en
+   `/api/reservations/tutor-sessions`.
+
+**Corrección:** nuevo `whiteboardWindow(status, startAt, endAt)` en
+`web/lib/sessions.ts` (espejo de `WhiteboardRoomService`: 15 min antes, 2 h después,
+sin mirar el enlace) y el panel consulta las **dos** fuentes en paralelo, ignorando
+en silencio la que responda 403.
+
 ## Riesgos residuales de la fase
 
 

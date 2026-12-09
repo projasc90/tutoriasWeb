@@ -808,3 +808,22 @@ Formato: **Contexto → Error observado → Causa → Solución → Aprendido en
   cabeceras. Verificar siempre con `curl -sI` sobre la ruta nueva **y** sobre una ruta de
   control (`/`), porque un fallo aquí quita cabeceras sin dar ningún error de build.
 - **Aprendido en:** 2026-12-09 (`web/next.config.ts`, v0.35.0).
+
+## GOTCHA-072 — Reutilizar `joinWindow` para otra ventana temporal devuelve «unavailable»
+
+- **Contexto:** el panel lateral del add-on debía listar las sesiones con la pizarra
+  abierta. Se reutilizó `joinWindow(status, meetLink, startAt, endAt)` de
+  `web/lib/sessions.ts` filtrando por `=== "open"`.
+- **Error observado:** 13 minutos antes de una sesión confirmada el panel decía «No
+  tienes sesiones abiertas ahora». Ninguna reserva pasaba el filtro.
+- **Causa:** `joinWindow` incluye **dos** condiciones: la ventana temporal **y** que
+  exista `meetLink` (`if (status !== "Confirmed" || !meetLink) return "unavailable"`).
+  Con Google Calendar deshabilitado no hay enlace, así que devolvía `unavailable` para
+  todo. Esa función responde a «¿puedo mostrar el botón de Meet?», no a «¿está abierta
+  la pizarra?».
+- **Solución:** no reutilizar helpers de otra feature aunque la firma encaje. La pizarra
+  tiene su propio `whiteboardWindow(status, startAt, endAt)` en el mismo módulo, espejo
+  de `WhiteboardRoomService` (15 min antes, 2 h después), **sin depender** del enlace.
+  Regla general: si el nombre del helper menciona una entidad (`join`, `meet`), no
+  sirve para otra aunque los parámetros coincidan.
+- **Aprendido en:** 2026-12-09 (`web/lib/sessions.ts`, `components/meet/side-panel.tsx`, v0.36.0).

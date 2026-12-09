@@ -25,6 +25,12 @@ Changelog por versión. Clasificación permitida: `feat`, `fix`, `refactor`, `db
   con guard `useRef`, en vez de saltar entre estados intermedios desde el efecto.
 - **fix(api):** el build local exige `NEXT_PUBLIC_API_URL` no-localhost porque
   `prebuild` corre `check-env.mjs` en un proceso aparte que no lee `.env.local`.
+- **fix(pizarra):** el panel no listaba sesiones aunque estuvieran en ventana. Usaba
+  `joinWindow`, que exige `meetLink` y devuelve `unavailable` cuando falta (con Google
+  Calendar deshabilitado, siempre). Nuevo `whiteboardWindow` en `web/lib/sessions.ts`
+  (15 min antes / 2 h después, sin mirar el enlace) y el panel consulta las reservas
+  del estudiante **y** del tutor, ignorando en silencio la que responda 403.
+  **GOTCHA-072.**
 - Validado: `dotnet build` 0/0 · `dotnet test` **489/489** (8 omitidos) ·
   `tsc` limpio · lint 0 errores (8 warnings previos) · `next build` con
   `/meet/mainstage` y `/meet/sidepanel`.

@@ -60,3 +60,48 @@ export function joinWindowHint(state: JoinWindowState): string {
       return "El enlace se genera al confirmar el pago.";
   }
 }
+
+// ── Pizarra colaborativa ──────────────────────────────────────────
+//
+// ⚠️ No reutilizar `joinWindow` aquí: esa función exige `meetLink` y devuelve
+// `unavailable` cuando falta. La pizarra **no depende del enlace de Meet** —con
+// Google Calendar deshabilitado no hay enlace y la pizarra debe funcionar
+// igual—, así que su ventana se evalúa solo con estado y horas.
+//
+// Los valores son espejo de `WhiteboardRoomService` (API): si cambian allí, hay
+// que cambiarlos aquí o el botón del panel ofrecería una sala que el servidor
+// rechaza (GOTCHA-053).
+
+/** Minutos antes del inicio en que se puede abrir la pizarra. */
+export const WHITEBOARD_OPEN_MINUTES_BEFORE = 15;
+
+/**
+ * Horas que la sala sigue viva después del fin. Más generosa que la ventana de
+ * entrada a la reunión: el objetivo es no perder los trazos de una sesión que se
+ * alargó.
+ */
+export const WHITEBOARD_LIFETIME_HOURS_AFTER = 2;
+
+export type WhiteboardWindowState = "open" | "too-early" | "closed" | "unavailable";
+
+/** Estado de la ventana de la pizarra para una reserva. */
+export function whiteboardWindow(
+  status: ReservationStatus,
+  startAtIso: string,
+  endAtIso: string,
+  now: Date = new Date(),
+): WhiteboardWindowState {
+  if (status !== "Confirmed") return "unavailable";
+
+  const startAt = new Date(startAtIso).getTime();
+  const endAt = new Date(endAtIso).getTime();
+  if (Number.isNaN(startAt) || Number.isNaN(endAt)) return "unavailable";
+
+  const opensAt = startAt - WHITEBOARD_OPEN_MINUTES_BEFORE * 60_000;
+  const closesAt = endAt + WHITEBOARD_LIFETIME_HOURS_AFTER * 60 * 60_000;
+  const current = now.getTime();
+
+  if (current < opensAt) return "too-early";
+  if (current > closesAt) return "closed";
+  return "open";
+}

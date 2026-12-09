@@ -8,8 +8,8 @@
  *  1. Crear la sesión del SDK (sin ella Meet no considera cargado el add-on).
  *  2. Autenticar al usuario **una sola vez**: el main stage comparte la misma
  *     partición de storage, así que no vuelve a pedir login.
- *  3. Listar las sesiones en ventana y lanzar la actividad en el escenario
- *     principal con `startActivity`.
+ *  3. Listar las sesiones de pizarra en ventana y lanzar la actividad en el
+ *     escenario principal con `startActivity`.
  *
  * El `roomId` viaja en `additionalData` (≤ 4096 caracteres) y **no es un
  * secreto**: la autorización son las reglas del transporte, que leen el *grant*
@@ -23,11 +23,12 @@ import { readSession, saveSession, toSession } from "@/lib/auth";
 import {
   createWhiteboardRoom,
   fetchMyReservations,
+  fetchTutorSessions,
   googleLoginUser,
   type Reservation,
 } from "@/lib/api";
 import { signInWithGoogleIdToken } from "@/lib/firebase";
-import { joinWindow } from "@/lib/sessions";
+import { whiteboardWindow } from "@/lib/sessions";
 
 type State =
   | { kind: "connecting" }
@@ -38,6 +39,38 @@ type State =
   | { kind: "outside" }
   | { kind: "unconfigured" }
   | { kind: "error"; message: string };
+
+/**
+ * Reservas con la pizarra abierta para este usuario.
+ *
+ * Se consultan **las dos** fuentes porque el mismo add-on lo usa el estudiante y
+ * el tutor: `/api/reservations` devuelve las del alumno y `/api/reservations/tutor-sessions`
+ * las que imparte. La que no aplique responde 403 y se ignora en silencio (pedir
+ * solo una obligaría a que el panel supiera el rol antes de tener sesión).
+ */
+async function fetchBookableSessions(
+  token: string,
+): Promise<{ sessions: Reservation[]; error: string | null }> {
+  const [asStudent, asTutor] = await Promise.all([
+    fetchMyReservations(token),
+    fetchTutorSessions(token),
+  ]);
+
+  const byId = new Map<string, Reservation>();
+  if (asStudent.ok) for (const item of asStudent.data) byId.set(item.id, item);
+  if (asTutor.ok) for (const item of asTutor.data) byId.set(item.id, item);
+
+  // Si ninguna de las dos respondió, hay un problema real (sesión expirada, red).
+  if (!asStudent.ok && !asTutor.ok) {
+    return { sessions: [], error: asStudent.error };
+  }
+
+  const sessions = [...byId.values()].filter(
+    (reservation) => whiteboardWindow(reservation.status, reservation.startAt, reservation.endAt) === "open",
+  );
+
+  return { sessions, error: null };
+}
 
 export function SidePanelView() {
   const projectNumber = getMeetAddonProjectNumber();
@@ -91,24 +124,9 @@ export function SidePanelView() {
 
       setState({ kind: "loading-sessions" });
 
-      const reservations = await fetchMyReservations(stored.token);
-      if (!reservations.ok) {
-        setNotice(reservations.error);
-        setState({ kind: "ready" });
-        return;
-      }
-
-      setSessions(
-        reservations.data.filter(
-          (reservation) =>
-            joinWindow(
-              reservation.status,
-              reservation.meetLink,
-              reservation.startAt,
-              reservation.endAt,
-            ) === "open",
-        ),
-      );
+      const { sessions: bookable, error } = await fetchBookableSessions(stored.token);
+      setSessions(bookable);
+      if (error) setNotice(error);
       setState({ kind: "ready" });
     } catch (thrown) {
       setNotice(thrown instanceof Error ? thrown.message : "No se pudo iniciar sesión.");
@@ -133,25 +151,9 @@ export function SidePanelView() {
         return;
       }
 
-      const result = await fetchMyReservations(token);
-      if (!result.ok) {
-        setNotice(result.error);
-        return;
-      }
-
-      // Solo las que están dentro de la ventana de entrada: ofrecer una pizarra
-      // que el servidor rechazaría sería un botón que miente (GOTCHA-053).
-      setSessions(
-        result.data.filter(
-          (reservation) =>
-            joinWindow(
-              reservation.status,
-              reservation.meetLink,
-              reservation.startAt,
-              reservation.endAt,
-            ) === "open",
-        ),
-      );
+      const { sessions: bookable, error } = await fetchBookableSessions(token);
+      setSessions(bookable);
+      if (error) setNotice(error);
     })();
   }, [state.kind]);
 

@@ -10,7 +10,37 @@ maxLines: 120
 > Máximo 5 entradas. La más reciente arriba con detalle; las anteriores en tabla
 > compacta.
 
-## Sprint actual — Manual de usuario con capturas reales (0.33.1)
+## Sprint actual — PDF del manual: índice numerado y sin huecos (0.33.2)
+
+**Periodo:** 2026-12-08 · sin plan (mejora acotada a `docs/manual/`)
+
+### Qué motivó el cambio
+El PDF salía con huecos de media página (capturas más altas que la caja A4
+empujadas a la página siguiente), sin números en el índice, con el cuadrado claro
+del lienzo de marca detrás del logo y con un texto demasiado esquemático.
+
+### Hecho
+- **`scripts/lib/slices.mjs`**: `sliceIfTall` parte las capturas con
+  `alto/ancho > 1.2` en tramos con 24 px de solape. Se parten 5 capturas
+  (`01-portada` en 3, las demás en 2); 11 figuras en total, todas ≤ 172 mm.
+- **`scripts/lib/brand.mjs`**: deriva `assets/tuthoras-mark.png` (RGBA) desde
+  `design/brand/tuthoras-icon.png` con flood fill + alpha fraccional +
+  des-premultiplicado (misma técnica que `web/scripts/generate-icons.mjs`).
+- **Índice numerado en dos pasadas**: `pdfjs-dist` mide la página de cada
+  encabezado y se reimprime. La localización usa un marcador `[[n]]` en blanco
+  5 pt inyectado en el `h2`/`h3`; buscar por texto dejaba 6 títulos sin número.
+- **CSS de impresión**: `hr { display: none }`, marca del capítulo como
+  `h2::before`, `figure img { max-height: 200mm }`, `tr`/`thead` sin cortes.
+  Pasó de 49 a **46 páginas** y de 1 página en blanco a 0.
+- **Contenido**: «Recorridos completos» (reservar y pagar; publicar perfil y
+  cobrar), «Preguntas de facturación», «Mapa de pantallas» (ruta ↔ rol ↔ captura),
+  tablas de desenlace de la ventana de pago y ejemplo numérico de comisión.
+
+### Verificado
+`51/51` títulos con página (ninguno en el índice) · 0 páginas en blanco ·
+46 páginas, 3.4 MB · `web/` sin tocar (lint 0 errores + `tsc` limpio).
+
+## Sprint anterior — Manual de usuario con capturas reales (0.33.1)
 
 **Periodo:** 2026-12-08 · plan `docs/plans/2026-12-08-manual-usuario/`
 

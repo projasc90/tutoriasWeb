@@ -10,6 +10,34 @@ maxLines: 90
 Changelog por versión. Clasificación permitida: `feat`, `fix`, `refactor`, `db`, `test`, `docs`.
 > Solo las **4 versiones más recientes**; el histórico (≤ v0.31.0) vive en `.ai/archive/version-changes-historico.md`.
 
+## v0.33.2 — 2026-12-08
+
+- **docs(manual):** el PDF pasa de 49 a **46 páginas** con índice **numerado** y
+  sin páginas en blanco. `web/`, `api/` y `app/` siguen intactos.
+  - **Índice con números de página reales** (dos pasadas): `pdfjs-dist` lee en qué
+    página cayó cada título y se reimprime. La página se localiza por un
+    **marcador ASCII invisible** (`[[n]]`, blanco 5 pt) inyectado junto al `h2`/`h3`:
+    buscar por texto fallaba con ligaduras («per fi l», «califi car») y dejaba
+    6 títulos sin número.
+  - **`scripts/lib/slices.mjs`**: parte las capturas que exceden la caja A4
+    (182 × 245 mm) en tramos con 24 px de solape. Antes, `figure img { width:100% }`
+    con `break-inside: avoid` empujaba la imagen entera a la página siguiente y
+    dejaba huecos de media página. Hoy se parten 5 capturas (11 figuras).
+  - **`scripts/lib/brand.mjs`**: deriva el monograma **sin fondo** desde
+    `design/brand/tuthoras-icon.png` con la misma técnica de `generate-icons.mjs`
+    (flood fill + alpha fraccional + des-premultiplicado). El arte original traía
+    lienzo `#eeedf6` y el PDF imprimía un cuadrado claro alrededor del squircle.
+  - **Contenido ampliado**: capítulo «Recorridos completos» (reservar y pagar, y
+    publicar perfil hasta cobrar), «Preguntas de facturación», apéndice «Mapa de
+    pantallas» (ruta ↔ rol ↔ captura), tablas de desenlace de la ventana de pago,
+    ejemplo numérico de comisión (₡20 000 → ₡18 000) y tabla de casos de cancelación.
+- Patrones nuevos: **GOTCHA-061** (texto invisible en el PDF: `opacity:0` no se
+  pinta), **GOTCHA-062** (`<hr>` y párrafos sueltos generan páginas en blanco con
+  `page-break-before`), **GOTCHA-063** (backticks dentro de un template literal de
+  CSS rompen el script).
+- Validado: **51/51** títulos con página · 0 páginas en blanco (47 → 46) · figura
+  máxima 172 mm (límite 200) · 3.4 MB · `web/` lint 0 errores + `tsc` limpio.
+
 ## v0.33.1 — 2026-12-08
 
 - **docs(manual):** manual de usuario de la web publicada: `docs/manual/manual.md`
@@ -43,48 +71,15 @@ Changelog por versión. Clasificación permitida: `feat`, `fix`, `refactor`, `db
 
 ## v0.32.0 — 2026-12-08
 
-- **feat(web):** favicon e iconos de app con la marca real de TutHoras (antes el
-  `favicon.ico` era el de `create-next-app` y `icon.tsx`/`apple-icon.tsx`
-  generaban un monograma TH gris por código).
-  - **Fuente versionada:** `design/brand/tuthoras-icon.png` (1480×1480). Nuevo
-    script `web/scripts/generate-icons.mjs` (`npm run icons`) que recorta el tile
-    azul, reconstruye alpha con flood fill desde el borde + cobertura fraccional
-    y des-premultiplica el color (sin halo claro en el contorno del squircle).
-  - **Salidas:** `app/favicon.ico` (ICO multi-tamaño 16/32/48 con payload PNG),
-    `app/icon.png` (512), `app/apple-icon.png` (180 a sangre) y
-    `public/icons/{icon-192,icon-512,maskable-512}.png`.
-  - **`manifest.ts`:** iconos con URLs estables, variante `maskable` (tile al 80 %
-    sobre azul plano) y `theme_color` `#3c59d5` (azul del tile en vez del gris
-    `#111318`) para que el splash de Android combine con el icono.
-  - **`layout.tsx`:** se elimina el bloque `metadata.icons` para no duplicar los
-    `rel="icon"`/`rel="apple-touch-icon"` que Next ya emite desde los archivos de
-    convención.
-  - Se borran `app/icon.tsx` y `app/apple-icon.tsx`; `sharp` pasa a
-    devDependency explícita (antes solo transitiva vía `next`).
-- Testing gate: `npm run lint` 0 errores (8 warnings preexistentes) ·
-  `npx tsc --noEmit` limpio · `npm run build` 35 rutas con `/icon.png` y
-  `/apple-icon.png` estáticos.
-
-## v0.31.1 — 2026-12-06
-
-- **fix(api):** `POST /api/reservations/block` devolvía 500 `INTERNAL_ERROR`
-  (`docs/plans/2026-12-06-ef-execution-strategy/`, **ERR-BE-015** / **GOTCHA-055**).
-  - **Causa:** `EnableRetryOnFailure(3)` (commit `2955085`) instala
-    `NpgsqlRetryingExecutionStrategy`, que **rechaza** cualquier operación EF dentro
-    de un `BeginTransactionAsync()` manual: `does not support user-initiated
-    transactions`. Afectaba a los **seis** sitios con transacción explícita.
-  - **fix(transacciones):** nuevo `Infrastructure/Persistence/ReliableTransaction`
-    (`RunAsync`, `RunOnceAsync` con `verifySucceeded`, `RunAllowingRejectionAsync`
-    para constraints). Aplicado a reservas (alta de bloque, comprobante, decisión,
-    completar sesión), monedero, disponibilidad y giros.
-  - **fix(checkout):** el débito del bloque ocurría **antes** de persistir las
-    reservas y violaba la FK `Restrict`. Ahora se cobra dentro de la transacción,
-    con el `reservation_id` real (`TryAddBlockAsync(..., afterInsert)` +
-    `TryDebitInCurrentTransactionAsync`); desaparece la compensación muerta.
-  - **fix(contrato):** `ReservationDto.Subject` no se mapeaba (llegaba `null`).
-  - **test:** primeros tests de integración del repo (`EfTransactionStrategyTests`,
-    8 casos) contra PostgreSQL; servicio `postgres` en `api-ci.yml` y
-    `AURALEARN_TEST_POSTGRES` en local. Sin servidor se **omiten** con motivo.
-- Testing gate: `dotnet build` 0 warnings · `dotnet test` **448/448** con Postgres
+- **feat(web):** favicon e iconos de app con la marca real (antes el icono era el
+  de `create-next-app`).
+  - **Fuente:** `design/brand/tuthoras-icon.png` (1480²). Nuevo
+    `web/scripts/generate-icons.mjs` (`npm run icons`): recorta el tile azul y
+    reconstruye alpha con flood fill + cobertura fraccional + des-premultiplicado.
+  - **Salidas:** `app/favicon.ico` (16/32/48), `app/icon.png` (512),
+    `app/apple-icon.png` (180 a sangre) y `public/icons/*` (+ `maskable`).
+    `manifest.ts` con URLs estables y `theme_color` `#3c59d5`. Se borran
+    `app/icon.tsx`/`apple-icon.tsx` y `layout.tsx` deja de declarar `metadata.icons`.
+- Testing gate: lint 0 errores · `tsc` limpio · `build` 35 rutas.
 
 > v0.31.0 y anteriores en `.ai/archive/version-changes-historico.md`.

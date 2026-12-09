@@ -3,8 +3,9 @@
 Manual de usuario de **`https://tuthoras.study`** con capturas reales, compilable a PDF.
 Vive fuera de `web/` a propósito: no añade dependencias ni scripts al gate del frontend.
 
-**Estado actual:** 28 capturas · `manual.pdf` de 49 páginas (3.3 MB) · único hueco
-`/checkout/<id>` (la cuenta de prueba no tenía reservas pendientes de pago).
+**Estado actual:** 28 capturas · `manual.pdf` de 46 páginas (3.4 MB) con índice
+numerado · único hueco `/checkout/<id>` (la cuenta de prueba no tenía reservas
+pendientes de pago).
 
 | Archivo | Qué es |
 |---------|--------|
@@ -17,6 +18,9 @@ Vive fuera de `web/` a propósito: no añade dependencias ni scripts al gate del
 | `scripts/lib/redact.mjs` | Difumina correos, teléfonos y avatares antes de capturar |
 | `scripts/capture.mjs` | Captura con Playwright y perfil persistente |
 | `scripts/build-pdf.mjs` | `marked` → HTML autocontenido → `page.pdf()` |
+| `scripts/lib/brand.mjs` | Deriva el monograma **sin fondo** desde `design/brand/` |
+| `scripts/lib/slices.mjs` | Parte las capturas que no caben en una página A4 |
+| `assets/tuthoras-mark.png` | Monograma derivado (RGBA, esquinas transparentes) |
 
 ## Requisitos
 
@@ -82,13 +86,39 @@ hay tutores o reservas, se omiten y quedan anotados en `imagenes/MISSING.md`.
 ## Compilar el PDF
 
 ```bash
-node scripts/build-pdf.mjs              # manual.pdf (A4 vertical)
+node scripts/build-pdf.mjs              # manual.pdf (A4 vertical, índice numerado)
 node scripts/build-pdf.mjs --landscape  # capturas más grandes
 node scripts/build-pdf.mjs --html       # deja manual.preview.html para depurar
 ```
 
 El PDF incrusta las imágenes en base64 (recomprimidas a 1400 px) y avisa por consola de
 cualquier captura referenciada en `manual.md` que no exista.
+
+### Cómo funciona el índice numerado
+
+Son **dos pasadas**:
+
+1. Se imprime el PDF con `—` en la columna de páginas.
+2. Con `pdfjs-dist` se lee en qué página cayó cada encabezado y se vuelve a imprimir
+   con los números reales.
+
+La página se localiza por un **marcador ASCII invisible** (`[[0]]`, `[[1]]`… en
+blanco y 5 pt) que el generador inyecta junto a cada título. Buscar por el texto
+del título no es fiable: el extractor de `pdfjs` parte ligaduras («per fi l»,
+«califi car») y varios títulos quedaban sin página.
+
+> No cambiar el marcador a `opacity: 0` ni `display: none`: Chrome deja de pintar
+> el texto y el PDF pierde la referencia (51/51 títulos fallaban).
+
+### Capturas partidas
+
+Una captura más alta que la caja útil de una A4 (182 × 245 mm) se empuja a la
+página siguiente y deja un hueco enorme. `scripts/lib/slices.mjs` la parte en
+tramos de alto `ancho × 1.2` con 24 px de solape; cada tramo es una figura con el
+pie «Directorio de tutores · 1/2».
+
+Hoy se parten cinco capturas: `01-portada` (3 tramos), `05-directorio`,
+`07-perfil-tutor`, `15-estudiante-reservas` y `21-tutor-sesiones` (2 cada una).
 
 ## Añadir una captura
 

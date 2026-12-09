@@ -7,7 +7,7 @@ maxLines: 60
 
 # Estado actual — TutHoras
 
-**Fecha:** 2026-12-08 · **web:** 0.33.1 · **app:** 0.1.1 · **api:** .NET 10 (448 tests)
+**Fecha:** 2026-12-08 · **web:** 0.33.2 · **app:** 0.1.1 · **api:** .NET 10 (448 tests)
 
 ## Componentes
 
@@ -16,18 +16,19 @@ maxLines: 60
 | `api/` | Activo. 448 tests xUnit (8 de integración con PostgreSQL). Fail-fast de configuración, rate limiting, exception handler, health JSON y filtro de disponibilidad por slots reales. |
 | `web/` | Activo. 35 rutas en build. Env validado, SEO completo, cabeceras de seguridad, páginas legales (`/terminos`, `/privacidad`, `/ayuda`) y iconos de marca reales (`npm run icons`). |
 | `app/` | Activo. 49 tests, `flutter analyze` limpio. `API_BASE_URL` obligatoria en release. |
-| `docs/manual/` | Activo. Manual de usuario con 28 capturas reales y PDF de 49 páginas. Paquete npm propio; regenerable con `capture.mjs` + `build-pdf.mjs`. |
+| `docs/manual/` | Activo. Manual de usuario: 28 capturas reales y PDF de 46 páginas con índice numerado. Paquete npm propio; regenerable con `capture.mjs` + `build-pdf.mjs`. |
 | `portal/` | Reservado. |
 
-## Último entregado (0.33.1 — 2026-12-08)
+## Último entregado (0.33.2 — 2026-12-08)
 
-**Manual de usuario de la web publicada.** `docs/manual/` contiene el Markdown
-fuente, 28 capturas desktop del sitio en producción y un PDF de 49 páginas con
-portada, índice y pies de figura. El capturador usa un perfil persistente de
-Chrome por rol y espera el login manual con Google; el generador de PDF incrusta
-las capturas en base64 para que el documento no dependa de rutas relativas.
+**PDF del manual: índice numerado y paginación sin huecos.** Dos pasadas con
+`pdfjs-dist` leen la página real de cada título; el marcador que las localiza es
+ASCII en blanco porque `opacity: 0` no llega a la capa de texto. Las capturas más
+altas que una A4 se parten en tramos con solape, y el monograma de la portada se
+deriva sin fondo desde `design/brand/`. El contenido ganó «Recorridos completos»,
+«Preguntas de facturación» y un mapa de pantallas.
 
-**Anterior:** marca única en header/login/registro (`BrandLogo`, 0.33.0).
+**Anterior:** manual de usuario con 28 capturas (0.33.1).
 
 ## Pendientes inmediatos
 

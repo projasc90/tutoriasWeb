@@ -647,3 +647,43 @@ Formato: **Contexto → Error observado → Causa → Solución → Aprendido en
   comprobar los `id` reales con un `goto` + `evaluate`. Además `/panel` no es una
   pantalla propia: redirige por rol y duplica la captura del destino.
 - **Aprendido en:** 2026-12-08 (`docs/manual`, v0.33.1).
+
+## GOTCHA-061 — Texto invisible en el PDF: `opacity: 0` no se pinta
+
+- **Contexto:** localizar un encabezado en el PDF impreso (índice numerado,
+  anclas internas) buscando su texto en la capa de texto.
+- **Error observado:** los marcadores inyectados con `opacity: 0` no aparecían:
+  `0/51` títulos localizados, todos «—» en el índice.
+- **Causa:** Chrome omite del PDF los nodos con `opacity: 0` (y `display: none`,
+  `visibility: hidden`): no llegan a la capa de texto que lee `pdfjs-dist`.
+- **Solución:** pintar el marcador en **blanco sobre papel blanco**
+  (`color: #ffffff; font-size: 5pt; line-height: 0`). Se imprime invisible pero
+  existe en la capa de texto → `51/51`. Verificar siempre releyendo el PDF
+  generado, no el HTML.
+- **Aprendido en:** 2026-12-08 (`docs/manual`, v0.33.2).
+
+## GOTCHA-062 — `<hr>` y párrafos sueltos generan páginas en blanco
+
+- **Contexto:** CSS de impresión con `h2 { page-break-before: always }`.
+- **Error observado:** páginas 24 y 25 del manual con una sola línea
+  («Manual de usuario · 24 / 47») y nada más.
+- **Causa:** el `---` del Markdown se convierte en `<hr>` y el párrafo
+  `.chapter-mark` quedaba solo al final de una página; el `h2` siguiente, que
+  rompe página, generaba otra. Dos saltos seguidos = página vacía.
+- **Solución:** `hr { display: none }` (los capítulos ya llevan su línea) y la
+  marca del capítulo como `h2::before` con `background-image`, no como `<p>`
+  hermano. Auditar siempre con el conteo de caracteres por página de `pdfjs`.
+- **Aprendido en:** 2026-12-08 (`docs/manual`, v0.33.2).
+
+## GOTCHA-063 — Backticks dentro de un template literal de CSS rompen el script
+
+- **Contexto:** comentarios CSS dentro de `` const CSS = ` … ` ``, en
+  `docs/manual/scripts/build-pdf.mjs`.
+- **Error observado:** `SyntaxError: Unexpected identifier 'opacity'` al ejecutar
+  `node scripts/build-pdf.mjs`; el archivo no compilaba.
+- **Causa:** los comentarios del CSS citaban `` `opacity: 0` `` y
+  `` `display: none` ``; el backtick **cierra** el template literal y el resto
+  se interpreta como JavaScript.
+- **Solución:** dentro de un template literal de CSS no usar backticks, ni en
+  comentarios. `node --check` antes de cada corrida lo detecta al instante.
+- **Aprendido en:** 2026-12-08 (`docs/manual`, v0.33.2).

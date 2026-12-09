@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "marked": "^15.0.7",
+    "pdfjs-dist": "^6.5.438",
     "playwright": "^1.51.1",
     "sharp": "^0.35.6"
   }

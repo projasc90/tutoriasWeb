@@ -49,6 +49,60 @@ página después de identificarte, con el horario que habías elegido conservado
 
 ---
 
+## Recorridos completos
+
+Los capítulos siguientes explican cada pantalla por separado. Estos dos recorridos
+muestran el orden real en que se encadenan, para que sepas qué esperar en cada
+momento.
+
+### Recorrido 1 — Reservar y pagar una tutoría
+
+| Momento | Qué haces | Qué ves |
+|---------|-----------|---------|
+| 1. Buscar | Entras a **Buscar tutores** y filtras por materia y nivel | El directorio con las tarjetas de los tutores disponibles |
+| 2. Comparar | Abres dos o tres perfiles | Credenciales verificadas, tarifa por hora y reseñas reales |
+| 3. Elegir | En el perfil, marcas la **materia** y luego el **día** y la **hora** | El motor de reserva resalta las horas libres |
+| 4. Reservar | Pulsas **Reservar** (puedes encadenar hasta 4 horas seguidas) | Se crea la reserva en estado **Por pagar** |
+| 5. Pagar | Haces el SINPE al número receptor y subes el comprobante | La pantalla muestra el monto exacto y el temporizador de la ventana |
+| 6. Esperar | Nada: el equipo revisa el comprobante | La reserva pasa a **Confirmada** y aparece el enlace de Meet |
+| 7. Asistir | Entras a la videollamada desde **Mis reservas** | Google Meet, con la pizarra de la sesión |
+| 8. Calificar | Al terminar, pulsas **Calificar sesión** | Estrellas y comentario que se suman al promedio del tutor |
+
+**Tiempos que conviene tener presentes:**
+
+- La ventana de pago (por defecto **60 minutos**) empieza al crear la reserva, no
+  al hacer el SINPE. Si se agota, la reserva **expira** y el horario vuelve a
+  quedar libre para otros estudiantes; no se cobra nada.
+- El enlace de la videollamada se habilita cerca del inicio. Su margen de uso es
+  de **15 minutos antes** a **30 minutos después** del final; fuera de ahí el
+  enlace sigue siendo válido, pero la interfaz no lo destaca.
+- Si cancelas con al menos **12 horas** de anticipación, el monto va al monedero.
+  Más cerca del inicio no hay crédito, porque el tutor ya reservó ese tiempo.
+
+> **Reprogramar no es un botón aparte.** Se hace cancelando la reserva y creando
+> una nueva con el horario que prefieras. Si la cancelación genera crédito, ese
+> saldo se aplica al pagar la nueva.
+
+### Recorrido 2 — Publicar tu perfil y cobrar tu primera liquidación
+
+| Momento | Qué haces | Qué ves |
+|---------|-----------|---------|
+| 1. Postular | Entras a **Conviértete en tutor** e inicias sesión con Google | El formulario por pasos |
+| 2. Completar | Llenas tus datos profesionales y eliges tus materias | El resumen de la postulación |
+| 3. Documentar | Subes título, identificación y atestados | El estado de la postulación pasa a **En revisión** |
+| 4. Esperar | El equipo valida tus credenciales | Al aprobarse, tu perfil se publica en el directorio |
+| 5. Abrir agenda | En **Disponibilidad** marcas tus franjas semanales | Los horarios aparecen como reservables |
+| 6. Recibir | Llegan reservas y pagos validados | Las sesiones aparecen en **Sesiones** |
+| 7. Impartir | Das la tutoría por Google Meet | La pizarra y la grabación de la clase |
+| 8. Cerrar | Marcas la sesión como **completada** | El ingreso neto entra a tu monedero |
+| 9. Cobrar | El equipo agrupa lo devengado en un lote | Recibes la transferencia SINPE y su comprobante en el panel |
+
+**Lo que determina cuánto cobras:** el precio de la sesión **menos la comisión de
+plataforma** (por defecto 10 %). Cerrar la sesión es lo que dispara el cobro y la
+reseña del estudiante; si no la cierras, el ingreso no se genera.
+
+---
+
 ## Conocer el sitio
 
 ### Portada
@@ -150,6 +204,18 @@ bloqueado para ti durante una ventana de tiempo (por defecto **60 minutos**).
 - Si la ventana expira sin comprobante, la reserva se cancela sola y el horario
   vuelve a quedar libre para otros estudiantes.
 
+Qué ocurre con cada desenlace:
+
+| Situación | Reserva | Dinero |
+|-----------|---------|--------|
+| Subes el comprobante a tiempo | Sigue **Por pagar** hasta que se valida | Ya transferido; queda retenido por la plataforma |
+| La ventana expira sin comprobante | Pasa a **Expirada** | No se cobra nada: el horario se libera |
+| El comprobante se rechaza | Vuelve a **Por pagar** dentro de la ventana, si queda tiempo | Debes subir uno nuevo; si la ventana ya venció, expira |
+| El comprobante se valida | Pasa a **Confirmada** | La plataforma retiene el monto hasta que la sesión concluya |
+
+> La ventana protege al tutor: su tiempo no queda bloqueado indefinidamente por
+> una reserva que nunca se paga.
+
 ### Pagar con SINPE Móvil
 
 SINPE Móvil es el **único método de pago** habilitado.
@@ -162,6 +228,11 @@ SINPE Móvil es el **único método de pago** habilitado.
 
 Cuando el comprobante se valida, la reserva pasa a **Confirmada** y se crea el
 enlace de la videollamada.
+
+> **Transfiere el monto exacto.** El sistema compara el comprobante con el total
+> de la reserva; un monto distinto obliga a revisión manual y retrasa la
+> confirmación. Si reservaste varias horas seguidas, el SINPE es **uno solo** por
+> el total del bloque, no uno por hora.
 
 ### Estados de una reserva
 
@@ -218,6 +289,19 @@ pagar futuras reservas y **no se puede convertir en efectivo ni retirar**.
 
 Las cancelaciones más cerca del inicio no generan crédito, porque el docente ya
 había reservado ese tiempo para ti.
+
+Casos concretos, con una sesión de ₡20 000:
+
+| Cuándo cancelas | Crédito al monedero | Reserva |
+|-----------------|----------------------|---------|
+| 3 días antes | ₡20 000 (monto completo) | Cancelada |
+| 13 horas antes | ₡20 000 (cumple la anticipación mínima) | Cancelada |
+| 6 horas antes | ₡0 | Cancelada, sin crédito |
+| Después del inicio | ₡0 | Se considera realizada |
+
+> El saldo del monedero **no se retira**. Se descuenta automáticamente la
+> próxima vez que reserves: si el saldo cubre el total, la reserva se paga sin
+> SINPE.
 
 ---
 
@@ -294,6 +378,22 @@ El monedero muestra:
 
 Los pagos se liquidan por lotes: el equipo transfiere lo acumulado y el
 comprobante queda disponible en tu panel.
+
+Ejemplo con una tarifa de ₡20 000 y la comisión por defecto:
+
+| Concepto | Monto |
+|----------|-------|
+| Precio de la sesión | ₡20 000 |
+| Comisión de plataforma (10 %) | − ₡2 000 |
+| **Ingreso neto al monedero** | **₡18 000** |
+
+Si el administrador sube la comisión al 15 %, la misma sesión deja ₡17 000. La
+comisión se aplica **en el momento de cerrar la sesión**, así que un cambio de
+regla no altera lo ya devengado.
+
+> Las liquidaciones se agrupan por lote: el panel muestra qué sesiones entraron
+> en cada transferencia y el total. Un mismo lote puede mezclar sesiones de
+> varios días.
 
 ### Documentos
 
@@ -410,12 +510,97 @@ del sitio e incluye el **número de confirmación** de la reserva.
 
 ---
 
+## Preguntas de facturación
+
+### Subí el comprobante y sigue en «Por pagar»
+
+Puede haber tres causas, en orden de frecuencia:
+
+1. **La revisión aún no ocurrió.** No es automática: el equipo valida el
+   comprobante a mano. Una reserva creada de madrugada puede tardar más.
+2. **El monto no coincide.** Si transferiste una cifra distinta al total, el
+   comprobante se aparta para revisión manual. Verifica el monto en la pantalla
+   de pago antes de enviar.
+3. **El archivo no es legible.** Una foto movida o un PDF protegido impide
+   validar el comprobante; vuelve a subirlo.
+
+### La ventana de pago expiró y ya hice el SINPE
+
+La reserva pasa a **Expirada** y el horario se libera. El dinero no se pierde en
+la plataforma porque **no lo retuvo**: escríbenos con el comprobante y el número
+de confirmación para gestionar la devolución con el banco. Para evitar el caso,
+sube el comprobante dentro de la ventana: el SINPE y la subida son dos pasos
+distintos y el reloj corre desde que creas la reserva.
+
+### Cancelé y el saldo no aparece en el monedero
+
+Comprueba la anticipación con la que cancelaste. El crédito aplica solo con la
+anticipación mínima (por defecto **12 horas**). Si cancelaste dentro del margen,
+recarga **Mis reservas**: el saldo se refresca al cargar la pantalla.
+
+### El tutor no cerró la sesión y no puedo calificarla
+
+La reseña se habilita cuando la sesión concluye: o bien el tutor la marca como
+completada, o bien pasa una hora desde su hora de fin. Si el tutor no la cierra,
+escríbenos: el cierre es lo que genera su cobro y tu reseña.
+
+### Como tutor, ¿cuándo me pagan?
+
+Cuando el equipo agrupa tus sesiones cerradas en un **lote de liquidación**. El
+panel muestra el monto devengado y el historial de transferencias con su
+comprobante. Si una sesión no aparece como devengada, casi siempre es porque
+sigue abierta: revísala en **Sesiones → Por cerrar**.
+
+---
+
+## Mapa de pantallas
+
+Cada pantalla del manual, con la ruta exacta y el rol que la puede ver.
+
+| Pantalla | Ruta | Rol | Captura |
+|----------|------|-----|---------|
+| Portada | `/` | Público | 01 |
+| Buscador de la portada | `/#buscador` | Público | 02 |
+| Cómo funciona | `/#como-funciona` | Público | 03 |
+| Preguntas frecuentes de la portada | `/#faq` | Público | 04 |
+| Directorio de tutores | `/tutores` | Público | 05 |
+| Directorio filtrado | `/tutores` | Público | 06 |
+| Perfil del tutor | `/tutores/<id>` | Público | 07 |
+| Postulación de tutor | `/postular` | Público (con Google) | 08 |
+| Iniciar sesión | `/login` | Público | 09 |
+| Crear cuenta | `/registro` | Público | 10 |
+| Ayuda | `/ayuda` | Público | 11 |
+| Términos y Condiciones | `/terminos` | Público | 12 |
+| Política de Privacidad | `/privacidad` | Público | 13 |
+| Página inexistente | cualquiera | Público | 14 |
+| Mis reservas | `/estudiante/reservas` | Estudiante | 15 |
+| Monedero del estudiante | `/estudiante/monedero` | Estudiante | 16 |
+| Calificar una sesión | `/estudiante/reservas` | Estudiante | 17 |
+| Pago de la reserva | `/checkout/<id>` | Estudiante | — |
+| Perfil del tutor | `/tutor/perfil` | Tutor | 19 |
+| Disponibilidad | `/tutor/disponibilidad` | Tutor | 20 |
+| Sesiones | `/tutor/sesiones` | Tutor | 21 |
+| Monedero del tutor | `/tutor/monedero` | Tutor | 22 |
+| Documentos | `/tutor/documentos` | Tutor | 23 |
+| Pagos | `/admin/pagos` | Admin | 24 |
+| Tutores por aprobar | `/admin/tutores` | Admin | 25 |
+| Usuarios | `/admin/usuarios` | Admin | 26 |
+| Liquidaciones | `/admin/liquidaciones` | Admin | 27 |
+| Reglas de reserva | `/admin/configuracion` | Admin | 28 |
+| Contenido del sitio | `/admin/landing` | Admin | 29 |
+
+> La numeración de la columna **Captura** es la del archivo en `imagenes/`, no un
+> número de página: los números de página están en el índice.
+
+---
+
 ## Glosario
 
 | Término | Significado |
 |---------|-------------|
 | **Slot** | Bloque horario reservable en la agenda del tutor |
 | **Reserva** | Bloqueo de uno o varios slots con su pago |
+| **Bloque** | Varias horas consecutivas reservadas en un solo pago (máximo 4) |
 | **Comprobante SINPE** | Imagen o PDF de la transferencia que acredita el pago |
 | **Ventana de pago** | Tiempo para subir el comprobante antes de que la reserva expire |
 | **Monedero** | Saldo a favor del estudiante por cancelaciones con antelación |
@@ -423,3 +608,5 @@ del sitio e incluye el **número de confirmación** de la reserva.
 | **Reprogramación** | Se implementa cancelando y creando una reserva nueva |
 | **Liquidación** | Transferencia SINPE del monto devengado al tutor |
 | **Comisión de plataforma** | Porcentaje que retiene TutHoras de cada sesión cerrada |
+| **Institución** | Colegio o universidad de procedencia del tutor (UCR, TEC, UNA…) |
+| **PAA** | Prueba de Aptitud Académica de admisión universitaria |

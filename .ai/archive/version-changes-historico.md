@@ -397,3 +397,25 @@
 - **fix(web):** copy honesto: ya no promete pizarra, bitácora PDF, grabación,
   reembolso 100 % ni WhatsApp 24/7.
 - **test:** `AvailabilityWindowTests` (12 casos) → **440/440**.
+
+## v0.31.1 — 2026-12-06
+
+- **fix(api):** `POST /api/reservations/block` devolvía 500 `INTERNAL_ERROR`
+  (`docs/plans/2026-12-06-ef-execution-strategy/`, **ERR-BE-015** / **GOTCHA-055**).
+  - **Causa:** `EnableRetryOnFailure(3)` (commit `2955085`) instala
+    `NpgsqlRetryingExecutionStrategy`, que **rechaza** cualquier operación EF dentro
+    de un `BeginTransactionAsync()` manual: `does not support user-initiated
+    transactions`. Afectaba a los **seis** sitios con transacción explícita.
+  - **fix(transacciones):** nuevo `Infrastructure/Persistence/ReliableTransaction`
+    (`RunAsync`, `RunOnceAsync` con `verifySucceeded`, `RunAllowingRejectionAsync`
+    para constraints). Aplicado a reservas (alta de bloque, comprobante, decisión,
+    completar sesión), monedero, disponibilidad y giros.
+  - **fix(checkout):** el débito del bloque ocurría **antes** de persistir las
+    reservas y violaba la FK `Restrict`. Ahora se cobra dentro de la transacción,
+    con el `reservation_id` real (`TryAddBlockAsync(..., afterInsert)` +
+    `TryDebitInCurrentTransactionAsync`); desaparece la compensación muerta.
+  - **fix(contrato):** `ReservationDto.Subject` no se mapeaba (llegaba `null`).
+  - **test:** primeros tests de integración del repo (`EfTransactionStrategyTests`,
+    8 casos) contra PostgreSQL; servicio `postgres` en `api-ci.yml` y
+    `AURALEARN_TEST_POSTGRES` en local. Sin servidor se **omiten** con motivo.
+- Testing gate: `dotnet build` 0 warnings · `dotnet test` **448/448** con Postgres

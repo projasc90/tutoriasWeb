@@ -874,3 +874,24 @@ Formato: **Contexto → Error observado → Causa → Solución → Aprendido en
 - **Aprendido en:** 2026-12-09 (`FirebaseRealtimeDatabaseSettings.NormalizePrivateKey`,
   `FirebaseRealtimeDatabaseClient`, v0.36.0). Test:
   `Clave_con_saltos_doblemente_escapados_se_normaliza_y_firma`.
+
+## GOTCHA-075 — La REST de Realtime Database exige **dos** scopes, no uno
+
+- **Contexto:** firmar el JWT de service account para escribir en RTDB desde .NET
+  (flujo «JWT bearer» contra `oauth2.googleapis.com/token`).
+- **Error observado:** `POST /api/whiteboard/rooms` → `503
+  WHITEBOARD_STORE_UNAVAILABLE`, con la clave ya normalizada y el canje aparentemente
+  correcto.
+- **Causa:** el claim `scope` pedía solo `https://www.googleapis.com/auth/firebase.database`.
+  La documentación de *REST API authentication* lista **dos scopes requeridos**:
+  `firebase.database` **y** `userinfo.email`. Con uno solo, el token no autoriza la
+  escritura y el `PUT` responde 401. Adicionalmente `JwtSecurityToken` emite
+  `nbf`/`exp` pero **no** `iat`, y el flujo JWT bearer de Google espera las tres.
+- **Solución:** const `DatabaseScopes` con los dos scopes separados por espacio en un
+  único claim `scope`, más `iat` explícito. Y **`ProbeAsync`** +
+  `GET /api/whiteboard/diagnostics` (Admin): devuelve `NO_CONFIG`, `KEY_NOT_PEM`,
+  `OAUTH_REJECTED` o `WRITE_REJECTED`, que es la diferencia entre depurar en 30 s o
+  en 30 minutos.
+- **Regla:** al integrar un servicio de Google por REST, copiar la lista de scopes de
+  la sección «Generate an access token» **literal**, no deducir el mínimo.
+- **Aprendido en:** 2026-12-09 (`FirebaseRealtimeDatabaseClient.DatabaseScopes`, v0.36.0).

@@ -31,6 +31,17 @@ public interface IWhiteboardRoomStore
     /// Best-effort: un fallo aquí no invalida el cierre en Postgres.
     /// </summary>
     Task MarkClosedAsync(string roomId, CancellationToken ct);
+
+    /// <summary>
+    /// Comprueba credenciales y permiso de escritura contra la base real y devuelve
+    /// **null** si todo está bien o un código corto si algo falla
+    /// (`NO_CONFIG`, `KEY_NOT_PEM`, `OAUTH_REJECTED`, `WRITE_REJECTED`).
+    ///
+    /// Existe porque un `WHITEBOARD_STORE_UNAVAILABLE` no distingue entre «la clave
+    /// no es un PEM», «Google rechazó el canje» y «la base no acepta la escritura», y
+    /// diagnosticarlo en producción desde el log del contenedor es lento.
+    /// </summary>
+    Task<string?> ProbeAsync(CancellationToken ct);
 }
 
 /// <summary>

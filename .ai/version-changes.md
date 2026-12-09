@@ -36,11 +36,13 @@ Changelog por versión. Clasificación permitida: `feat`, `fix`, `refactor`, `db
   solicitante siempre entra y los fallos del transporte devuelven **503** en vez de un
   500 opaco. **GOTCHA-073.**
 - **fix(pizarra):** `503 WHITEBOARD_STORE_UNAVAILABLE` con el arranque aparentemente
-  correcto. La service account llegaba con los `\n` **doblemente escapados** (secuencia
-  literal en vez de saltos reales) y `RSA.ImportFromPem` fallaba; el arranque no lo
-  detectaba porque solo comprobaba «BEGIN PRIVATE KEY». `NormalizePrivateKey` repara el
-  valor y el cliente RTDB gana `ILogger` para que un 401 del canje o del `PUT` deje
-  rastro. **GOTCHA-074.** +1 test (491/491).
+  correcto. **Causa raíz:** el JWT de service account pedía un solo scope
+  (`firebase.database`) cuando la REST de RTDB exige **dos** (`firebase.database` +
+  `userinfo.email`), y le faltaba el claim `iat`. El canje devolvía un token sin permiso
+  y el `PUT` respondía 401. Se añade además `GET /api/whiteboard/diagnostics` (Admin)
+  que distingue `NO_CONFIG` / `KEY_NOT_PEM` / `OAUTH_REJECTED` / `WRITE_REJECTED`, y
+  `NormalizePrivateKey` repara los `\n` doblemente escapados. **GOTCHA-074 y
+  GOTCHA-075.** 491/491 tests.
 - Validado: `dotnet build` 0/0 · `dotnet test` **489/489** (8 omitidos) ·
   `tsc` limpio · lint 0 errores (8 warnings previos) · `next build` con
   `/meet/mainstage` y `/meet/sidepanel`.

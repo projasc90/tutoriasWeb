@@ -68,6 +68,33 @@ public class WhiteboardController(WhiteboardRoomService service) : ControllerBas
 
         return Ok(result.Value);
     }
+
+    /// <summary>
+    /// Diagnóstico del transporte (solo Admin). Devuelve dónde falla la cadena
+    /// service account → OAuth → escritura, en vez de un `STORE_UNAVAILABLE` mudo.
+    /// No expone secretos: solo un código corto por paso.
+    /// </summary>
+    [HttpGet("api/whiteboard/diagnostics")]
+    [Authorize(Roles = "Admin")]
+    public async Task<ActionResult> Diagnostics(CancellationToken ct)
+    {
+        var problem = await service.ProbeAsync(ct);
+
+        return Ok(new
+        {
+            configured = service.IsConfigured,
+            status = problem is null ? "OK" : problem,
+            hint = problem switch
+            {
+                "NO_CONFIG" => "Falta Firebase__ServiceAccountJson en el proyecto api de Vercel.",
+                "KEY_NOT_PEM" => "El JSON llego con los \\n doblemente escapados o sin private_key.",
+                "OAUTH_REJECTED" => "Google rechazo el canje: revisa reloj del servidor y scopes.",
+                "WRITE_REJECTED" => "La base rechazo la escritura: revisa la URL y los permisos IAM.",
+                _ => "El transporte escribe correctamente.",
+            },
+            databaseUrl = service.DatabaseUrl,
+        });
+    }
 }
 
 /// <summary>Traduce los resultados del servicio al contrato `{ error }` del API.</summary>

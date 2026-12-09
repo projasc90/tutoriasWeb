@@ -104,6 +104,15 @@ public class WhiteboardRoomService(
 
     public bool IsConfigured => store.IsConfigured;
 
+    /// <summary>URL pública de la base (diagnóstico). Null si está apagada.</summary>
+    public string? DatabaseUrl => store.DatabaseUrl;
+
+    /// <summary>
+    /// Comprueba la cadena completa contra la base real. Devuelve null si funciona.
+    /// Solo para el endpoint de diagnóstico de Admin.
+    /// </summary>
+    public Task<string?> ProbeAsync(CancellationToken ct) => store.ProbeAsync(ct);
+
     /// <summary>
     /// Abre (o recupera) la sala de una reserva. Idempotente: el main stage lo llama
     /// al montar aunque el panel ya la haya creado.

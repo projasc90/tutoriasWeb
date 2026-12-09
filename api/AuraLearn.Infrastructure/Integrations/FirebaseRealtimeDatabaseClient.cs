@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
@@ -24,8 +25,17 @@ namespace AuraLearn.Infrastructure.Integrations;
 /// </summary>
 public sealed class FirebaseRealtimeDatabaseClient : IWhiteboardRoomStore, IDisposable
 {
-    /// <summary>Scope mínimo: escribir en la base, nada más.</summary>
-    private const string DatabaseScope = "https://www.googleapis.com/auth/firebase.database";
+    /// <summary>
+    /// Scopes que exige la REST de Realtime Database.
+    ///
+    /// ⚠️ Son **dos**. La documentación de «REST API authentication» lista
+    /// `userinfo.email` y `firebase.database` como *required scopes*; pedir solo el
+    /// segundo hace que el canje devuelva un token sin permiso y el `PUT` responda
+    /// 401 — que en el endpoint se ve como `WHITEBOARD_STORE_UNAVAILABLE` sin más.
+    /// </summary>
+    private const string DatabaseScopes =
+        "https://www.googleapis.com/auth/firebase.database " +
+        "https://www.googleapis.com/auth/userinfo.email";
 
     /// <summary>Se pide una hora y se descarta cinco minutos antes para evitar carreras.</summary>
     private static readonly TimeSpan TokenLifetime = TimeSpan.FromMinutes(55);
@@ -93,6 +103,27 @@ public sealed class FirebaseRealtimeDatabaseClient : IWhiteboardRoomStore, IDisp
 
     public Task MarkClosedAsync(string roomId, CancellationToken ct) =>
         PutAsync($"whiteboard_rooms/{roomId}/status", WhiteboardRoomGrant.ClosedStatus, ct);
+
+    public async Task<string?> ProbeAsync(CancellationToken ct)
+    {
+        if (_settings is null)
+            return "NO_CONFIG";
+
+        // 1. ¿La clave privada se puede importar?
+        var assertion = CreateAssertion(_settings);
+        if (assertion is null)
+            return "KEY_NOT_PEM";
+
+        // 2. ¿Google emite el access token? (scopes y reloj del servidor)
+        var token = await GetAccessTokenAsync(ct);
+        if (token is null)
+            return "OAUTH_REJECTED";
+
+        // 3. ¿La base acepta una escritura con credenciales de administrador?
+        var ok = await PutAsync("diagnostics/probe", DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), ct);
+
+        return ok ? null : "WRITE_REJECTED";
+    }
 
     private async Task<bool> PutAsync(string path, object payload, CancellationToken ct)
     {
@@ -233,7 +264,13 @@ public sealed class FirebaseRealtimeDatabaseClient : IWhiteboardRoomStore, IDisp
                 audience: settings.TokenUri,
                 claims:
                 [
-                    new System.Security.Claims.Claim("scope", DatabaseScope),
+                    new System.Security.Claims.Claim("scope", DatabaseScopes),
+                    // `JwtSecurityToken` emite `nbf`/`exp` pero **no** `iat`. El flujo
+                    // «JWT bearer» de Google espera las tres; sin `iat` el canje puede
+                    // rechazarse por «token must be short-lived».
+                    new System.Security.Claims.Claim(
+                        "iat",
+                        new DateTimeOffset(now).ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture)),
                 ],
                 notBefore: now,
                 expires: now.AddMinutes(60),

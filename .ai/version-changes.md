@@ -43,6 +43,10 @@ Changelog por versión. Clasificación permitida: `feat`, `fix`, `refactor`, `db
   que distingue `NO_CONFIG` / `KEY_NOT_PEM` / `OAUTH_REJECTED` / `WRITE_REJECTED`, y
   `NormalizePrivateKey` repara los `\n` doblemente escapados. **GOTCHA-074 y
   GOTCHA-075.** 491/491 tests.
+- **fix(meet):** `mainStageUrl` se construía con `NEXT_PUBLIC_SITE_URL`, y el SDK exige
+  que su origen coincida **exactamente** con `addOnOrigins` del manifest. Ahora se
+  deriva de `window.location.origin` (el frame ya está incrustado, así que su origen es
+  necesariamente uno de los permitidos). **GOTCHA-077.**
 - **fix(pizarra):** `createAddonSession` se llamaba dos veces (al montar y al lanzar la
   actividad) y el SDK solo admite una sesión por frame. Nuevo `web/lib/meet-addon.ts`
   que memoiza la promesa (`getAddonSession`, `getSidePanelClient`,

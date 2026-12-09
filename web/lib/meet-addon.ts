@@ -80,3 +80,34 @@ export async function getAddonFrameType(): Promise<string> {
 export function isOutsideMeetError(message: string): boolean {
   return /meet sdk/i.test(message);
 }
+
+/**
+ * Origen con el que se deben construir las URLs de `startActivity`.
+ *
+ * ⚠️ **No usar `NEXT_PUBLIC_SITE_URL` para esto.** El SDK exige que el origen de
+ * `mainStageUrl` coincida **exactamente** con uno de `addOnOrigins` del manifest;
+ * si no, lanza:
+ *
+ * ```
+ * Origin of the ActivityStartingState iframeURLs does not match the origin of the
+ * URLs provided in the Add-on manifest.
+ * ```
+ *
+ * Y la variable de entorno no es fiable aquí: puede apuntar a `www.` mientras el
+ * manifest declara el apex (o al revés), o faltar. En cambio, **este frame ya está
+ * incrustado**, así que su propio origen es por definición uno de los permitidos:
+ * Google no habría cargado el panel si no estuviera en `addOnOrigins`.
+ *
+ * Es la única fuente de verdad que no requiere coordinación con la consola.
+ */
+export function getAddonOrigin(): string {
+  if (typeof window === "undefined") {
+    throw new Error("getAddonOrigin solo puede llamarse en el navegador.");
+  }
+  return window.location.origin;
+}
+
+/** URL del escenario principal en el mismo origen que el panel. */
+export function getMainStageUrl(): string {
+  return `${getAddonOrigin()}/meet/mainstage`;
+}

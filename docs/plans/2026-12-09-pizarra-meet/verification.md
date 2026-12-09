@@ -219,6 +219,23 @@ por construcción.
 
 **Verificado:** `tsc` limpio · lint 0 errores · build **38 rutas**.
 
+### Bug 5 — Origen de `mainStageUrl` distinto al del manifest (2026-12-09, GOTCHA-077)
+
+**Síntoma:** `Origin of the ActivityStartingState iframeURLs does not match the origin
+of the URLs provided in the Add-on manifest.`
+
+**Causa:** `mainStageUrl` se construía con `getSiteUrl()` (`NEXT_PUBLIC_SITE_URL`). El
+SDK compara ese origen **exactamente** contra `addOnOrigins`; si la variable apunta al
+apex y el manifest al `www` (o al revés), la validación falla aunque ambos sean el mismo
+sitio para una persona.
+
+**Corrección:** `getAddonOrigin()` devuelve `window.location.origin` y
+`getMainStageUrl()` construye la URL desde ahí. El frame ya está incrustado, así que su
+origen **es** uno de los declarados: es la única fuente de verdad que no requiere
+coordinar la consola con las variables de Vercel.
+
+**Verificado:** `tsc` limpio · lint 0 errores.
+
 ## Riesgos residuales de la fase
 
 

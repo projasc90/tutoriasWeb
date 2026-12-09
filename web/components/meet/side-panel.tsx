@@ -18,7 +18,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { MaterialIcon } from "@/components/material-icon";
-import { getMeetAddonProjectNumber, getSiteUrl } from "@/lib/env";
+import { getMeetAddonProjectNumber } from "@/lib/env";
 import { readSession, saveSession, toSession } from "@/lib/auth";
 import {
   createWhiteboardRoom,
@@ -28,7 +28,12 @@ import {
   type Reservation,
 } from "@/lib/api";
 import { signInWithGoogleIdToken } from "@/lib/firebase";
-import { getAddonSession, getSidePanelClient, isOutsideMeetError } from "@/lib/meet-addon";
+import {
+  getAddonSession,
+  getMainStageUrl,
+  getSidePanelClient,
+  isOutsideMeetError,
+} from "@/lib/meet-addon";
 import { whiteboardWindow } from "@/lib/sessions";
 
 type State =
@@ -179,7 +184,9 @@ export function SidePanelView() {
         const client = await getSidePanelClient(projectNumber!);
 
         await client.startActivity({
-          mainStageUrl: `${getSiteUrl()}/meet/mainstage`,
+          // Mismo origen que este panel: es lo que exige el SDK y garantiza que
+          // coincida con `addOnOrigins` del manifest sin depender de variables.
+          mainStageUrl: getMainStageUrl(),
           // Sin secretos: solo el identificador de la sala.
           additionalData: JSON.stringify({ roomId: created.data.roomId }),
         });

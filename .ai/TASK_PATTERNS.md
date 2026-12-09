@@ -915,3 +915,22 @@ Formato: **Contexto → Error observado → Causa → Solución → Aprendido en
 - **Regla:** ningún SDK con inicialización de un solo uso debe instanciarse desde un
   componente. Envolverlo en un accesor idempotente.
 - **Aprendido en:** 2026-12-09 (`web/lib/meet-addon.ts`, v0.36.0).
+
+## GOTCHA-077 — `mainStageUrl` debe salir de `window.location.origin`, no de una variable
+
+- **Contexto:** `startActivity({ mainStageUrl })` en el panel lateral del add-on.
+- **Error observado:** `Meet Add-on SDK error: Origin of the ActivityStartingState
+  iframeURLs does not match the origin of the URLs provided in the Add-on manifest.`
+  La actividad no abría.
+- **Causa:** la URL se construía con `getSiteUrl()` (`NEXT_PUBLIC_SITE_URL`). El SDK
+  exige que ese origen coincida **exactamente** con uno de `addOnOrigins` del manifest;
+  la variable puede apuntar a `www.` mientras el manifest declara el apex, o faltar y
+  caer al dominio por defecto. Cualquier desajuste rompe la validación.
+- **Solución:** `getAddonOrigin()` = `window.location.origin`, y `getMainStageUrl()` =
+  `` `${getAddonOrigin()}/meet/mainstage` ``. El frame **ya está incrustado**, así que
+  su propio origen es por definición uno de los permitidos —Google no habría cargado
+  el panel si no estuviera en `addOnOrigins`— y es la única fuente de verdad que no
+  exige coordinar variables con la consola.
+- **Regla:** cuando un SDK valide «mismo origen», derivarlo del frame en ejecución, no
+  de configuración de despliegue.
+- **Aprendido en:** 2026-12-09 (`web/lib/meet-addon.ts`, `side-panel.tsx`, v0.36.0).

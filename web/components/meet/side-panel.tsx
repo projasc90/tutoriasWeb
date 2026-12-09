@@ -3,38 +3,51 @@
 /**
  * Panel lateral del add-on de Google Meet.
  *
- * Estado de la **Fase 0** del plan `2026-12-09-pizarra-meet`: el único objetivo
- * es demostrar dos cosas dentro de una reunión real.
+ * Responsabilidades, en orden:
  *
- *  1. Que Google Meet puede incrustar `/meet/sidepanel` (cabeceras de
- *     `proxy.ts` en vez del `X-Frame-Options: DENY` del sitio).
- *  2. Que `createAddonSession` completa y el SDK queda operativo.
+ *  1. Crear la sesión del SDK (sin ella Meet no considera cargado el add-on).
+ *  2. Autenticar al usuario **una sola vez**: el main stage comparte la misma
+ *     partición de storage, así que no vuelve a pedir login.
+ *  3. Listar las sesiones en ventana y lanzar la actividad en el escenario
+ *     principal con `startActivity`.
  *
- * Todavía **no** hay pizarra: ni canvas, ni RTDB, ni `startActivity`. Eso es la
- * Fase 2 y se construye cuando este stub abre en Meet.
- *
- * El SDK se importa de forma diferida (no en el módulo) por dos motivos: el
- * bundle valida el parámetro `meet_sdk` de la URL y lanza si no está, y durante
- * el prerender del build no existe `window`.
+ * El `roomId` viaja en `additionalData` (≤ 4096 caracteres) y **no es un
+ * secreto**: la autorización son las reglas del transporte, que leen el *grant*
+ * escrito por el servidor al abrir la sala.
  */
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { MaterialIcon } from "@/components/material-icon";
-import { getMeetAddonProjectNumber } from "@/lib/env";
+import { getMeetAddonProjectNumber, getSiteUrl } from "@/lib/env";
+import { readSession, saveSession, toSession } from "@/lib/auth";
+import {
+  createWhiteboardRoom,
+  fetchMyReservations,
+  googleLoginUser,
+  type Reservation,
+} from "@/lib/api";
+import { signInWithGoogleIdToken } from "@/lib/firebase";
+import { joinWindow } from "@/lib/sessions";
 
 type State =
   | { kind: "connecting" }
-  | { kind: "ready"; frameType: string }
+  | { kind: "no-session" }
+  | { kind: "loading-sessions" }
+  | { kind: "ready" }
+  | { kind: "launching" }
   | { kind: "outside" }
   | { kind: "unconfigured" }
   | { kind: "error"; message: string };
 
 export function SidePanelView() {
   const projectNumber = getMeetAddonProjectNumber();
-  const [state, setState] = useState<State>(
+  const [state, setState] = useState<State>(() =>
     projectNumber ? { kind: "connecting" } : { kind: "unconfigured" },
   );
+  const [sessions, setSessions] = useState<Reservation[]>([]);
+  const [notice, setNotice] = useState<string | null>(null);
 
+  // ── 1. Sesión del SDK ─────────────────────────────────────────────
   useEffect(() => {
     if (!projectNumber) return;
 
@@ -42,26 +55,18 @@ export function SidePanelView() {
 
     (async () => {
       try {
-        // Import dinámico: el bundle del SDK sólo tiene sentido dentro de Meet.
+        // Import dinámico: el bundle del SDK solo tiene sentido dentro de Meet.
         const { meet } = await import("@googleworkspace/meet-addons");
 
-        const frameType = meet.addon.getFrameType();
         await meet.addon.createAddonSession({ cloudProjectNumber: projectNumber });
-
-        if (!cancelled) setState({ kind: "ready", frameType });
-      } catch (error) {
+        if (!cancelled) setState({ kind: "ready" });
+      } catch (thrown) {
         if (cancelled) return;
 
-        const message = error instanceof Error ? error.message : String(error);
+        const message = thrown instanceof Error ? thrown.message : String(thrown);
 
-        // El SDK lanza «Missing required Meet SDK URL parameter» cuando la
-        // página se abre fuera de una reunión (pestaña normal, o `next dev`).
-        if (/meet sdk/i.test(message)) {
-          setState({ kind: "outside" });
-          return;
-        }
-
-        setState({ kind: "error", message });
+        // El bundle lanza esto al abrirse fuera de una reunión (pestaña normal).
+        setState(/meet sdk/i.test(message) ? { kind: "outside" } : { kind: "error", message });
       }
     })();
 
@@ -70,68 +75,272 @@ export function SidePanelView() {
     };
   }, [projectNumber]);
 
-  return (
-    <div className="flex flex-1 flex-col gap-4 p-4">
-      <header className="flex items-center gap-2">
-        <MaterialIcon name="draw" className="text-primary" aria-hidden={false} />
-        <h1 className="text-title-md text-on-surface">Pizarra</h1>
-      </header>
+  // ── 2. Sesiones del usuario en ventana ────────────────────────────
+  const signIn = useCallback(async () => {
+    setNotice(null);
+    try {
+      const idToken = await signInWithGoogleIdToken();
+      const result = await googleLoginUser(idToken);
+      if (!result.ok) {
+        setNotice(result.error);
+        return;
+      }
 
-      {state.kind === "connecting" && (
-        <p className="flex items-center gap-2 text-body-md text-on-surface-variant">
-          <MaterialIcon name="progress_activity" className="animate-spin" />
-          Conectando con Google Meet…
-        </p>
-      )}
+      const stored = toSession(result.data);
+      saveSession(stored);
 
-      {state.kind === "ready" && (
-        <div className="rounded-lg border border-outline-variant bg-surface-container-low p-3">
-          <p className="flex items-center gap-2 text-body-md text-on-surface">
-            <MaterialIcon name="check_circle" className="text-success" filled />
-            Add-on cargado correctamente.
-          </p>
-          <p className="mt-2 text-label-md text-on-surface-variant">
-            Marco: {state.frameType} · Proyecto {projectNumber}
-          </p>
-          <p className="mt-3 text-label-md text-on-surface-variant">
-            El lienzo colaborativo llega en la siguiente fase. Si ves este mensaje
-            dentro de Meet, el iframe y la sesión del SDK funcionan.
-          </p>
-        </div>
-      )}
+      setState({ kind: "loading-sessions" });
 
-      {state.kind === "unconfigured" && (
+      const reservations = await fetchMyReservations(stored.token);
+      if (!reservations.ok) {
+        setNotice(reservations.error);
+        setState({ kind: "ready" });
+        return;
+      }
+
+      setSessions(
+        reservations.data.filter(
+          (reservation) =>
+            joinWindow(
+              reservation.status,
+              reservation.meetLink,
+              reservation.startAt,
+              reservation.endAt,
+            ) === "open",
+        ),
+      );
+      setState({ kind: "ready" });
+    } catch (thrown) {
+      setNotice(thrown instanceof Error ? thrown.message : "No se pudo iniciar sesión.");
+      setState({ kind: "no-session" });
+    }
+  }, []);
+
+  // Al quedar listo el SDK (`ready`), una única IIFE async resuelve todo: si hay
+  // sesión carga las reservas; si no, pasa a `no-session`. No se encadena desde
+  // el effect hacia otro estado intermedio para evitar `setState` síncronos, que
+  // la regla de react-hooks v6 marca como error (GOTCHA-008).
+  const bootstrapped = useRef(false);
+
+  useEffect(() => {
+    if (state.kind !== "ready" || bootstrapped.current) return;
+    bootstrapped.current = true;
+
+    (async () => {
+      const token = readSession()?.token;
+      if (!token) {
+        setState({ kind: "no-session" });
+        return;
+      }
+
+      const result = await fetchMyReservations(token);
+      if (!result.ok) {
+        setNotice(result.error);
+        return;
+      }
+
+      // Solo las que están dentro de la ventana de entrada: ofrecer una pizarra
+      // que el servidor rechazaría sería un botón que miente (GOTCHA-053).
+      setSessions(
+        result.data.filter(
+          (reservation) =>
+            joinWindow(
+              reservation.status,
+              reservation.meetLink,
+              reservation.startAt,
+              reservation.endAt,
+            ) === "open",
+        ),
+      );
+    })();
+  }, [state.kind]);
+
+  // ── 3. Lanzar la actividad en el main stage ───────────────────────
+  const launch = useCallback(
+    async (reservation: Reservation) => {
+      const token = readSession()?.token;
+      if (!token) {
+        setState({ kind: "no-session" });
+        return;
+      }
+
+      setState({ kind: "launching" });
+      setNotice(null);
+
+      // El API valida la participación y escribe el *grant* que leen las reglas.
+      const created = await createWhiteboardRoom(token, reservation.id);
+      if (!created.ok) {
+        setNotice(created.error);
+        setState({ kind: "ready" });
+        return;
+      }
+
+      try {
+        const { meet } = await import("@googleworkspace/meet-addons");
+        const session = await meet.addon.createAddonSession({
+          cloudProjectNumber: projectNumber!,
+        });
+        const client = await session.createSidePanelClient();
+
+        await client.startActivity({
+          mainStageUrl: `${getSiteUrl()}/meet/mainstage`,
+          // Sin secretos: solo el identificador de la sala.
+          additionalData: JSON.stringify({ roomId: created.data.roomId }),
+        });
+
+        setState({ kind: "ready" });
+      } catch (thrown) {
+        setNotice(thrown instanceof Error ? thrown.message : "No se pudo abrir la pizarra.");
+        setState({ kind: "ready" });
+      }
+    },
+    [projectNumber],
+  );
+
+  // ── Render ────────────────────────────────────────────────────────
+  if (state.kind === "unconfigured") {
+    return (
+      <Shell>
         <div className="rounded-lg border border-error bg-error-container p-3 text-on-error-container">
           <p className="text-body-md">
             Falta <code className="font-numeric">NEXT_PUBLIC_MEET_ADDON_PROJECT_NUMBER</code>.
           </p>
           <p className="mt-2 text-label-md">
-            Es el <strong>número</strong> del proyecto de Google Cloud (no el id
-            «tuthoras»). Se configura en Vercel → Settings → Environment Variables.
+            Es el <strong>número</strong> del proyecto de Google Cloud (no el id «tuthoras»).
           </p>
         </div>
-      )}
+      </Shell>
+    );
+  }
 
-      {state.kind === "outside" && (
-        <div className="rounded-lg border border-outline-variant bg-surface-container-low p-3">
-          <p className="text-body-md text-on-surface">
-            Esta página solo funciona dentro de Google Meet.
-          </p>
-          <p className="mt-2 text-label-md text-on-surface-variant">
-            Abre una reunión, entra en <strong>Actividades → Tus complementos</strong> y
-            elige TutHoras.
-          </p>
-        </div>
-      )}
+  if (state.kind === "outside") {
+    return (
+      <Shell>
+        <p className="text-body-md text-on-surface">
+          Esta página solo funciona dentro de Google Meet.
+        </p>
+        <p className="mt-2 text-label-md text-on-surface-variant">
+          Entra a una reunión y elige <strong>Actividades → Tus complementos → TutHoras</strong>.
+        </p>
+      </Shell>
+    );
+  }
 
-      {state.kind === "error" && (
+  if (state.kind === "error") {
+    return (
+      <Shell>
         <div className="rounded-lg border border-error bg-error-container p-3 text-on-error-container">
           <p className="text-body-md">No se pudo iniciar el add-on.</p>
-          <p className="mt-2 break-words font-numeric text-label-md">
-            {state.message}
-          </p>
+          <p className="mt-1 break-words font-numeric text-label-md">{state.message}</p>
         </div>
+      </Shell>
+    );
+  }
+
+  if (state.kind === "connecting") {
+    return (
+      <Shell>
+        <p className="flex items-center gap-2 text-body-md text-on-surface-variant">
+          <MaterialIcon name="progress_activity" className="animate-spin" />
+          Conectando con Google Meet…
+        </p>
+      </Shell>
+    );
+  }
+
+  if (state.kind === "no-session") {
+    return (
+      <Shell>
+        <p className="text-body-md text-on-surface">Entra con tu cuenta de TutHoras.</p>
+        <p className="mt-1 text-label-md text-on-surface-variant">
+          Solo se pide una vez por reunión: la pizarra reutiliza esta sesión.
+        </p>
+        <button
+          type="button"
+          onClick={signIn}
+          className="mt-3 inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-label-md font-bold text-on-primary hover:bg-on-primary-fixed-variant"
+        >
+          <MaterialIcon name="login" className="text-[16px]" />
+          Entrar con Google
+        </button>
+        {notice && (
+          <p role="alert" className="mt-2 text-label-md text-error">
+            {notice}
+          </p>
+        )}
+      </Shell>
+    );
+  }
+
+  if (state.kind === "loading-sessions" || state.kind === "launching") {
+    return (
+      <Shell>
+        <p className="flex items-center gap-2 text-body-md text-on-surface-variant">
+          <MaterialIcon name="progress_activity" className="animate-spin" />
+          {state.kind === "launching" ? "Abriendo la pizarra…" : "Buscando tus sesiones…"}
+        </p>
+      </Shell>
+    );
+  }
+
+  return (
+    <Shell>
+      {sessions.length === 0 ? (
+        <>
+          <p className="text-body-md text-on-surface">No tienes sesiones abiertas ahora.</p>
+          <p className="mt-1 text-label-md text-on-surface-variant">
+            La pizarra se habilita desde 15 minutos antes de una sesión confirmada.
+          </p>
+        </>
+      ) : (
+        <>
+          <p className="text-label-md font-bold text-on-surface">Sesiones en curso</p>
+          <ul className="mt-2 space-y-2">
+            {sessions.map((reservation) => (
+              <li
+                key={reservation.id}
+                className="rounded-lg border border-outline-variant bg-surface-container-low p-3"
+              >
+                <p className="text-body-md text-on-surface">
+                  {reservation.subject ?? "Sesión de tutoría"}
+                </p>
+                <p className="text-label-sm text-on-surface-variant">
+                  {new Date(reservation.startAt).toLocaleString("es-CR", {
+                    dateStyle: "short",
+                    timeStyle: "short",
+                  })}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => launch(reservation)}
+                  className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-label-md font-bold text-on-primary hover:bg-on-primary-fixed-variant"
+                >
+                  <MaterialIcon name="draw" className="text-[16px]" />
+                  Abrir pizarra
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
+
+      {notice && (
+        <p role="alert" className="mt-2 text-label-md text-error">
+          {notice}
+        </p>
+      )}
+    </Shell>
+  );
+}
+
+function Shell({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="flex flex-1 flex-col gap-3 p-4">
+      <header className="flex items-center gap-2">
+        <MaterialIcon name="draw" className="text-primary" aria-hidden={false} />
+        <h1 className="text-title-md text-on-surface">Pizarra</h1>
+      </header>
+      {children}
     </div>
   );
 }

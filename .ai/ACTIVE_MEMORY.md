@@ -10,14 +10,13 @@ maxLines: 120
 > Máximo 5 entradas. La más reciente arriba con detalle; las anteriores en tabla
 > compacta.
 
-## Sprint actual — Add-on de pizarra para Google Meet (0.35.0, Fase 0)
+## Sprint actual — Add-on de pizarra para Google Meet (0.36.0, fases 0-2)
 
 **Periodo:** 2026-12-09 · plan `docs/plans/2026-12-09-pizarra-meet/`
 
 ### Qué motivó el cambio
 El usuario quiere la pizarra colaborativa **dentro de Google Meet**, no una página
-aparte. Se entrega por fases; esta sesión cubre solo la **Fase 0**: probar que Meet
-puede incrustar el add-on y que la sesión del SDK se crea.
+aparte. Se entrega por fases.
 
 ### Decisiones cerradas (no reabrir)
 - Transporte realtime: **Firebase Realtime Database**. Sin hub SignalR (el
@@ -31,30 +30,31 @@ puede incrustar el add-on y que la sesión del SDK se crea.
 - **Sin fase local**: se prueba contra `https://tuthoras.study`.
 
 ### Hecho
-- `web/next.config.ts`: la regla general pasa a `/((?!meet).*)` y `/meet` gana su
-  propia regla con `frame-ancestors 'self' https://meet.google.com` **enforzada** y
-  **sin** `X-Frame-Options`.
-- `web/app/meet/layout.tsx` (sin chrome, `noindex`), `app/meet/sidepanel/page.tsx`,
-  `web/components/meet/side-panel.tsx` (crea la sesión del SDK y muestra estado).
-- `@googleworkspace/meet-addons@1.2.0`; `NEXT_PUBLIC_MEET_ADDON_PROJECT_NUMBER`
-  (opcional) vía `lib/env.ts`.
-- `robots.ts`: `/meet` fuera del índice.
+- **Fase 0 (web, ✅ probada en Meet):** `next.config.ts` sin `X-Frame-Options` en
+  `/meet` (regla general `/((?!meet).*)` + CSP `frame-ancestors` enforzada).
+  El panel mostró «SIDE_PANEL · 537291541236».
+- **Fase 1 (api):** `FirebaseRealtimeDatabaseClient` (JWT RS256 + REST, sin NuGet
+  nuevo), `WhiteboardRoomService`, `WhiteboardController`, `whiteboard_sessions`
+  (log en `jsonb`), `firebase/database.rules.json`.
+- **Fase 2 (web):** `use-whiteboard` (transporte), `whiteboard-canvas`, `main-stage`
+  (no vuelve a loguear) y `side-panel` (login + sesiones en ventana +
+  `startActivity`).
 
 ### Verificado
-`npm run lint` 0 errores (8 warnings previos) · `tsc` limpio · build 37 rutas ·
-cabeceras con `curl` en servidor compilado: `/meet` y `/meet/sidepanel` sin XFO y con
-CSP; `/`, `/tutores`, `/robots.txt` conservan `DENY`.
+`dotnet build` 0/0 · `dotnet test` **489/489** (8 omitidos) · `tsc` limpio · lint 0
+errores (8 warnings previos) · build con `/meet/mainstage` y `/meet/sidepanel`.
+Arranque: `[auralearn] Pizarra realtime en https://tuthoras-default-rtdb.firebaseio.com`.
 
 ### Bloqueos conocidos
-El build local exige `NEXT_PUBLIC_API_URL` no-localhost (`.env.local` apunta a
-`localhost:5037` y `prebuild` no lo lee): usar el entorno de `web-ci.yml`.
-**GOTCHA-070** (el Proxy no borra cabeceras) y **GOTCHA-071** (`/meet/:path*` no
-coincide).
+- El build local exige `NEXT_PUBLIC_API_URL` no-localhost: `prebuild` no lee
+  `.env.local` (usa el entorno de `web-ci.yml`).
+- **GOTCHA-070** (el Proxy no borra cabeceras) y **GOTCHA-071** (`/meet/:path*` no
+  coincide en `headers()`).
+- Las reglas exigen `at` (número) en cada evento; el canvas lo envía y **no** viaja al API.
 
 ### Siguiente
-Definir la variable en Vercel → crear deployment en Google Cloud (Marketplace SDK +
-Workspace add-ons API, `sidePanelUrl: https://tuthoras.study/meet/sidepanel`,
-`addOnOrigins: ["https://tuthoras.study"]`) → instalar y abrir el panel en Meet.
+`firebase deploy --only database` → `dotnet ef database update` en dev → probar el
+trazo entre dos participantes en una reunión real.
 
 ## Sprint anterior — Buscador, perfil y checkout honestos (0.34.0)
 

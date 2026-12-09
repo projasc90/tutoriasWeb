@@ -14,6 +14,7 @@
 
 import { getApps, initializeApp, type FirebaseApp } from "firebase/app";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, type Auth } from "firebase/auth";
+import { getDatabase, type Database } from "firebase/database";
 
 const REQUIRED_VARIABLES = [
   "NEXT_PUBLIC_FIREBASE_API_KEY",
@@ -93,6 +94,44 @@ export async function signInWithGoogleIdToken(): Promise<string> {
 /** Cierra la sesión de Firebase (el JWT local se limpia aparte). */
 export async function signOutFromFirebase(): Promise<void> {
   await signOut(getFirebaseAuth());
+}
+
+/**
+ * Base de datos realtime del add-on de pizarra.
+ *
+ * Se crea con la URL que devuelve el API —no con la derivada del config— para que
+ * una base con nombre propio o en otra región funcione sin tocar el bundle.
+ *
+ * La autenticación es implícita: `getDatabase(app)` reutiliza la sesión de
+ * `getAuth(app)`, así que `auth.uid` en las reglas es el usuario logueado.
+ */
+let cachedDatabase: { url: string; db: Database } | null = null;
+
+export function getFirebaseDatabase(databaseUrl: string): Database {
+  if (cachedDatabase?.url === databaseUrl) return cachedDatabase.db;
+
+  readConfig(); // falla temprano con un mensaje claro si falta configuración
+
+  const app: FirebaseApp = getApps()[0] ?? initializeApp({
+    apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
+    authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
+    projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
+    storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
+    messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
+    appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
+  });
+
+  const db = getDatabase(app, databaseUrl);
+  cachedDatabase = { url: databaseUrl, db };
+  return db;
+}
+
+/**
+ * UID de Firebase del usuario actual. Es lo que comparan las reglas del
+ * transporte (`auth.uid`), no el `sub` del JWT del API.
+ */
+export function currentFirebaseUid(): string | null {
+  return getFirebaseAuth().currentUser?.uid ?? null;
 }
 
 /** Traduce los códigos de error del SDK a mensajes accionables en español. */

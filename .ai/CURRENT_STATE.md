@@ -7,45 +7,47 @@ maxLines: 60
 
 # Estado actual — TutHoras
 
-**Fecha:** 2026-12-09 · **web:** 0.35.0 · **app:** 0.1.1 · **api:** .NET 10 (489 tests)
+**Fecha:** 2026-12-09 · **web:** 0.36.0 · **app:** 0.1.1 · **api:** .NET 10 (489 tests)
 
 ## Componentes
 
 | Componente | Estado |
 |------------|--------|
-| `api/` | Activo. 489 tests xUnit pasando (8 de integración omitidos sin `AURALEARN_TEST_POSTGRES`). Cuenta SINPE editable en BD, temas de sesión y perfil de tutor configurable. **Pizarra: backend listo** (salas + cierre), transporte RTDB pendiente de service account. |
-| `web/` | Activo. 37 rutas en build (`/meet/sidepanel` nueva). Buscador de portada con filtros reales, perfil sin datos inventados, checkout con foto, SINPE configurable y contador real. **Add-on de Meet en Fase 0** (stub, sin pizarra). |
+| `api/` | Activo. 489 tests xUnit pasando (8 de integración omitidos sin `AURALEARN_TEST_POSTGRES`). Cuenta SINPE editable en BD, temas de sesión y perfil de tutor configurable. **Pizarra: backend completo** (salas + cierre), transporte RTDB configurado y verificado en el arranque. |
+| `web/` | Activo. 38 rutas en build (`/meet/mainstage` y `/meet/sidepanel`). Buscador de portada con filtros reales, perfil sin datos inventados, checkout con foto, SINPE configurable y contador real. **Pizarra (Fase 2)**: canvas colaborativo sobre RTDB. |
 | `app/` | Activo. 49 tests. **Pendiente**: alinear checkout con `/api/sinpe-account` y exponer metodología/temas. |
 | `docs/manual/` | Activo. PDF de 46 páginas; falta captura de `/checkout/<id>`. |
 | `portal/` | Reservado. |
 
-## Último entregado (0.35.0 — 2026-12-09)
+## Último entregado (0.36.0 — 2026-12-09)
 
-**Add-on de pizarra para Google Meet: Fase 0 validada y backend (Fase 1) listo.**
+**Pizarra colaborativa dentro de Google Meet: fases 0, 1 y 2 completas.**
 
-*Fase 0 (web, ✅ probado dentro de Meet):* `next.config.ts` ya no emite
-`X-Frame-Options` en `/meet` (regla general `/((?!meet).*)`) y esa ruta recibe su
-propia CSP `frame-ancestors` **enforzada**. Rutas `/meet` y `/meet/sidepanel` con un
-stub que crea la sesión del SDK. En una reunión real el panel mostró
-«Add-on cargado correctamente · Marco: SIDE_PANEL · Proyecto 537291541236».
+*Fase 0 (✅ probada en Meet):* `next.config.ts` deja de emitir `X-Frame-Options` en
+`/meet` (regla general `/((?!meet).*)`) y esa ruta recibe su CSP `frame-ancestors`
+**enforzada**. El panel mostró «Add-on cargado correctamente · SIDE_PANEL ·
+537291541236».
 
-*Fase 1 (api):* `IWhiteboardRoomStore` + `FirebaseRealtimeDatabaseClient` (JWT RS256
-de service account + REST, **sin NuGet nuevo**), `WhiteboardRoomService`
-(apertura con *grant* y `finalize` idempotente), `WhiteboardController`
-(`POST/GET /api/whiteboard/rooms`, `POST .../finalize`), tabla
-`whiteboard_sessions` (log en `jsonb`) y `firebase/database.rules.json` versionado.
-27 tests nuevos.
+*Fase 1 (api):* `FirebaseRealtimeDatabaseClient` (JWT RS256 + REST, sin NuGet
+nuevo), `WhiteboardRoomService`, `WhiteboardController`, tabla
+`whiteboard_sessions` (log en `jsonb`) y `firebase/database.rules.json`.
 
-**Falta** para que la pizarra dibuje: service account en Vercel, reglas desplegadas
-y el canvas + `startActivity` (Fase 2).
+*Fase 2 (web):* `hooks/use-whiteboard` (transporte sobre RTDB), `whiteboard-canvas`
+(trazos con `seq` y volcado cada 100 ms), `main-stage` (lee el `roomId` del estado
+de la actividad y no vuelve a loguear) y `side-panel` (login Google, lista de
+sesiones en ventana y `startActivity`). 38 rutas.
 
-**Anterior:** buscador, perfil y checkout honestos (0.34.0).
+**Falta** para probarlo de punta a punta: `firebase deploy --only database`,
+`dotnet ef database update` en dev y el trazo real entre dos participantes.
+
+**Anterior:** add-on Fase 0 + backend Fase 1 (0.35.0).
+
 
 ## Pendientes inmediatos
 
-1. **Pizarra (Fases 2–3)**: service account en `Firebase__ServiceAccountJson`
-   (proyecto `api` de Vercel) + `firebase deploy --only database` + canvas en el main
-   stage con `startActivity`. La Fase 0 ya está validada dentro de Meet.
+1. **Pizarra (pendientes de despliegue)**: `firebase deploy --only database` para
+   activar las reglas, `dotnet ef database update` en dev (tabla
+   `whiteboard_sessions`) y la prueba de trazo entre dos participantes.
 2. **App Flutter**: `checkout_screen.dart` sigue con `88888888` y
    `AURALEARN-TUTORIA`; tampoco edita metodología ni muestra temas.
 3. **Zona horaria**: la etiqueta es real, pero `booking-engine` y `lib/time.ts`

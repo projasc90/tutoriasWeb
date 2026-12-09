@@ -156,6 +156,39 @@ export type PagedResult<T> = {
   totalCount: number;
 };
 
+/**
+ * Sala de pizarra devuelta por el API. No trae secretos: la autorización real son
+ * las reglas de RTDB, que leen el *grant* que escribe el servidor.
+ */
+export type WhiteboardRoom = {
+  roomId: string;
+  /** Path dentro de la base (`whiteboard/{roomId}`). */
+  rtdbPath: string;
+  databaseUrl: string;
+  /** ISO-8601: la sala deja de aceptar escrituras. */
+  expiresAt: string;
+};
+
+/**
+ * Evento del lienzo al cerrar. `seq` es la clave de orden (ordenable
+ * lexicográficamente y única entre clientes).
+ */
+export type WhiteboardEvent = {
+  seq: string;
+  type: "stroke" | "clear";
+  authorUid: string;
+  data?: unknown;
+};
+
+export type WhiteboardSession = {
+  id: string;
+  reservationId: string;
+  roomId: string;
+  closedAt: string;
+  strokeCount: number;
+  eventCount: number;
+};
+
 export type TutorSearchParams = {
   query?: string;
   institution?: string;
@@ -1015,8 +1048,7 @@ export async function openPayoutComprobante(
   }
 }
 
-/** GET /api/tutors/me/payouts — ganancias del tutor autenticado. */export async function fetchTutorEarnings(
-  token: string,
+/** GET /api/tutors/me/payouts — ganancias del tutor autenticado. */export async function fetchTutorEarnings(  token: string,
 ): Promise<ApiResult<TutorEarnings>> {
   try {
     const res = await fetch(`${BASE_URL}/api/tutors/me/payouts`, {
@@ -2677,6 +2709,93 @@ async function confirmLandingHeroImage(
       return { ok: false, error: "No se pudo confirmar la imagen subida." };
     }
     return { ok: true, data: (await res.json()) as { storagePath: string } };
+  } catch {
+    return { ok: false, error: "No se pudo conectar con el servidor" };
+  }
+}
+
+// ── Pizarra colaborativa (add-on de Google Meet) — ADR-026/027 ─────
+
+/**
+ * Traduce los códigos del contrato `{ error }` a mensajes accionables. Sin esto,
+ * el usuario vería «error 422» al abrir una pizarra que aún no está en ventana.
+ */
+function describeWhiteboardError(code: string | null, status: number): string {
+  switch (code) {
+    case "WHITEBOARD_ROOM_NOT_FOUND":
+      return "Esta pizarra no pertenece a tu reserva.";
+    case "WHITEBOARD_RESERVATION_NOT_CONFIRMED":
+      return "La pizarra se habilita cuando el pago de la sesión está confirmado.";
+    case "WHITEBOARD_OUTSIDE_WINDOW":
+      return "La pizarra abre 15 minutos antes de la sesión y cierra 2 horas después.";
+    case "WHITEBOARD_ACCOUNT_NOT_LINKED":
+      return "Alguno de los participantes no entró con Google. Sin esa identidad no se puede sincronizar.";
+    case "WHITEBOARD_STORE_UNAVAILABLE":
+      return "La pizarra no está disponible en este momento. Avisa al equipo.";
+    case "WHITEBOARD_EVENTS_TOO_LARGE":
+      return "La sesión dibujó demasiado para guardarse de una vez.";
+    case "WHITEBOARD_EVENTS_OUT_OF_ORDER":
+      return "El registro del lienzo llegó desordenado; se guardará lo que ya está en la sala.";
+    default:
+      return status === 401
+        ? "Tu sesión expiró. Vuelve a iniciar sesión."
+        : "No se pudo completar la operación de la pizarra.";
+  }
+}
+
+/**
+ * POST /api/whiteboard/rooms — abre (o recupera) la sala de una reserva.
+ *
+ * Es idempotente: el panel lateral y el main stage lo llaman por separado y el
+ * segundo no falla. El servidor valida la participación y escribe el *grant* que
+ * leen las reglas del transporte.
+ */
+export async function createWhiteboardRoom(
+  token: string,
+  reservationId: string,
+): Promise<ApiResult<WhiteboardRoom>> {
+  try {
+    const res = await fetch(`${BASE_URL}/api/whiteboard/rooms`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ reservationId }),
+    });
+
+    if (!res.ok) {
+      const body = (await res.json().catch(() => ({}))) as { error?: string };
+      return { ok: false, error: describeWhiteboardError(body.error ?? null, res.status) };
+    }
+
+    return { ok: true, data: (await res.json()) as WhiteboardRoom };
+  } catch {
+    return { ok: false, error: "No se pudo conectar con el servidor" };
+  }
+}
+
+/**
+ * POST /api/whiteboard/rooms/{roomId}/finalize — guarda el log y cierra la sala.
+ *
+ * Idempotente en el servidor: reintentar con el mismo log devuelve la sesión ya
+ * guardada sin duplicarla.
+ */
+export async function finalizeWhiteboardRoom(
+  token: string,
+  roomId: string,
+  events: WhiteboardEvent[],
+): Promise<ApiResult<WhiteboardSession>> {
+  try {
+    const res = await fetch(`${BASE_URL}/api/whiteboard/rooms/${roomId}/finalize`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ events }),
+    });
+
+    if (!res.ok) {
+      const body = (await res.json().catch(() => ({}))) as { error?: string };
+      return { ok: false, error: describeWhiteboardError(body.error ?? null, res.status) };
+    }
+
+    return { ok: true, data: (await res.json()) as WhiteboardSession };
   } catch {
     return { ok: false, error: "No se pudo conectar con el servidor" };
   }

@@ -1,0 +1,174 @@
+"use client";
+
+/**
+ * Sincronización del lienzo sobre Firebase Realtime Database (ADR-026).
+ *
+ * Lo que este hook resuelve y no es obvio:
+ *
+ * 1. **Un evento lleva un tramo de puntos, no un punto.** A 60 puntos/s, un nodo
+ *    por punto son 2 700 escrituras por minuto de dibujo. Cada evento agrupa los
+ *    puntos capturados en ~100 ms.
+ *
+ * 2. **`at` es obligatorio.** Las reglas del transporte exigen `type`, `authorUid`
+ *    y `at` (número) en cada evento; sin `at` la escritura se rechaza con un
+ *    `PERMISSION_DENIED` que no explica nada. `at` es el reloj del cliente y solo
+ *    sirve para ordenar en el nodo; no viaja al API.
+ *
+ * 3. **`seq` ordena y desambigua.** `{epochMillis:D13}-{contador:D4}` es ordenable
+ *    lexicográficamente y único por cliente, así que dos personas dibujando en el
+ *    mismo milisegundo no colisionan.
+ *
+ * 4. **Al cerrar se lee la sala, no el log local.** Si solo se enviaran los trazos
+ *    propios, se perderían los del otro participante.
+ */
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { get, onChildAdded, ref, set } from "firebase/database";
+import type { Database } from "firebase/database";
+import type { WhiteboardEvent, WhiteboardRoom } from "@/lib/api";
+
+/** Evento tal como vive en el nodo `events` (incluye `at`, que el API no guarda). */
+export type Chunk = {
+  seq: string;
+  type: "stroke" | "clear";
+  authorUid: string;
+  at: number;
+  strokeId?: string;
+  color?: string;
+  width?: number;
+  points?: [number, number][];
+};
+
+/** Intervalo de volcado: 10 eventos/s por cliente, dentro del techo de la skill. */
+export const FLUSH_MS = 100;
+
+export type WhiteboardSendPayload = {
+  type: "stroke" | "clear";
+  strokeId?: string;
+  color?: string;
+  width?: number;
+  points?: [number, number][];
+};
+
+export function useWhiteboard(
+  db: Database | null,
+  room: WhiteboardRoom | null,
+  uid: string | null,
+) {
+  const [chunks, setChunks] = useState<Chunk[]>([]);
+  const [error, setError] = useState<string | null>(null);
+
+  const logRef = useRef<Chunk[]>([]);
+  const counter = useRef(0);
+  const seen = useRef(new Set<string>());
+
+  /**
+   * Recepción. `onChildAdded` entrega también lo ya escrito al suscribirse, así
+   * que quien llega tarde reconstruye el lienzo sin una consulta aparte.
+   */
+  useEffect(() => {
+    if (!db || !room) return;
+
+    const node = ref(db, `${room.rtdbPath}/events`);
+    const unsubscribe = onChildAdded(
+      node,
+      (snapshot) => {
+        const value = snapshot.val() as Omit<Chunk, "seq"> | null;
+        const seq = snapshot.key;
+        if (!value || !seq || seen.current.has(seq)) return;
+
+        seen.current.add(seq);
+        const chunk: Chunk = { ...value, seq };
+        setChunks((previous) => [...previous, chunk]);
+      },
+      (err) => setError(err.message),
+    );
+
+    return () => unsubscribe();
+  }, [db, room]);
+
+  /**
+   * Escribe un evento. Un fallo se anota pero no interrumpe el dibujo: perder
+   * 100 ms de trazo no debe romper la sesión; el cierre intenta recuperar la sala.
+   */
+  const send = useCallback(
+    async (payload: WhiteboardSendPayload) => {
+      if (!db || !room || !uid) return;
+
+      counter.current += 1;
+      const chunk: Chunk = {
+        seq: `${String(Date.now()).padStart(13, "0")}-${String(counter.current).padStart(4, "0")}`,
+        authorUid: uid,
+        at: Date.now(),
+        ...payload,
+      };
+
+      logRef.current.push(chunk);
+
+      try {
+        await set(ref(db, `${room.rtdbPath}/events/${chunk.seq}`), {
+          type: chunk.type,
+          authorUid: chunk.authorUid,
+          at: chunk.at,
+          ...(chunk.strokeId ? { strokeId: chunk.strokeId } : {}),
+          ...(chunk.color ? { color: chunk.color } : {}),
+          ...(chunk.width ? { width: chunk.width } : {}),
+          ...(chunk.points ? { points: chunk.points } : {}),
+        });
+      } catch {
+        setError("Se perdió la conexión con la pizarra. Al guardar se intentará recuperar la sala.");
+      }
+    },
+    [db, room, uid],
+  );
+
+  /**
+   * Log completo para `finalize`: lee la sala entera para incluir los trazos del
+   * otro participante. Si la lectura falla (sin red al cerrar), devuelve lo que
+   * este cliente alcanzó a registrar.
+   */
+  const collectLog = useCallback(async (): Promise<WhiteboardEvent[]> => {
+    const toDto = (chunk: Chunk): WhiteboardEvent => ({
+      seq: chunk.seq,
+      type: chunk.type,
+      authorUid: chunk.authorUid,
+      data: {
+        ...(chunk.strokeId ? { strokeId: chunk.strokeId } : {}),
+        ...(chunk.color ? { color: chunk.color } : {}),
+        ...(chunk.width ? { width: chunk.width } : {}),
+        ...(chunk.points ? { points: chunk.points } : {}),
+      },
+    });
+
+    const bySeq = (a: { seq: string }, b: { seq: string }) =>
+      a.seq < b.seq ? -1 : a.seq > b.seq ? 1 : 0;
+
+    if (db && room) {
+      try {
+        const snapshot = await get(ref(db, `${room.rtdbPath}/events`));
+        const value = snapshot.val() as Record<string, Omit<Chunk, "seq">> | null;
+
+        if (value) {
+          return Object.entries(value)
+            .map(([seq, chunk]) => toDto({ ...chunk, seq }))
+            .sort(bySeq);
+        }
+      } catch {
+        // Cierre sin red: se guarda lo local en vez de perderlo todo.
+      }
+    }
+
+    // Sin duplicados: un chunk propio puede estar en el nodo y en el log local.
+    const unique = new Map<string, WhiteboardEvent>();
+    for (const chunk of logRef.current) unique.set(chunk.seq, toDto(chunk));
+    return [...unique.values()].sort(bySeq);
+  }, [db, room]);
+
+  const clear = useCallback(() => {
+    void send({ type: "clear" });
+    setChunks([]);
+    seen.current.clear();
+  }, [send]);
+
+  return { chunks, send, clear, collectLog, error };
+}

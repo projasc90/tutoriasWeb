@@ -10,6 +10,29 @@ maxLines: 90
 Changelog por versión. Clasificación permitida: `feat`, `fix`, `refactor`, `db`, `test`, `docs`.
 > Solo las **4 versiones más recientes**; el histórico (≤ v0.31.0) vive en `.ai/archive/version-changes-historico.md`.
 
+## v0.36.0 — 2026-12-09
+
+- **feat(pizarra):** Fases 1 y 2 del add-on de Meet. Backend: `WhiteboardRoomService`
+  (apertura con *grant* e ingreso por reserva `Confirmed`; `finalize` idempotente con
+  `seq` monótono y tope de 4 MB), `WhiteboardController`, cliente RTDB sin NuGet nuevo,
+  tabla `whiteboard_sessions` (log en `jsonb`) y reglas de RTDB versionadas en
+  `firebase/`. Frontend: `use-whiteboard` (transporte), `whiteboard-canvas`,
+  `main-stage` y `side-panel` (login Google + lista de sesiones en ventana +
+  `startActivity`).
+- **fix(lint):** `setState` síncrono en efecto (GOTCHA-008/069) en `main-stage` y
+  `side-panel`. La rama sin configuración se resuelve en el estado inicial
+  (`useState(() => …)`) y el bootstrap del panel encadena dentro de una IIFE async
+  con guard `useRef`, en vez de saltar entre estados intermedios desde el efecto.
+- **fix(api):** el build local exige `NEXT_PUBLIC_API_URL` no-localhost porque
+  `prebuild` corre `check-env.mjs` en un proceso aparte que no lee `.env.local`.
+- Validado: `dotnet build` 0/0 · `dotnet test` **489/489** (8 omitidos) ·
+  `tsc` limpio · lint 0 errores (8 warnings previos) · `next build` con
+  `/meet/mainstage` y `/meet/sidepanel`.
+- Arranque verificado: `[auralearn] Pizarra realtime en
+  https://tuthoras-default-rtdb.firebaseio.com (proyecto tuthoras)`.
+- Pendiente: `firebase deploy --only database`, migración en dev y la prueba real
+  de dibujo entre dos participantes.
+
 ## v0.35.0 — 2026-12-09
 
 - **feat(meet):** andamiaje del add-on de Google Meet (pizarra colaborativa). Solo

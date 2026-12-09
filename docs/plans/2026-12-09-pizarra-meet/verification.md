@@ -80,7 +80,51 @@ Cierra los cuatro criterios de salida de la Fase 0:
 > coincide con `NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID` de `web/.env.example`.
 > No hay que buscarlo en otra consola.
 
+## Fases 1 y 2 (2026-12-09)
+
+### Backend (Fase 1)
+
+```
+cd api && dotnet build          → 0 errores, 0 advertencias
+dotnet test                     → 489/489 (8 omitidos por AURALEARN_TEST_POSTGRES)
+```
+
+27 tests nuevos: `WhiteboardRoomServiceTests` (14) y
+`FirebaseRealtimeDatabaseClientTests` (13). Cubren lo que puede romperse en
+producción y no el dibujo: usuario ajeno → 404, cuenta sin Google vinculada,
+`seq` no creciente, autor de trazo fuera de la sala, `finalize` idempotente,
+checkpoint mayor reemplaza el log, firma RSA real del JWT y caché del access
+token (3 peticiones, no 4).
+
+Migración `20261209092125_AddWhiteboardSessions`: se descartaron las 24
+`UpdateData` sobre `tutors` que generó el scaffolding (drift conocido, ADR-012)
+para que solo cree la tabla.
+
+### Frontend (Fase 2)
+
+```
+cd web && npx tsc --noEmit     → limpio
+npm run lint                   → 0 errores (8 warnings previos, ajenos)
+next build --webpack           → ✓ /meet/mainstage y ✓ /meet/sidepanel
+```
+
+### Verificación de arranque del API
+
+```
+[auralearn] Pizarra realtime en https://tuthoras-default-rtdb.firebaseio.com (proyecto tuthoras)
+```
+
+Confirma que el JSON de la service account se parseó, que la URL se derivó del
+`project_id` (la base es la default de `us-central1`) y que el arranque no falló.
+
+### Contrato que el canvas debe respetar
+
+Las reglas del transporte exigen `type`, `authorUid` y `at` (número) en cada
+evento. `at` es el reloj del cliente, **no** viaja al API y sin él la escritura se
+rechaza con un `PERMISSION_DENIED` que no explica la causa.
+
 ## Riesgos residuales de la fase
+
 
 - **`X-Frame-Options` ausente en `/meet`**: la defensa de encuadre pasa a ser la CSP
   `frame-ancestors`, que es la cabecera vigente. El resto de las cabeceras de

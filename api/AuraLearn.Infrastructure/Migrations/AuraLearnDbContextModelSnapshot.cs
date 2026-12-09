@@ -1132,6 +1132,60 @@ namespace AuraLearn.Infrastructure.Migrations
                     b.ToTable("wallet_entries", (string)null);
                 });
 
+            modelBuilder.Entity("AuraLearn.Domain.Entities.WhiteboardSession", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("ClosedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("closed_at");
+
+                    b.Property<Guid>("ClosedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("closed_by_user_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<int>("EventCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("event_count");
+
+                    b.Property<string>("EventsJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("events");
+
+                    b.Property<Guid>("ReservationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reservation_id");
+
+                    b.Property<string>("RoomId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("room_id");
+
+                    b.Property<int>("StrokeCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("stroke_count");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReservationId")
+                        .HasDatabaseName("ix_whiteboard_sessions_reservation");
+
+                    b.HasIndex("RoomId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_whiteboard_sessions_room_id");
+
+                    b.ToTable("whiteboard_sessions", (string)null);
+                });
+
             modelBuilder.Entity("AuraLearn.Domain.Entities.Reservation", b =>
                 {
                     b.HasOne("AuraLearn.Domain.Entities.Slot", "Slot")
@@ -1296,6 +1350,18 @@ namespace AuraLearn.Infrastructure.Migrations
                         .HasConstraintName("fk_wallet_entries_users_user_id");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("AuraLearn.Domain.Entities.WhiteboardSession", b =>
+                {
+                    b.HasOne("AuraLearn.Domain.Entities.Reservation", "Reservation")
+                        .WithMany()
+                        .HasForeignKey("ReservationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_whiteboard_sessions_reservations_reservation_id");
+
+                    b.Navigation("Reservation");
                 });
 #pragma warning restore 612, 618
         }

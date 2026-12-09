@@ -1,0 +1,54 @@
+namespace AuraLearn.Application.Interfaces;
+
+/// <summary>
+/// Puerto de escritura del *grant* de una sala de pizarra en el transporte realtime
+/// (implementado por Infrastructure contra Firebase Realtime Database).
+///
+/// El transporte **nunca** escribe en Postgres: este puerto existe solo para publicar
+/// el permiso de la sala (qué usuarios pueden leer y escribir) y para cerrarla. La
+/// autorización fina vive en las *rules* del proveedor, que leen este *grant*.
+/// </summary>
+public interface IWhiteboardRoomStore
+{
+    /// <summary>¿Hay credenciales configuradas? Sin ellas el endpoint responde 503.</summary>
+    bool IsConfigured { get; }
+
+    /// <summary>
+    /// URL pública de la base realtime. Es lo que el navegador necesita para
+    /// conectarse; no es un secreto (viaja igualmente en el bundle del frontend).
+    /// Null si la integración está apagada.
+    /// </summary>
+    string? DatabaseUrl { get; }
+
+    /// <summary>
+    /// Publica (o repite) el permiso de la sala. Idempotente: reabrir una sala ya
+    /// abierta reescribe los mismos valores.
+    /// </summary>
+    Task<bool> SaveGrantAsync(WhiteboardRoomGrant grant, CancellationToken ct);
+
+    /// <summary>
+    /// Marca la sala como cerrada para que las *rules* rechacen escrituras tardías.
+    /// Best-effort: un fallo aquí no invalida el cierre en Postgres.
+    /// </summary>
+    Task MarkClosedAsync(string roomId, CancellationToken ct);
+}
+
+/// <summary>
+/// Permiso de una sala. Los identificadores son de Firebase (<c>auth.uid</c>), no
+/// los <c>Guid</c> del API: es lo que comparan las *rules*.
+/// </summary>
+public sealed record WhiteboardRoomGrant(
+    string RoomId,
+    Guid ReservationId,
+    IReadOnlyList<string> Participants,
+    string TutorUid,
+    DateTime ExpiresAtUtc,
+    string Status)
+{
+    public const string OpenStatus = "open";
+    public const string ClosedStatus = "closed";
+
+    /// <summary>Epoch en milisegundos: el formato que las *rules* pueden comparar con <c>now</c>.</summary>
+    public long ExpiresAtMillis =>
+        new DateTimeOffset(DateTime.SpecifyKind(ExpiresAtUtc, DateTimeKind.Utc)).ToUnixTimeMilliseconds();
+}

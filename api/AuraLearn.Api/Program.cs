@@ -221,6 +221,26 @@ Console.WriteLine($"[auralearn] Google Auth habilitado (Firebase {firebaseSettin
 builder.Services.AddSingleton(firebaseSettings);
 builder.Services.AddSingleton<IExternalIdentityVerifier, FirebaseTokenVerifier>();
 
+// ── Pizarra colaborativa (add-on de Google Meet) — ADR-026/027 ──────
+// El API no retransmite trazos: escribe el permiso de la sala en el transporte
+// realtime (Firebase RTDB) y persiste el log al cerrar.
+//
+// A diferencia de SINPE o Blob, aquí NO se aborta el arranque si falta la
+// service account: la pizarra es una función nueva y aditiva, y tumbar toda la
+// API por no tener su secreto dejaría sin servicio a reservas y pagos. Sin
+// credenciales el endpoint responde 503 (WHITEBOARD_STORE_UNAVAILABLE) y el
+// resto del producto funciona igual.
+var whiteboardSettings = FirebaseRealtimeDatabaseSettings.Resolve(name => builder.Configuration[name]);
+Console.WriteLine(whiteboardSettings is null
+    ? "[auralearn] Pizarra sin transporte realtime (sin Firebase__ServiceAccountJson)."
+    : $"[auralearn] Pizarra realtime en {whiteboardSettings.DatabaseUrl} " +
+      $"(proyecto {whiteboardSettings.ProjectId})");
+
+builder.Services.AddSingleton<IWhiteboardRoomStore>(
+    _ => new FirebaseRealtimeDatabaseClient(whiteboardSettings));
+builder.Services.AddScoped<IWhiteboardSessionRepository, WhiteboardSessionRepository>();
+builder.Services.AddScoped<WhiteboardRoomService>();
+
 // Canal de sesión (ADR-017): Google Calendar/Meet con una cuenta de plataforma.
 // Opcional: sin las tres variables la integración queda apagada y el arranque
 // sigue; con configuración parcial GoogleCalendarSettings lanza aquí mismo.

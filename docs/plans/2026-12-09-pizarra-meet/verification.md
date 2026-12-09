@@ -54,18 +54,41 @@ NEXT_PUBLIC_API_URL=https://api.example.invalid \
    `SAMEORIGIN` bloquean `meet.google.com` y `ALLOW-FROM` está deprecado. La única
    salida es el lookahead negativo `/((?!meet).*)` en la regla general.
 
+## Prueba dentro de Google Meet (✅ superada — 2026-12-09)
+
+Add-on instalado y abierto en una reunión real. El panel lateral renderizó:
+
+```
+Add-on cargado correctamente.
+
+Marco: SIDE_PANEL · Proyecto 537291541236
+
+El lienzo colaborativo llega en la siguiente fase. Si ves este mensaje
+dentro de Meet, el iframe y la sesión del SDK funcionan.
+```
+
+Cierra los cuatro criterios de salida de la Fase 0:
+
+| Criterio | Resultado |
+|---|---|
+| Meet incrusta `https://tuthoras.study/meet/sidepanel` | ✅ el panel se renderizó |
+| `createAddonSession` completa dentro del iframe | ✅ se alcanzó el estado `ready` |
+| `getFrameType()` devuelve el marco esperado | ✅ `SIDE_PANEL` |
+| El Project Number llega al bundle | ✅ `537291541236` |
+
+> Dato reutilizable: `537291541236` es el **Project Number de Google Cloud** y
+> coincide con `NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID` de `web/.env.example`.
+> No hay que buscarlo en otra consola.
+
 ## Riesgos residuales de la fase
 
-- **El SDK no se probó aún dentro de Meet.** Fuera de una reunión el bundle lanza
-  `Missing required Meet SDK URL parameter`; el stub lo detecta y muestra el aviso
-  "Esta página solo funciona dentro de Google Meet". La prueba real exige
-  manifest en Google Cloud + add-on instalado.
 - **`X-Frame-Options` ausente en `/meet`**: la defensa de encuadre pasa a ser la CSP
   `frame-ancestors`, que es la cabecera vigente. El resto de las cabeceras de
   seguridad se conserva en esa ruta.
-- **Pendiente de click-ops (no automatizable):** crear el deployment en Google Cloud
-  (Marketplace SDK + Workspace add-ons API) y definir
-  `NEXT_PUBLIC_MEET_ADDON_PROJECT_NUMBER` en Vercel.
+- **El add-on se instala por cuenta**: cada participante debe tenerlo instalado para
+  ver el panel; no se comparte por URL como una página normal.
+- **La configuración del manifest no vive en el repo**: vive en Google Cloud
+  Console. `deploy.md` documenta qué se configuró y cómo desinstalarlo.
 
 ## Pendiente de esta fase
 

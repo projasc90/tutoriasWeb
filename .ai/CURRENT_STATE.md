@@ -7,13 +7,13 @@ maxLines: 60
 
 # Estado actual — TutHoras
 
-**Fecha:** 2026-12-09 · **web:** 0.35.0 · **app:** 0.1.1 · **api:** .NET 10 (470 tests)
+**Fecha:** 2026-12-09 · **web:** 0.35.0 · **app:** 0.1.1 · **api:** .NET 10 (489 tests)
 
 ## Componentes
 
 | Componente | Estado |
 |------------|--------|
-| `api/` | Activo. 462 tests xUnit pasando (8 de integración omitidos sin `AURALEARN_TEST_POSTGRES`). Cuenta SINPE editable en BD, temas de sesión y perfil de tutor configurable. |
+| `api/` | Activo. 489 tests xUnit pasando (8 de integración omitidos sin `AURALEARN_TEST_POSTGRES`). Cuenta SINPE editable en BD, temas de sesión y perfil de tutor configurable. **Pizarra: backend listo** (salas + cierre), transporte RTDB pendiente de service account. |
 | `web/` | Activo. 37 rutas en build (`/meet/sidepanel` nueva). Buscador de portada con filtros reales, perfil sin datos inventados, checkout con foto, SINPE configurable y contador real. **Add-on de Meet en Fase 0** (stub, sin pizarra). |
 | `app/` | Activo. 49 tests. **Pendiente**: alinear checkout con `/api/sinpe-account` y exponer metodología/temas. |
 | `docs/manual/` | Activo. PDF de 46 páginas; falta captura de `/checkout/<id>`. |
@@ -21,20 +21,31 @@ maxLines: 60
 
 ## Último entregado (0.35.0 — 2026-12-09)
 
-**Andamiaje del add-on de pizarra para Google Meet (Fase 0).** `web/next.config.ts`
-ya no emite `X-Frame-Options` en `/meet` (regla general `/((?!meet).*)`), y esa ruta
-recibe su propia CSP `frame-ancestors` **enforzada**: es lo que permite que Meet
-incruste el panel. Nuevas rutas `/meet` y `/meet/sidepanel` con un stub que crea la
-sesión del SDK oficial. **No hay pizarra todavía**: ni canvas, ni RTDB, ni
-`startActivity` (fases 1–3 del plan `2026-12-09-pizarra-meet`).
+**Add-on de pizarra para Google Meet: Fase 0 validada y backend (Fase 1) listo.**
+
+*Fase 0 (web, ✅ probado dentro de Meet):* `next.config.ts` ya no emite
+`X-Frame-Options` en `/meet` (regla general `/((?!meet).*)`) y esa ruta recibe su
+propia CSP `frame-ancestors` **enforzada**. Rutas `/meet` y `/meet/sidepanel` con un
+stub que crea la sesión del SDK. En una reunión real el panel mostró
+«Add-on cargado correctamente · Marco: SIDE_PANEL · Proyecto 537291541236».
+
+*Fase 1 (api):* `IWhiteboardRoomStore` + `FirebaseRealtimeDatabaseClient` (JWT RS256
+de service account + REST, **sin NuGet nuevo**), `WhiteboardRoomService`
+(apertura con *grant* y `finalize` idempotente), `WhiteboardController`
+(`POST/GET /api/whiteboard/rooms`, `POST .../finalize`), tabla
+`whiteboard_sessions` (log en `jsonb`) y `firebase/database.rules.json` versionado.
+27 tests nuevos.
+
+**Falta** para que la pizarra dibuje: service account en Vercel, reglas desplegadas
+y el canvas + `startActivity` (Fase 2).
 
 **Anterior:** buscador, perfil y checkout honestos (0.34.0).
 
 ## Pendientes inmediatos
 
-1. **Add-on de Meet**: definir `NEXT_PUBLIC_MEET_ADDON_PROJECT_NUMBER` en Vercel,
-   crear el deployment en Google Cloud (Marketplace SDK + Workspace add-ons API) e
-   instalar el add-on para validar el panel dentro de una reunión.
+1. **Pizarra (Fases 2–3)**: service account en `Firebase__ServiceAccountJson`
+   (proyecto `api` de Vercel) + `firebase deploy --only database` + canvas en el main
+   stage con `startActivity`. La Fase 0 ya está validada dentro de Meet.
 2. **App Flutter**: `checkout_screen.dart` sigue con `88888888` y
    `AURALEARN-TUTORIA`; tampoco edita metodología ni muestra temas.
 3. **Zona horaria**: la etiqueta es real, pero `booking-engine` y `lib/time.ts`

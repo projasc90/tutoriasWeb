@@ -1,0 +1,212 @@
+using System.Net.Http.Headers;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using AuraLearn.Application.Interfaces;
+using AuraLearn.Infrastructure.Configuration;
+using Microsoft.IdentityModel.Tokens;
+using System.IdentityModel.Tokens.Jwt;
+
+namespace AuraLearn.Infrastructure.Integrations;
+
+/// <summary>
+/// Implementación de <see cref="IWhiteboardRoomStore"/> sobre la API REST de
+/// Firebase Realtime Database.
+///
+/// <b>Sin SDK ni paquetes nuevos:</b> no existe cliente oficial de RTDB para .NET,
+/// así que se replica lo mínimo —firmar un JWT de service account, canjearlo por un
+/// access token OAuth y escribir con <c>PUT</c>— tal como
+/// <c>VercelBlobFileStorage</c> replica la REST de Blob (ADR-009).
+///
+/// El access token se cachea ~55 min (caduca a los 60) para no firmar un JWT por
+/// cada trazo: `finalize` y la apertura de salas son las únicas llamadas.
+/// </summary>
+public sealed class FirebaseRealtimeDatabaseClient : IWhiteboardRoomStore, IDisposable
+{
+    /// <summary>Scope mínimo: escribir en la base, nada más.</summary>
+    private const string DatabaseScope = "https://www.googleapis.com/auth/firebase.database";
+
+    /// <summary>Se pide una hora y se descarta cinco minutos antes para evitar carreras.</summary>
+    private static readonly TimeSpan TokenLifetime = TimeSpan.FromMinutes(55);
+
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+
+    private readonly HttpClient _http;
+    private readonly bool _ownsHttpClient;
+    private readonly FirebaseRealtimeDatabaseSettings? _settings;
+    private readonly SemaphoreSlim _tokenLock = new(1, 1);
+
+    private string? _cachedToken;
+    private DateTime _cachedTokenExpiresAtUtc;
+
+    /// <param name="settings">
+    /// Null cuando la integración está apagada (sin service account): el cliente
+    /// existe para que el contenedor de DI no cambie, pero <see cref="IsConfigured"/>
+    /// es false y los métodos son no-op.
+    /// </param>
+    public FirebaseRealtimeDatabaseClient(
+        FirebaseRealtimeDatabaseSettings? settings, HttpClient? httpClient = null)
+    {
+        _settings = settings;
+        _http = httpClient ?? new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
+        _ownsHttpClient = httpClient is null;
+    }
+
+    public bool IsConfigured => _settings is not null;
+
+    public string? DatabaseUrl => _settings?.DatabaseUrl;
+
+    public async Task<bool> SaveGrantAsync(WhiteboardRoomGrant grant, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(grant);
+
+        // Los nombres deben coincidir con `firebase/database.rules.json`.
+        //
+        // `participants` es un **mapa uid→true**, no un array: en RTDB un array se
+        // guarda como {"0":..., "1":...} y las reglas tendrían que recorrerlo por
+        // índice. Con un mapa, la regla es una sola expresión:
+        //   data.child('participants').child(auth.uid).exists()
+        var payload = new
+        {
+            reservationId = grant.ReservationId.ToString(),
+            participants = grant.Participants.ToDictionary(uid => uid, _ => true),
+            tutorUid = grant.TutorUid,
+            // Milisegundos: es lo que las *rules* comparan contra `now`.
+            expiresAt = grant.ExpiresAtMillis,
+            status = grant.Status,
+            createdAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+        };
+
+        return await PutAsync($"whiteboard_rooms/{grant.RoomId}", payload, ct);
+    }
+
+    public Task MarkClosedAsync(string roomId, CancellationToken ct) =>
+        PutAsync($"whiteboard_rooms/{roomId}/status", WhiteboardRoomGrant.ClosedStatus, ct);
+
+    private async Task<bool> PutAsync(string path, object payload, CancellationToken ct)
+    {
+        if (_settings is null)
+            return false;
+
+        var token = await GetAccessTokenAsync(ct);
+        if (token is null)
+            return false;
+
+        var url = $"{_settings.DatabaseUrl}/{path}.json";
+        using var request = new HttpRequestMessage(HttpMethod.Put, url)
+        {
+            Content = new StringContent(
+                JsonSerializer.Serialize(payload, JsonOptions), Encoding.UTF8, "application/json"),
+        };
+
+        // RTDB acepta el access token como query (`?access_token=`) o cabecera
+        // Bearer; se usa la cabecera para no dejar el token en logs de URL.
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        using var response = await _http.SendAsync(request, ct);
+        return response.IsSuccessStatusCode;
+    }
+
+    /// <summary>
+    /// Devuelve un access token válido, reutilizando el cacheado si aún sirve.
+    /// Devuelve null si el canje falla: quien llama decide (el endpoint responde
+    /// 422 con un código propio, no un 500 opaco).
+    /// </summary>
+    private async Task<string?> GetAccessTokenAsync(CancellationToken ct)
+    {
+        if (_settings is null)
+            return null;
+
+        if (_cachedToken is not null && DateTime.UtcNow < _cachedTokenExpiresAtUtc)
+            return _cachedToken;
+
+        await _tokenLock.WaitAsync(ct);
+        try
+        {
+            // Otra llamada pudo refrescar mientras se esperaba el lock.
+            if (_cachedToken is not null && DateTime.UtcNow < _cachedTokenExpiresAtUtc)
+                return _cachedToken;
+
+            var assertion = CreateAssertion(_settings);
+            if (assertion is null)
+                return null;
+
+            using var request = new HttpRequestMessage(HttpMethod.Post, _settings.TokenUri)
+            {
+                Content = new FormUrlEncodedContent(new Dictionary<string, string>
+                {
+                    ["grant_type"] = "urn:ietf:params:oauth:grant-type:jwt-bearer",
+                    ["assertion"] = assertion,
+                }),
+            };
+
+            using var response = await _http.SendAsync(request, ct);
+            if (!response.IsSuccessStatusCode)
+                return null;
+
+            await using var stream = await response.Content.ReadAsStreamAsync(ct);
+            using var document = await JsonDocument.ParseAsync(stream, cancellationToken: ct);
+
+            if (!document.RootElement.TryGetProperty("access_token", out var tokenElement))
+                return null;
+
+            var token = tokenElement.GetString();
+            if (string.IsNullOrWhiteSpace(token))
+                return null;
+
+            _cachedToken = token;
+            _cachedTokenExpiresAtUtc = DateTime.UtcNow.Add(TokenLifetime);
+            return token;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
+        {
+            // Red caída o respuesta ilegible: se trata como «no configurado ahora».
+            return null;
+        }
+        finally
+        {
+            _tokenLock.Release();
+        }
+    }
+
+    /// <summary>
+    /// Firma el JWT que Google acepta para canjear por un access token de service
+    /// account (flujo «JWT bearer»). Sin clave válida devuelve null.
+    /// </summary>
+    private static string? CreateAssertion(FirebaseRealtimeDatabaseSettings settings)
+    {
+        try
+        {
+            using var rsa = RSA.Create();
+            rsa.ImportFromPem(settings.PrivateKeyPem);
+
+            var now = DateTime.UtcNow;
+            var credentials = new SigningCredentials(
+                new RsaSecurityKey(rsa) { KeyId = null }, SecurityAlgorithms.RsaSha256);
+
+            var token = new JwtSecurityToken(
+                issuer: settings.ClientEmail,
+                audience: settings.TokenUri,
+                claims:
+                [
+                    new System.Security.Claims.Claim("scope", DatabaseScope),
+                ],
+                notBefore: now,
+                expires: now.AddMinutes(60),
+                signingCredentials: credentials);
+
+            return new JwtSecurityTokenHandler().WriteToken(token);
+        }
+        catch (CryptographicException)
+        {
+            return null;
+        }
+    }
+
+    public void Dispose()
+    {
+        _tokenLock.Dispose();
+        if (_ownsHttpClient)
+            _http.Dispose();
+    }
+}

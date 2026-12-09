@@ -1,0 +1,37 @@
+{
+  "rules": {
+    "whiteboard_rooms": {
+      "$roomId": {
+        ".read": "auth != null && data.child('participants').child(auth.uid).exists()",
+        ".write": false,
+        "status": {
+          ".write": false
+        }
+      }
+    },
+
+    "whiteboard": {
+      "$roomId": {
+        "checkpoint": {
+          ".read": "auth != null && root.child('whiteboard_rooms').child($roomId).child('participants').child(auth.uid).exists()",
+          ".write": "auth != null && root.child('whiteboard_rooms').child($roomId).child('participants').child(auth.uid).exists() && root.child('whiteboard_rooms').child($roomId).child('status').val() == 'open'"
+        },
+
+        "events": {
+          ".read": "auth != null && root.child('whiteboard_rooms').child($roomId).child('participants').child(auth.uid).exists()",
+
+          "$seq": {
+            ".write": "auth != null && root.child('whiteboard_rooms').child($roomId).child('participants').child(auth.uid).exists() && root.child('whiteboard_rooms').child($roomId).child('status').val() == 'open' && newData.child('authorUid').val() == auth.uid",
+
+            ".validate": "newData.hasChildren(['type', 'authorUid', 'at']) && newData.child('type').isString() && newData.child('authorUid').isString() && newData.child('at').isNumber()"
+          }
+        }
+      }
+    },
+
+    "$other": {
+      ".read": false,
+      ".write": false
+    }
+  }
+}

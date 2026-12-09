@@ -24,8 +24,7 @@ Fuente: `web/package.json` (v0.17.0) y `web/components.json`.
 | class-variance-authority | ^0.7.1 | variantes de botones/badges |
 | lucide-react | ^1.47.0 | iconos en `components/ui` |
 | @vercel/blob | 2.x | **ADR-009** — subida directa a Vercel Blob desde `web/app/api/blob/upload` (firma de tokens de cliente). Solo en el proyecto `web`; el API .NET usa la REST con `HttpClient`. |
-| firebase | ^13.4.0 | **ADR-013** — Firebase Auth para el login con Google (`web/lib/firebase.ts`, init perezoso desde `NEXT_PUBLIC_FIREBASE_*`). Solo cliente; el ID token lo valida el API. |
-| cn | ^0.4.0 | `cn` helper (`web/lib/utils.ts` reexporta) |
+| firebase | ^13.4.0 | **ADR-013** — Firebase Auth para el login con Google (`web/lib/firebase.ts`, init perezoso desde `NEXT_PUBLIC_FIREBASE_*`). Solo cliente; el ID token lo valida el API. || `@googleworkspace/meet-addons` | ^1.2.0 | **ADR-026/027** — SDK del add-on de Meet (`/meet/sidepanel`, `/meet/mainstage`). Solo cliente; `createAddonSession` exige el Project **Number** (`NEXT_PUBLIC_MEET_ADDON_PROJECT_NUMBER`) y el parámetro `meet_sdk` que inyecta Meet. || cn | ^0.4.0 | `cn` helper (`web/lib/utils.ts` reexporta) |
 | tw-animate-css | ^1.4.0 | animaciones Tailwind |
 | eslint | ^9 | flat config (`web/eslint.config.mjs`) + `eslint-config-next` 16.3.6 |
 | @types/node | ^20 | |
@@ -42,6 +41,7 @@ Fuente: los `.csproj` reales de `api/`. .NET SDK **10.0.401** (target `net10.0`)
 | FluentValidation.DependencyInjectionExtensions | 12.x | `AuraLearn.Api` |
 | Microsoft.AspNetCore.Authentication.JwtBearer | 10.x | `AuraLearn.Api` |
 | Microsoft.IdentityModel.Protocols.OpenIdConnect | 8.23.0 | `AuraLearn.Infrastructure` — **ADR-013**, validación del ID token de Firebase (OIDC + JWKS). Alineado con `System.IdentityModel.Tokens.Jwt` 8.23.0. |
+| System.IdentityModel.Tokens.Jwt | 8.23.0 | `AuraLearn.Infrastructure` — ADR-013 (validación del ID token) y **ADR-026** (firma del JWT de service account para Realtime Database). No requiere paquete nuevo para RTDB: el cliente usa `HttpClient`. |
 | Swashbuckle.AspNetCore | 10.x | `AuraLearn.Api` |
 | xUnit | (template net10.0) | `tests/AuraLearn.Tests` |
 

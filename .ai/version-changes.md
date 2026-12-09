@@ -33,6 +33,24 @@ Changelog por versión. Clasificación permitida: `feat`, `fix`, `refactor`, `db
   servidor compilado.
 - **GOTCHA-070** (el Proxy no borra cabeceras de `next.config.ts`) y **GOTCHA-071**
   (`/meet/:path*` no coincide en `headers()` con path-to-regexp 8).
+- **Validado dentro de Google Meet** (2026-12-09): el panel lateral mostró
+  «Add-on cargado correctamente · Marco: SIDE_PANEL · Proyecto 537291541236».
+- **feat(api, pizarra Fase 1):** `IWhiteboardRoomStore` +
+  `FirebaseRealtimeDatabaseClient` (JWT RS256 de service account → access token
+  cacheado 55 min → `PUT` REST; **sin NuGet nuevo**, patrón de
+  `VercelBlobFileStorage`), `WhiteboardRoomService` (apertura con *grant* e ingreso
+  por reserva `Confirmed`; `finalize` idempotente con `seq` monótono y tope de 4 MB),
+  `WhiteboardController` (`POST/GET /api/whiteboard/rooms`, `POST …/finalize`; no
+  partícipe → 404), entidad `WhiteboardSession` (log en `jsonb`, una fila por sala),
+  `firebase/database.rules.json` + `firebase/firebase.json` versionados.
+- **db:** migración `20261209092125_AddWhiteboardSessions` con `// ROLLBACK MANUAL`;
+  se descartaron las 24 `UpdateData` sobre `tutors` del scaffolding (drift, ADR-012).
+- **docs:** `docs/plans/2026-12-09-pizarra-meet/deploy.md` (manifest exacto, pasos de
+  Google Cloud, service account y solución de problemas).
+- Validado: `dotnet build` limpio · `dotnet test` **489/489** (8 omitidos; +27 nuevos:
+  `WhiteboardRoomServiceTests`, `FirebaseRealtimeDatabaseClientTests`).
+- Pendiente: service account en Vercel, `firebase deploy --only database` y el canvas
+  (Fase 2).
 - Pendiente: definir la variable en Vercel, crear el deployment en Google Cloud
   (Marketplace SDK + Workspace add-ons API) e instalar el add-on para probar el
   panel dentro de una reunión.

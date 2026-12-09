@@ -1,0 +1,372 @@
+using AuraLearn.Application.Dto;
+using AuraLearn.Application.Interfaces;
+using AuraLearn.Application.Services;
+using AuraLearn.Domain.Entities;
+using AuraLearn.Domain.Enums;
+using NSubstitute;
+using Xunit;
+
+namespace AuraLearn.Tests;
+
+/// <summary>
+/// Pizarra colaborativa (ADR-026/027). Lo que se protege aquí es la **autorización**
+/// y la **idempotencia del cierre**, no el dibujo:
+/// <list type="bullet">
+///   <item>Un usuario ajeno a la reserva recibe 404 (nunca 403: no se filtra que la
+///   reserva exista — GOTCHA-034).</item>
+///   <item>Sin identidad de Firebase vinculada no hay sala: las *rules* comparan
+///   `auth.uid` y un `Guid` del API no existe allí.</item>
+///   <item>Reintentar `finalize` no duplica la fila ni reduce los trazos guardados.</item>
+///   <item>Un log desordenado o con autor ajeno se rechaza antes de persistir.</item>
+/// </list>
+/// </summary>
+public class WhiteboardRoomServiceTests
+{
+    private readonly IReservationRepository _reservations = Substitute.For<IReservationRepository>();
+    private readonly IUserRepository _users = Substitute.For<IUserRepository>();
+    private readonly IWhiteboardRoomStore _store = Substitute.For<IWhiteboardRoomStore>();
+    private readonly IWhiteboardSessionRepository _sessions = Substitute.For<IWhiteboardSessionRepository>();
+
+    private const string StudentUid = "firebase-student-uid";
+    private const string TutorUid = "firebase-tutor-uid";
+
+    private static readonly Guid StudentId = Guid.Parse("aaaaaaaa-1111-1111-1111-111111111111");
+    private static readonly Guid TutorUserId = Guid.Parse("bbbbbbbb-2222-2222-2222-222222222222");
+
+    private static readonly DateTime StartAt = DateTime.UtcNow.AddMinutes(5);
+    private static readonly DateTime EndAt = StartAt.AddHours(1);
+
+    public WhiteboardRoomServiceTests()
+    {
+        _store.IsConfigured.Returns(true);
+        _store.DatabaseUrl.Returns("https://tuthoras-default-rtdb.firebaseio.com");
+        _store.SaveGrantAsync(Arg.Any<WhiteboardRoomGrant>(), Arg.Any<CancellationToken>())
+            .Returns(true);
+
+        _users.GetByIdAsync(StudentId, Arg.Any<CancellationToken>())
+            .Returns(new User { Id = StudentId, Email = "alumno@example.com", FullName = "Alumno", ExternalSubject = StudentUid });
+        _users.GetByIdAsync(TutorUserId, Arg.Any<CancellationToken>())
+            .Returns(new User { Id = TutorUserId, Email = "tutor@example.com", FullName = "Tutor", ExternalSubject = TutorUid });
+    }
+
+    private WhiteboardRoomService CreateService() =>
+        new(_reservations, _users, _store, _sessions);
+
+    private static Reservation CreateReservation(ReservationStatus status = ReservationStatus.Confirmed)
+    {
+        var tutor = new Tutor
+        {
+            Id = Guid.NewGuid(),
+            UserId = TutorUserId,
+            Name = "Ana",
+            Credentials = "MSc",
+            Institution = "UCR",
+            Bio = "bio",
+            PriceCrc = 10000,
+        };
+
+        var slot = new Slot
+        {
+            Id = Guid.NewGuid(),
+            TutorId = tutor.Id,
+            Tutor = tutor,
+            StartAt = StartAt,
+            EndAt = EndAt,
+        };
+
+        return new Reservation
+        {
+            Id = Guid.NewGuid(),
+            SlotId = slot.Id,
+            Slot = slot,
+            StudentId = StudentId,
+            Status = status,
+            PriceCrc = 10000,
+            IdempotencyKey = Guid.NewGuid().ToString(),
+            ExpiresAt = DateTime.UtcNow.AddMinutes(30),
+            CreatedAt = DateTime.UtcNow,
+        };
+    }
+
+    private void Arrange(Reservation reservation) =>
+        _reservations.GetByIdAsync(reservation.Id, Arg.Any<CancellationToken>())
+            .Returns(reservation);
+
+    // ── Apertura de la sala ───────────────────────────────────────────
+
+    [Fact]
+    public async Task EnsureRoom_del_estudiante_participe_publica_el_grant()
+    {
+        var reservation = CreateReservation();
+        Arrange(reservation);
+
+        var result = await CreateService().EnsureRoomAsync(StudentId, reservation.Id, CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(reservation.Id.ToString("N"), result.Value!.RoomId);
+        Assert.Equal($"whiteboard/{reservation.Id:N}", result.Value.RtdbPath);
+
+        await _store.Received(1).SaveGrantAsync(
+            Arg.Is<WhiteboardRoomGrant>(g =>
+                g.Participants.Contains(StudentUid) &&
+                g.Participants.Contains(TutorUid) &&
+                g.TutorUid == TutorUid &&
+                g.Status == WhiteboardRoomGrant.OpenStatus),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task EnsureRoom_del_tutor_dueno_de_la_reserva_funciona()
+    {
+        var reservation = CreateReservation();
+        Arrange(reservation);
+
+        var result = await CreateService().EnsureRoomAsync(TutorUserId, reservation.Id, CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+    }
+
+    [Fact]
+    public async Task EnsureRoom_de_un_tercero_devuelve_404_sin_escribir_nada()
+    {
+        var reservation = CreateReservation();
+        Arrange(reservation);
+
+        var result = await CreateService().EnsureRoomAsync(Guid.NewGuid(), reservation.Id, CancellationToken.None);
+
+        Assert.False(result.IsSuccess);
+        Assert.True(result.IsNotFound);
+        Assert.Equal(WhiteboardErrors.RoomNotFound, result.ErrorCode);
+        await _store.DidNotReceiveWithAnyArgs().SaveGrantAsync(default!, default);
+    }
+
+    [Fact]
+    public async Task EnsureRoom_con_reserva_inexistente_devuelve_404()
+    {
+        // Sin Arrange: la reserva no existe.
+        var result = await CreateService().EnsureRoomAsync(StudentId, Guid.NewGuid(), CancellationToken.None);
+
+        Assert.True(result.IsNotFound);
+    }
+
+    [Fact]
+    public async Task EnsureRoom_con_reserva_no_confirmada_falla()
+    {
+        var reservation = CreateReservation(ReservationStatus.PendingPayment);
+        Arrange(reservation);
+
+        var result = await CreateService().EnsureRoomAsync(StudentId, reservation.Id, CancellationToken.None);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal(WhiteboardErrors.ReservationNotConfirmed, result.ErrorCode);
+    }
+
+    [Fact]
+    public async Task EnsureRoom_antes_de_la_ventana_falla()
+    {
+        var reservation = CreateReservation();
+        // El slot empieza en 5 min: se mueve el inicio para salir de la ventana.
+        reservation.Slot.StartAt = DateTime.UtcNow.AddHours(3);
+        reservation.Slot.EndAt = reservation.Slot.StartAt.AddHours(1);
+        Arrange(reservation);
+
+        var result = await CreateService().EnsureRoomAsync(StudentId, reservation.Id, CancellationToken.None);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal(WhiteboardErrors.OutsideWindow, result.ErrorCode);
+    }
+
+    [Fact]
+    public async Task EnsureRoom_sin_identidad_de_firebase_del_alumno_falla()
+    {
+        var reservation = CreateReservation();
+        Arrange(reservation);
+        _users.GetByIdAsync(StudentId, Arg.Any<CancellationToken>())
+            .Returns(new User { Id = StudentId, Email = "local@example.com", FullName = "Sin Google" });
+
+        var result = await CreateService().EnsureRoomAsync(StudentId, reservation.Id, CancellationToken.None);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal(WhiteboardErrors.AccountNotLinked, result.ErrorCode);
+    }
+
+    [Fact]
+    public async Task EnsureRoom_sin_transporte_configurado_devuelve_503()
+    {
+        _store.IsConfigured.Returns(false);
+        var reservation = CreateReservation();
+        Arrange(reservation);
+
+        var result = await CreateService().EnsureRoomAsync(StudentId, reservation.Id, CancellationToken.None);
+
+        Assert.True(result.IsUnavailable);
+        Assert.Equal(WhiteboardErrors.StoreUnavailable, result.ErrorCode);
+    }
+
+    // ── Cierre de la sesión ───────────────────────────────────────────
+
+    private static List<WhiteboardEventDto> ValidEvents(int strokes = 3) =>
+        [.. Enumerable.Range(0, strokes).Select(i => new WhiteboardEventDto(
+            $"{1_000 + i:D13}-{StudentUid}",
+            "stroke",
+            StudentUid))];
+
+    [Fact]
+    public async Task Finalize_guarda_la_sesion_y_marca_la_sala_cerrada()
+    {
+        var reservation = CreateReservation();
+        Arrange(reservation);
+        var service = CreateService();
+
+        var result = await service.FinalizeAsync(
+            StudentId,
+            reservation.Id.ToString("N"),
+            new FinalizeWhiteboardRequest(ValidEvents()),
+            CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(3, result.Value!.StrokeCount);
+        Assert.Equal(3, result.Value.EventCount);
+
+        await _sessions.Received(1).AddAsync(
+            Arg.Is<WhiteboardSession>(s => s.ReservationId == reservation.Id && s.StrokeCount == 3),
+            Arg.Any<CancellationToken>());
+        await _store.Received(1).MarkClosedAsync(reservation.Id.ToString("N"), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Finalize_reintentado_con_el_mismo_log_no_duplica_ni_modifica()
+    {
+        var reservation = CreateReservation();
+        Arrange(reservation);
+
+        var existing = new WhiteboardSession
+        {
+            Id = Guid.NewGuid(),
+            ReservationId = reservation.Id,
+            RoomId = reservation.Id.ToString("N"),
+            ClosedAt = DateTime.UtcNow.AddMinutes(-5),
+            StrokeCount = 3,
+            EventCount = 3,
+            EventsJson = "[]",
+            ClosedByUserId = StudentId,
+        };
+        _sessions.GetByRoomAsync(existing.RoomId, Arg.Any<CancellationToken>()).Returns(existing);
+
+        var result = await CreateService().FinalizeAsync(
+            StudentId, existing.RoomId, new FinalizeWhiteboardRequest(ValidEvents()), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(existing.Id, result.Value!.Id);
+        await _sessions.DidNotReceiveWithAnyArgs().AddAsync(default!, default);
+        await _sessions.DidNotReceiveWithAnyArgs().UpdateAsync(default!, default);
+    }
+
+    [Fact]
+    public async Task Finalize_con_log_mas_completo_reemplaza_el_guardado()
+    {
+        // Caso del cierre brusco: la Cloud Function guardó el checkpoint (2 trazos) y
+        // después llega el log real del cliente (5 trazos).
+        var reservation = CreateReservation();
+        Arrange(reservation);
+
+        var existing = new WhiteboardSession
+        {
+            Id = Guid.NewGuid(),
+            ReservationId = reservation.Id,
+            RoomId = reservation.Id.ToString("N"),
+            ClosedAt = DateTime.UtcNow.AddMinutes(-2),
+            StrokeCount = 2,
+            EventCount = 2,
+            EventsJson = "[]",
+            ClosedByUserId = StudentId,
+        };
+        _sessions.GetByRoomAsync(existing.RoomId, Arg.Any<CancellationToken>()).Returns(existing);
+
+        var result = await CreateService().FinalizeAsync(
+            StudentId, existing.RoomId, new FinalizeWhiteboardRequest(ValidEvents(5)), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(5, result.Value!.StrokeCount);
+        await _sessions.Received(1).UpdateAsync(
+            Arg.Is<WhiteboardSession>(s => s.StrokeCount == 5), Arg.Any<CancellationToken>());
+        await _sessions.DidNotReceiveWithAnyArgs().AddAsync(default!, default);
+    }
+
+    [Fact]
+    public async Task Finalize_de_un_tercero_devuelve_404()
+    {
+        var reservation = CreateReservation();
+        Arrange(reservation);
+
+        var result = await CreateService().FinalizeAsync(
+            Guid.NewGuid(), reservation.Id.ToString("N"),
+            new FinalizeWhiteboardRequest(ValidEvents()), CancellationToken.None);
+
+        Assert.True(result.IsNotFound);
+        await _sessions.DidNotReceiveWithAnyArgs().AddAsync(default!, default);
+    }
+
+    [Fact]
+    public async Task Finalize_con_seq_no_creciente_rechaza_el_log()
+    {
+        var reservation = CreateReservation();
+        Arrange(reservation);
+
+        var events = new List<WhiteboardEventDto>
+        {
+            new("0000000000002-x", "stroke", StudentUid),
+            new("0000000000001-y", "stroke", StudentUid),
+        };
+
+        var result = await CreateService().FinalizeAsync(
+            StudentId, reservation.Id.ToString("N"),
+            new FinalizeWhiteboardRequest(events), CancellationToken.None);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal(WhiteboardErrors.EventsOutOfOrder, result.ErrorCode);
+        await _sessions.DidNotReceiveWithAnyArgs().AddAsync(default!, default);
+    }
+
+    [Fact]
+    public async Task Finalize_con_autor_ajeno_al_log_rechaza_el_log()
+    {
+        var reservation = CreateReservation();
+        Arrange(reservation);
+
+        var events = new List<WhiteboardEventDto>
+        {
+            new("0000000000001-x", "stroke", "uid-de-otra-persona"),
+        };
+
+        var result = await CreateService().FinalizeAsync(
+            StudentId, reservation.Id.ToString("N"),
+            new FinalizeWhiteboardRequest(events), CancellationToken.None);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal(WhiteboardErrors.EventsForeignAuthor, result.ErrorCode);
+    }
+
+    [Fact]
+    public async Task Finalize_sin_eventos_es_invalido()
+    {
+        var reservation = CreateReservation();
+        Arrange(reservation);
+
+        var result = await CreateService().FinalizeAsync(
+            StudentId, reservation.Id.ToString("N"),
+            new FinalizeWhiteboardRequest([]), CancellationToken.None);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal(WhiteboardErrors.EventsInvalid, result.ErrorCode);
+    }
+
+    [Fact]
+    public async Task Finalize_con_room_id_mal_formado_devuelve_404()
+    {
+        var result = await CreateService().FinalizeAsync(
+            StudentId, "no-es-un-guid", new FinalizeWhiteboardRequest(ValidEvents()), CancellationToken.None);
+
+        Assert.True(result.IsNotFound);
+    }
+}

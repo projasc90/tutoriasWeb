@@ -29,6 +29,7 @@ public class AuraLearnDbContext(DbContextOptions<AuraLearnDbContext> options) : 
     public DbSet<PlatformCatalog> PlatformCatalogs => Set<PlatformCatalog>();
     public DbSet<SinpeAccount> SinpeAccount => Set<SinpeAccount>();
     public DbSet<Review> Reviews => Set<Review>();
+    public DbSet<WhiteboardSession> WhiteboardSessions => Set<WhiteboardSession>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -586,6 +587,42 @@ public class AuraLearnDbContext(DbContextOptions<AuraLearnDbContext> options) : 
             // landing_settings).
             // Sin HasData: el contenido por defecto vive en CatalogsJson.Defaults y
             // el servicio lo sirve mientras la fila no exista.
+        });
+
+        modelBuilder.Entity<WhiteboardSession>(entity =>
+        {
+            entity.ToTable("whiteboard_sessions");
+            entity.HasKey(s => s.Id);
+
+            entity.Property(s => s.Id).HasColumnName("id");
+            entity.Property(s => s.ReservationId).HasColumnName("reservation_id");
+            entity.Property(s => s.RoomId).HasColumnName("room_id").HasMaxLength(64).IsRequired();
+            entity.Property(s => s.ClosedAt).HasColumnName("closed_at");
+            entity.Property(s => s.StrokeCount).HasColumnName("stroke_count");
+            entity.Property(s => s.EventCount).HasColumnName("event_count");
+            // jsonb (no text): es un documento JSON y Postgres lo valida al escribir.
+            entity.Property(s => s.EventsJson).HasColumnName("events").HasColumnType("jsonb").IsRequired();
+            entity.Property(s => s.ClosedByUserId).HasColumnName("closed_by_user_id");
+            entity.Property(s => s.CreatedAt).HasColumnName("created_at");
+
+            // Una sola fila por sala: es la clave de idempotencia de `finalize`. Sin
+            // este índice, un reintento del cliente duplicaría la sesión.
+            entity.HasIndex(s => s.RoomId)
+                .IsUnique()
+                .HasDatabaseName("ux_whiteboard_sessions_room_id");
+
+            entity.HasIndex(s => s.ReservationId)
+                .HasDatabaseName("ix_whiteboard_sessions_reservation");
+
+            entity.HasOne(s => s.Reservation)
+                .WithMany()
+                .HasForeignKey(s => s.ReservationId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("fk_whiteboard_sessions_reservations_reservation_id");
+
+            // Sin FK a users para `closed_by_user_id`: el cierre puede llegar de la
+            // Cloud Function de barrido, que no es un usuario. La autoría real de
+            // cada trazo está dentro del JSON (`authorUid`).
         });
     }
 }

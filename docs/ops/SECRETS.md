@@ -43,6 +43,8 @@ Matriz única de configuración. Si una variable no aparece aquí, no es necesar
 | `DATABASE_URL` / `PG*` | **Sí** | Aborta el arranque | Inyectadas por la integración Neon. |
 | `Firebase__ProjectId` | **Sí** | Aborta el arranque | `tuthoras`. |
 | `GoogleCalendar__ClientId` / `__ClientSecret` / `__RefreshToken` | No | Aborta si es parcial | Sin las tres: reservas sin enlace Meet. |
+| `Firebase__ServiceAccountJson` | No | — | **Pizarra (RTDB).** JSON completo de la service account en una línea. Sin él el endpoint de salas responde 503 y el resto del producto sigue igual (a diferencia de las variables de arriba, **no** aborta el arranque: la pizarra es aditiva). Da escritura sobre toda la base: rotarla si se filtra. |
+| `Firebase__DatabaseUrl` | No | — | Opcional. Si falta se deriva `https://{project_id}-default-rtdb.firebaseio.com`. Debe ser `https`. |
 | `Storage__Provider` | No | — | Solo `Local` en dev con volumen persistente. |
 | `ApplyMigrations` | No | — | Solo en el job `migrate`. **Nunca** en el servicio. |
 
@@ -63,6 +65,8 @@ Matriz única de configuración. Si una variable no aparece aquí, no es necesar
 | Firebase Console | Proyecto `tuthoras`; **Authorized domains**: `tuthoras.study`, `www.tuthoras.study`, `tutoras-web.vercel.app` y los previews necesarios. |
 | Firebase (Android) | SHA-1 y SHA-256 del keystore de release. |
 | Google Cloud Console | OAuth consent + refresh token para `GoogleCalendar__*` (ver `docs/plans/2026-12-02-google-meet-sessions/deploy.md`). |
+| Google Cloud Console | Add-on de Meet: **Workspace Marketplace SDK** + **Workspace add-ons API**, y un *HTTP deployment* con `sidePanelUrl=https://tuthoras.study/meet/sidepanel`. El manifest está en `docs/plans/2026-12-09-pizarra-meet/deploy.md`. |
+| Firebase Console | **Realtime Database** creada (región `us-central1` o la del proyecto) y reglas desplegadas desde `firebase/` (`firebase deploy --only database`). Service account en Configuración → Cuentas de servicio → Generar clave privada → `Firebase__ServiceAccountJson` (proyecto `api` de Vercel). |
 | Neon | PITR activo; probar una restauración al menos una vez. |
 | Vercel | 2 proyectos, 1 Blob store privado, integración Neon. |
 
@@ -71,6 +75,7 @@ Matriz única de configuración. Si una variable no aparece aquí, no es necesar
 | Secreto | Efecto de rotarlo |
 |---------|-------------------|
 | `Jwt__Key` | Todas las sesiones se invalidan (los usuarios deben volver a entrar). |
+| `Firebase__ServiceAccountJson` | La pizarra deja de poder abrir salas nuevas (503) hasta actualizar la variable; las sesiones ya cerradas no se afectan. Las reglas de RTDB no cambian. |
 | `BLOB_READ_WRITE_TOKEN` | Rompe las subidas en curso; hay que redesplegar. |
 | `NEON_CONNECTION_STRING` | Solo afecta al job `migrate`. |
 | `GoogleCalendar__RefreshToken` | Los enlaces Meet dejan de generarse hasta re-autorizar. |

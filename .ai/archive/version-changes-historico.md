@@ -379,3 +379,21 @@
   - **frontend:** menú del Admin en **dos grupos** («Administración» + «Mi panel de tutor» si tiene perfil); `app/admin/layout.tsx` + `AdminSubnav` (se retira `<SiteHeader />` de las 5 páginas); `/admin/usuarios` con editar/rol/desactivar y `/admin/estudiantes` → redirect; `/admin/liquidaciones` con tabs, selección múltiple, total reactivo y `PayoutDialog`; tarjeta de Ganancias en `/tutor/sesiones`. `Admin` aceptado en las rutas de tutor (backend y `/tutor/disponibilidad`).
   - Testing gate: `dotnet build` 0 warnings, `dotnet test` **339/339** (30 nuevos), `npm run lint` 0 errores (8 warnings preexistentes), `tsc --noEmit` limpio, `npm run build` OK (rutas `/admin/usuarios` y `/admin/liquidaciones`).
   - **Deuda:** el comprobante **del estudiante** sigue sin subida de archivo (el dropzone del checkout es UI muerta); desactivar un tutor no cancela sus reservas futuras.
+
+## v0.31.0 — 2026-12-06
+
+- **fix(api):** el filtro **Disponibilidad** del directorio no filtraba nada (el
+  parámetro no existía en `TutorSearchCriteria`/`TutorSearchParams`). Nuevo
+  `AvailabilityWindow` traduce «Hoy»/«Esta semana»/«Fines de semana» a una ventana
+  UTC en hora de Costa Rica; `TutorRepository.SearchAsync` filtra con `EXISTS` sobre
+  slots libres. El controller ahora invoca `TutorSearchCriteriaValidator` (estaba en
+  DI sin usarse): `pageSize>50` y `availability` inválidos → 400.
+- **fix(web):** sitemap paginado de 50 en 50 (pedía `pageSize=500` y el API lo
+  rechazaba), paginación real del directorio con reset al cambiar filtros, y
+  `/tutores/[id]` deja de pedir el tutor dos veces.
+- **refactor(web):** se elimina el filtro **Nivel académico** (el dato no existe).
+- **feat(web):** `/terminos`, `/privacidad` y `/ayuda` con metadata y `revalidate`,
+  enlazadas desde footer, sitemap y CMS.
+- **fix(web):** copy honesto: ya no promete pizarra, bitácora PDF, grabación,
+  reembolso 100 % ni WhatsApp 24/7.
+- **test:** `AvailabilityWindowTests` (12 casos) → **440/440**.

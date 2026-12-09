@@ -1,0 +1,7 @@
+# Artefactos locales del manual (no versionar)
+node_modules/
+.auth/
+*.tmp.html
+
+# HTML intermedio de `build-pdf.mjs --html` (4+ MB, se regenera)
+manual.preview.html

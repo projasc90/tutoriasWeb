@@ -7,7 +7,7 @@ maxLines: 60
 
 # Estado actual — TutHoras
 
-**Fecha:** 2026-12-08 · **web:** 0.33.0 · **app:** 0.1.1 · **api:** .NET 10 (448 tests)
+**Fecha:** 2026-12-08 · **web:** 0.33.1 · **app:** 0.1.1 · **api:** .NET 10 (448 tests)
 
 ## Componentes
 
@@ -16,31 +16,32 @@ maxLines: 60
 | `api/` | Activo. 448 tests xUnit (8 de integración con PostgreSQL). Fail-fast de configuración, rate limiting, exception handler, health JSON y filtro de disponibilidad por slots reales. |
 | `web/` | Activo. 35 rutas en build. Env validado, SEO completo, cabeceras de seguridad, páginas legales (`/terminos`, `/privacidad`, `/ayuda`) y iconos de marca reales (`npm run icons`). |
 | `app/` | Activo. 49 tests, `flutter analyze` limpio. `API_BASE_URL` obligatoria en release. |
+| `docs/manual/` | Activo. Manual de usuario con 28 capturas reales y PDF de 49 páginas. Paquete npm propio; regenerable con `capture.mjs` + `build-pdf.mjs`. |
 | `portal/` | Reservado. |
 
-## Último entregado (0.33.0 — 2026-12-08)
+## Último entregado (0.33.1 — 2026-12-08)
 
-**Marca única en las pantallas de auth.** Nuevo `BrandLogo` (presentacional, sin
-hooks) que sustituye el markup de marca duplicado en header, footer, `/login` y
-`/registro`; la marca se lee de `chrome.nav` en `landing_settings`, así que
-cambiarla en `/admin/landing` se refleja en todo el sitio. `/login` pierde el
-formulario de correo y contraseña: Google es el único acceso visible (el endpoint
-`POST /api/auth/login` se mantiene). La tarjeta OG también usa la marca
-configurada y `getSiteUrl()`.
+**Manual de usuario de la web publicada.** `docs/manual/` contiene el Markdown
+fuente, 28 capturas desktop del sitio en producción y un PDF de 49 páginas con
+portada, índice y pies de figura. El capturador usa un perfil persistente de
+Chrome por rol y espera el login manual con Google; el generador de PDF incrusta
+las capturas en base64 para que el documento no dependa de rutas relativas.
 
-**Anterior:** iconos de marca reales (`npm run icons`, 0.32.0).
+**Anterior:** marca única en header/login/registro (`BrandLogo`, 0.33.0).
 
 ## Pendientes inmediatos
 
-1. **Despliegue real**: env de ambos proyectos Vercel + job `migrate` +
+1. **`/checkout/<id>`**: crear una reserva y correr
+   `node scripts/capture.mjs --only checkout` para cerrar el único hueco del manual.
+2. **Despliegue real**: env de ambos proyectos Vercel + job `migrate` +
    `scripts/smoke.sh` (`docs/ops/deploy-runbook.md`).
-2. **Email transaccional**: no hay confirmación de reserva por correo.
-3. **Firebase en móvil**: `google-services.json`/`GoogleService-Info.plist`.
-4. **CSP**: revisar `Report-Only` y endurecer.
-5. **Editor de catálogos** en `/admin/configuracion` (hoy solo reglas de reserva).
-6. **Guard server-side de rutas**: requiere cookie `httpOnly` (ADR pendiente).
-7. Sin runner de tests en `web/` (gate = lint + tsc + build).
-8. Roadmap P1: pizarra realtime, grabación, notificaciones.
+3. **Email transaccional**: no hay confirmación de reserva por correo.
+4. **Firebase en móvil**: `google-services.json`/`GoogleService-Info.plist`.
+5. **CSP**: revisar `Report-Only` y endurecer.
+6. **Editor de catálogos** en `/admin/configuracion` (hoy solo reglas de reserva).
+7. **Guard server-side de rutas**: requiere cookie `httpOnly` (ADR pendiente).
+8. Sin runner de tests en `web/` (gate = lint + tsc + build).
+9. Roadmap P1: pizarra realtime, grabación, notificaciones.
 
 ## Reglas vivas
 

@@ -600,3 +600,50 @@ Formato: **Contexto → Error observado → Causa → Solución → Aprendido en
   `landing_settings` (client vía `useLandingContent`, server vía
   `getLandingContent`). Nunca escribir la letra ni el nombre a mano.
 - **Aprendido en:** 2026-12-08 (v0.33.0).
+
+## GOTCHA-058 — Google OAuth rechaza los navegadores de Playwright
+
+- **Contexto:** automatizar cualquier flujo detrás de Google (login, Drive, Meet)
+  desde un script de Playwright.
+- **Error observado:** la pantalla de Google responde «No puedes acceder / Es
+  posible que no sean seguros este navegador o la app» y el script se queda
+  esperando indefinidamente.
+- **Causa:** Playwright lanza Chrome con `--enable-automation`, lo que deja
+  `navigator.webdriver = true`; Google lo trata como navegador no confiable.
+- **Solución:** `chromium.launchPersistentContext(dir, {
+  ignoreDefaultArgs: ["--enable-automation"],
+  args: ["--disable-blink-features=AutomationControlled"] })` y
+  `channel: "chrome"` (Chrome instalado, no el Chromium empaquetado). El login
+  sigue siendo **manual**: el script sondea `localStorage` y espera. Verificado
+  con `navigator.webdriver === false`. Alternativa si persiste: lanzar el Chrome
+  del usuario con `--remote-debugging-port=9222` y `connectOverCDP`.
+- **Aprendido en:** 2026-12-08 (`docs/manual`, v0.33.1).
+
+## GOTCHA-059 — Los roles del JWT son `Estudiante`/`Tutor`/`Admin`, no `student`/`tutor`/`admin`
+
+- **Contexto:** cualquier script, test o herramienta fuera de `web/` que compare
+  el rol de `localStorage["auralearn.auth"]` o del claim del JWT.
+- **Error observado:** el capturador esperaba `student`, la sesión real era
+  `Estudiante`, y nunca detectaba el login (10 minutos de espera silenciosa).
+- **Causa:** el backend emite los roles del enum `Role` con su nombre C#
+  (`Estudiante`, `Tutor`, `Admin`); los nombres de grupo de la herramienta no
+  tienen por qué coincidir.
+- **Solución:** mapear grupo → rol real (`GROUP_AUTH = { student: "Estudiante",
+  … }`) y comparar con `===` sin `toLowerCase`. Si la comparación falla, la
+  herramienta debe decir qué rol vio en vez de esperar.
+- **Aprendido en:** 2026-12-08 (`docs/manual`, v0.33.1).
+
+## GOTCHA-060 — La portada publicada no tiene todos los `id` de `web/`
+
+- **Contexto:** enlazar anclas de la portada (`#disciplinas`, `#catalogo`,
+  `#ser-tutor`) desde documentación, emails o el CMS.
+- **Error observado:** `document.querySelector("#disciplinas")` devuelve `null`
+  en producción y la captura sale idéntica a la anterior.
+- **Causa:** el CMS (`landing_settings.sections`) permite desactivar secciones;
+  en producción `disciplines`, `mentors`, `testimonials` y `tutorCta` están
+  ocultas, así que su markup (y su `id`) no se renderiza.
+- **Solución:** no asumir anclas. Localizar la sección por el texto de su
+  encabezado (`h2`) y verificar que el `scrollY` cambió antes de capturar;
+  comprobar los `id` reales con un `goto` + `evaluate`. Además `/panel` no es una
+  pantalla propia: redirige por rol y duplica la captura del destino.
+- **Aprendido en:** 2026-12-08 (`docs/manual`, v0.33.1).

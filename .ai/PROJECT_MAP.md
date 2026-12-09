@@ -16,6 +16,8 @@ tutoriasWeb/  (monorepo raíz)
 ├── README.md               # Arquitectura general del monorepo (humano)
 ├── .ai/                    # Memoria externa del agente (ver CONTEXT_INDEX.md)
 ├── docs/plans/             # Artefactos context/plan/verification/summary
+├── docs/manual/            # 📖 Manual de usuario (md + capturas + PDF) — paquete npm aislado
+├── docs/ops/               # Runbook de despliegue y matriz de secretos
 ├── .github/                # Gobernanza del agente
 │
 ├── api/                    # ⚙️ Backend .NET 10 — ACTIVO (ADR-003, 2026-09-28)

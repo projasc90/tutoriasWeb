@@ -10,7 +10,38 @@ maxLines: 120
 > Máximo 5 entradas. La más reciente arriba con detalle; las anteriores en tabla
 > compacta.
 
-## Sprint actual — Marca única en auth y solo Google (0.33.0)
+## Sprint actual — Manual de usuario con capturas reales (0.33.1)
+
+**Periodo:** 2026-12-08 · plan `docs/plans/2026-12-08-manual-usuario/`
+
+### Qué motivó el cambio
+No existía manual para usuarios ni para el equipo: toda la información vivía
+dispersa entre `web/app/ayuda/page.tsx`, el glosario y los planes. Se necesitaba
+un documento entregable (PDF) con capturas del **sitio publicado**, no del dev
+server, excluyendo la app Flutter.
+
+### Hecho
+- **`docs/manual/`** es un paquete npm aislado (`playwright`, `marked`, `sharp`).
+  **`web/package.json` no se tocó**: el gate del frontend no aplica.
+- **`scripts/lib/steps.mjs`** es la fuente única: 29 pasos en 4 grupos
+  (`public` 14, `student` 4, `tutor` 5, `admin` 6) con `kind` full/viewport,
+  `redact`, `optional` y `maxHeight`.
+- **`scripts/capture.mjs`**: `launchPersistentContext` en `.auth/<grupo>`,
+  `ignoreDefaultArgs: ["--enable-automation"]` (Google rechaza navegadores
+  automatizados), espera de login por sondeo de `localStorage["auralearn.auth"]`
+  y opción `--cdp` para reutilizar el Chrome del usuario.
+- **`scripts/lib/redact.mjs`**: difumina correos/cédulas/teléfonos y avatares
+  antes del `screenshot`. En producción solo `/admin/usuarios` tenía datos.
+- **`scripts/build-pdf.mjs`**: `marked` → figuras con pie → imágenes base64 a
+  1400 px → `page.pdf()` A4 con portada, índice y paginado.
+- **Entregado**: `manual.md` (13 capítulos), 28 PNG, `manual.pdf` de 49 páginas.
+
+### Verificado
+`node --check` de los 3 scripts · auditoría del HTML `{figures:28, captions:28,
+missing:0, toc:41}` · portada y figuras revisadas a ojo · PDF 3.3 MB / 49 págs.
+Único hueco: `/checkout/<id>` (la cuenta de estudiante no tenía reservas).
+
+## Sprint anterior — Marca única en auth y solo Google (0.33.0)
 
 **Periodo:** 2026-12-08 · sin plan (cambio acotado a `web/`)
 

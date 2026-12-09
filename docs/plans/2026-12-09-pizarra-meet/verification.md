@@ -202,6 +202,23 @@ Total: **491/491** tests.
 contenedor de `api` dirá exactamente qué falló (clave no PEM, canje rechazado o `PUT`
 con 401). Antes solo se veía el código.
 
+### Bug 4 — `The addon session has already been created` (2026-12-09, GOTCHA-076)
+
+**Síntoma:** al pulsar «Abrir pizarra», el SDK lanzaba
+`Only instantiate the AddonSession once` y la actividad no se abría.
+
+**Causa:** `createAddonSession()` era de un solo uso por frame y se llamaba en dos
+sitios del mismo componente: al montar (para señalar que el add-on terminó de cargar) y
+al lanzar la actividad. Además React en modo estricto ejecuta los efectos dos veces.
+
+**Corrección:** `web/lib/meet-addon.ts` memoiza la **promesa** de la sesión y de cada
+cliente (`getAddonSession`, `getSidePanelClient`, `getMainStageClient`). La primera
+llamada crea; las siguientes reciben la misma, lo que también cubre llamadas
+concurrentes. Como cada frame es un iframe con su propio bundle, la caché es por frame
+por construcción.
+
+**Verificado:** `tsc` limpio · lint 0 errores · build **38 rutas**.
+
 ## Riesgos residuales de la fase
 
 

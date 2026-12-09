@@ -43,7 +43,12 @@ Changelog por versión. Clasificación permitida: `feat`, `fix`, `refactor`, `db
   que distingue `NO_CONFIG` / `KEY_NOT_PEM` / `OAUTH_REJECTED` / `WRITE_REJECTED`, y
   `NormalizePrivateKey` repara los `\n` doblemente escapados. **GOTCHA-074 y
   GOTCHA-075.** 491/491 tests.
-- Validado: `dotnet build` 0/0 · `dotnet test` **489/489** (8 omitidos) ·
+- **fix(pizarra):** `createAddonSession` se llamaba dos veces (al montar y al lanzar la
+  actividad) y el SDK solo admite una sesión por frame. Nuevo `web/lib/meet-addon.ts`
+  que memoiza la promesa (`getAddonSession`, `getSidePanelClient`,
+  `getMainStageClient`), lo que también cubre la doble ejecución de efectos de React en
+  modo estricto. **GOTCHA-076.**
+- Validado: `dotnet build` 0/0 · `dotnet test` **491/491** (8 omitidos) ·
   `tsc` limpio · lint 0 errores (8 warnings previos) · `next build` con
   `/meet/mainstage` y `/meet/sidepanel`.
 - Arranque verificado: `[auralearn] Pizarra realtime en

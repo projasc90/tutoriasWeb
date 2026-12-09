@@ -23,6 +23,7 @@ import {
   type WhiteboardRoom,
 } from "@/lib/api";
 import { currentFirebaseUid, getFirebaseDatabase, signInWithGoogleIdToken } from "@/lib/firebase";
+import { getMainStageClient, isOutsideMeetError } from "@/lib/meet-addon";
 import type { Database } from "firebase/database";
 
 type Phase =
@@ -61,12 +62,9 @@ export function MainStageView() {
 
     (async () => {
       try {
-        const { meet } = await import("@googleworkspace/meet-addons");
-
-        const session = await meet.addon.createAddonSession({
-          cloudProjectNumber: projectNumber,
-        });
-        const client = await session.createMainStageClient();
+        // Memoizado: el SDK solo permite una sesión por frame y los efectos se
+        // ejecutan dos veces en modo estricto.
+        const client = await getMainStageClient(projectNumber);
 
         // El `roomId` viaja en el estado inicial de la actividad (≤ 4096 chars).
         // Nunca es un secreto: las reglas del transporte son la autorización.
@@ -102,7 +100,7 @@ export function MainStageView() {
         const text = thrown instanceof Error ? thrown.message : String(thrown);
 
         // El SDK lanza esto al abrirse fuera de una reunión: no es un fallo.
-        if (/meet sdk/i.test(text)) {
+        if (isOutsideMeetError(text)) {
           setPhase({ kind: "outside" });
           return;
         }

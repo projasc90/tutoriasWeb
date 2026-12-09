@@ -28,6 +28,7 @@ import {
   type Reservation,
 } from "@/lib/api";
 import { signInWithGoogleIdToken } from "@/lib/firebase";
+import { getAddonSession, getSidePanelClient, isOutsideMeetError } from "@/lib/meet-addon";
 import { whiteboardWindow } from "@/lib/sessions";
 
 type State =
@@ -88,18 +89,15 @@ export function SidePanelView() {
 
     (async () => {
       try {
-        // Import dinámico: el bundle del SDK solo tiene sentido dentro de Meet.
-        const { meet } = await import("@googleworkspace/meet-addons");
-
-        await meet.addon.createAddonSession({ cloudProjectNumber: projectNumber });
+        // `getAddonSession` está memoizado: montar la vista y lanzar la actividad
+        // piden la misma sesión, y el SDK solo permite crear una por frame.
+        await getAddonSession(projectNumber);
         if (!cancelled) setState({ kind: "ready" });
       } catch (thrown) {
         if (cancelled) return;
 
         const message = thrown instanceof Error ? thrown.message : String(thrown);
-
-        // El bundle lanza esto al abrirse fuera de una reunión (pestaña normal).
-        setState(/meet sdk/i.test(message) ? { kind: "outside" } : { kind: "error", message });
+        setState(isOutsideMeetError(message) ? { kind: "outside" } : { kind: "error", message });
       }
     })();
 
@@ -178,11 +176,7 @@ export function SidePanelView() {
       }
 
       try {
-        const { meet } = await import("@googleworkspace/meet-addons");
-        const session = await meet.addon.createAddonSession({
-          cloudProjectNumber: projectNumber!,
-        });
-        const client = await session.createSidePanelClient();
+        const client = await getSidePanelClient(projectNumber!);
 
         await client.startActivity({
           mainStageUrl: `${getSiteUrl()}/meet/mainstage`,

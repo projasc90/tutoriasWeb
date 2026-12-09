@@ -895,3 +895,23 @@ Formato: **Contexto → Error observado → Causa → Solución → Aprendido en
 - **Regla:** al integrar un servicio de Google por REST, copiar la lista de scopes de
   la sección «Generate an access token» **literal**, no deducir el mínimo.
 - **Aprendido en:** 2026-12-09 (`FirebaseRealtimeDatabaseClient.DatabaseScopes`, v0.36.0).
+
+## GOTCHA-076 — `createAddonSession` solo admite **una** sesión por frame
+
+- **Contexto:** add-on de Meet con dos motivos legítimos para pedir la sesión en el
+  mismo frame: montar la vista (para señalar que terminó de cargar) y actuar sobre ella
+  (`startActivity` en el panel, `getActivityStartingState` en el escenario).
+- **Error observado:** `Meet Add-on SDK error: The addon session has already been
+  created. - Only instantiate the AddonSession once.` El panel quedaba inservible al
+  pulsar «Abrir pizarra».
+- **Causa:** `createAddonSession()` es de un solo uso por frame. React en modo estricto
+  ejecuta los efectos dos veces, así que **incluso una sola llamada en un effect** puede
+  duplicarse. No es un problema de «acordarse de no llamar dos veces».
+- **Solución:** memoizar el *promise* en un módulo (`web/lib/meet-addon.ts`):
+  `getAddonSession`, `getSidePanelClient`, `getMainStageClient`. La primera llamada crea
+  y las demás reciben la misma promesa, lo que también cubre llamadas concurrentes.
+  Cada frame (panel y escenario) es un iframe distinto con su propio bundle, así que la
+  caché es por frame por construcción.
+- **Regla:** ningún SDK con inicialización de un solo uso debe instanciarse desde un
+  componente. Envolverlo en un accesor idempotente.
+- **Aprendido en:** 2026-12-09 (`web/lib/meet-addon.ts`, v0.36.0).

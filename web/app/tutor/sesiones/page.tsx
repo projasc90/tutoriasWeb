@@ -15,6 +15,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { MaterialIcon } from "@/components/material-icon";
 import { JoinSession } from "@/components/sessions/join-session";
+import { WhiteboardSessionButton } from "@/components/whiteboard/whiteboard-session-button";
 import { TutorPageHeader } from "@/components/tutor/tutor-page-header";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
@@ -174,9 +175,19 @@ export default function TutorSessionsPage() {
                             </div>
                           )}
                           {r.status === "Completed" && (
-                            <p className="mt-2 text-label-md text-on-primary-container rounded-lg bg-primary-container p-3">
-                              Sesión completada: el neto ya está en tu monedero.
-                            </p>
+                            <div className="mt-2 flex flex-wrap items-center gap-2">
+                              <p className="min-w-0 flex-1 text-label-md text-on-primary-container rounded-lg bg-primary-container p-3">
+                                Sesión completada: el neto ya está en tu monedero.
+                              </p>
+                              {token && (
+                                <WhiteboardSessionButton
+                                  token={token}
+                                  reservationId={r.id}
+                                  title={`${r.studentName ?? "Estudiante"} · ${formatSlotEsCr(r.startAt)}`}
+                                  compact
+                                />
+                              )}
+                            </div>
                           )}
                           {r.status === "Confirmed" && (
                             <div className="mt-3">

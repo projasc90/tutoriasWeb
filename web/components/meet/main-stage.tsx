@@ -57,6 +57,10 @@ export function MainStageView() {
   const [notice, setNotice] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
+  /** Momento del último guardado correcto. Null mientras la sala siga abierta. */
+  const [savedAt, setSavedAt] = useState<Date | null>(null);
+  const [reopening, setReopening] = useState(false);
+
   const [settings, setSettings] = useState<WhiteboardToolSettings>({
     tool: "pen",
     color: "#3c59d5",
@@ -207,6 +211,10 @@ export function MainStageView() {
   /**
    * Guarda el trabajo. `beforeunload` no es fiable en un iframe, así que el cierre
    * es explícito; el servidor es idempotente por si se pulsa dos veces.
+   *
+   * Tras un guardado correcto el servidor marca la sala como `closed`, así que el
+   * lienzo pasa a **solo lectura**: dejarlo editable convertiría cada trazo en un
+   * `PERMISSION_DENIED` que parece una desconexión (GOTCHA-084).
    */
   const handleSave = useCallback(async () => {
     const token = readSession()?.token;
@@ -225,12 +233,42 @@ export function MainStageView() {
     const result = await finalizeWhiteboardRoom(token, room.roomId, events);
     setSaving(false);
 
+    if (!result.ok) {
+      setNotice(result.error);
+      return;
+    }
+
+    setSavedAt(new Date());
     setNotice(
-      result.ok
-        ? `Pizarra guardada: ${result.data.strokeCount} trazo(s) de ${result.data.eventCount} evento(s).`
-        : result.error,
+      `Pizarra guardada: ${result.data.strokeCount} trazo(s) de ${result.data.eventCount} evento(s).`,
     );
   }, [collectLog, room]);
+
+  /**
+   * Vuelve a abrir la sala después de guardar.
+   *
+   * No hay endpoint nuevo: `EnsureRoomAsync` es idempotente y reescribe el *grant*
+   * como `open`, que es exactamente lo que necesitan las reglas para aceptar
+   * escrituras otra vez.
+   */
+  const handleReopen = useCallback(async () => {
+    const token = readSession()?.token;
+    if (!token || !room) return;
+
+    setReopening(true);
+    setNotice(null);
+
+    const result = await createWhiteboardRoom(token, room.roomId);
+    setReopening(false);
+
+    if (!result.ok) {
+      setNotice(result.error);
+      return;
+    }
+
+    setSavedAt(null);
+    setRoom(result.data);
+  }, [room]);
 
   if (phase.kind === "outside") {
     return (
@@ -285,13 +323,34 @@ export function MainStageView() {
         <button
           type="button"
           onClick={handleSave}
-          disabled={saving}
+          disabled={saving || savedAt !== null}
           className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-label-md font-bold text-on-primary hover:bg-on-primary-fixed-variant disabled:opacity-60 sm:px-4 sm:py-2"
         >
           <MaterialIcon name="save" className="text-[16px]" />
           {saving ? "Guardando…" : "Guardar"}
         </button>
       </div>
+
+      {savedAt && (
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2">
+          <MaterialIcon name="task_alt" className="text-[18px] text-primary" />
+          <p className="min-w-0 flex-1 text-label-md text-on-surface-variant">
+            Sesión guardada a las{" "}
+            <span className="font-numeric text-on-surface">
+              {savedAt.toLocaleTimeString("es-CR", { hour: "2-digit", minute: "2-digit" })}
+            </span>
+            . La pizarra quedó en solo lectura.
+          </p>
+          <button
+            type="button"
+            onClick={handleReopen}
+            disabled={reopening}
+            className="rounded-lg border border-primary px-3 py-1.5 text-label-md font-bold text-primary hover:bg-primary hover:text-on-primary disabled:opacity-60"
+          >
+            {reopening ? "Reabriendo…" : "Reabrir pizarra"}
+          </button>
+        </div>
+      )}
 
       <WhiteboardToolbar
         settings={settings}
@@ -301,7 +360,7 @@ export function MainStageView() {
         onClear={clear}
         canUndo={canUndo}
         canRedo={canRedo}
-        disabled={!room}
+        disabled={!room || savedAt !== null}
       />
 
       <div className="relative min-h-0 flex-1 overflow-hidden">
@@ -311,6 +370,7 @@ export function MainStageView() {
           color={settings.color}
           width={settings.width}
           opacity={settings.opacity}
+          readOnly={savedAt !== null}
           onChunk={handleChunk}
         />
       </div>

@@ -1108,3 +1108,45 @@ Al añadir detalle al 400 aparecieron **dos** fallos distintos superpuestos:
   envía **entero**. La validación de forma va en el receptor, no en la lista de
   campos del emisor.
 - **Aprendido en:** 2026-12-09 (`use-whiteboard.ts`, v0.38.0).
+
+## GOTCHA-084 — Cerrar la sala en el servidor parece «desconectar» en el cliente
+
+- **Contexto:** pizarra de Meet. `WhiteboardRoomService.FinalizeAsync` persiste el log y
+  luego llama a `store.MarkClosedAsync(roomId)`, que escribe
+  `whiteboard_rooms/{roomId}/status = "closed"`.
+- **Síntoma:** al pulsar «Guardar pizarra», la app avisaba «Se perdió la conexión con la
+  pizarra». El usuario entendía que había fallado el guardado, cuando en realidad se
+  había guardado bien.
+- **Causa:** las reglas de RTDB exigen `status == 'open'` para escribir en
+  `events/{seq}`. El cliente **seguía dibujando** después de guardar (nada lo
+  desactivaba), el siguiente trazo recibía `PERMISSION_DENIED` y un `catch` único
+  traducía *cualquier* fallo como problema de red. Un mensaje que miente en la
+  dirección más cara: hace buscar un incidente de infraestructura inexistente.
+- **Solución:** (1) clasificar el rechazo — `permission-denied` significa «la sesión ya
+  se guardó», no «sin conexión»; (2) el lienzo pasa a **solo lectura** tras un cierre
+  correcto; (3) botón **Reabrir pizarra**, que es simplemente volver a llamar a
+  `EnsureRoomAsync` (idempotente: reescribe el grant como `open`).
+- **Regla:** cuando el servidor cambia de estado por una acción del usuario, el cliente
+  debe reflejar ese estado **en la misma transición**. Si el cliente puede seguir
+  emitiendo después de un cierre, el primer rechazo se leerá como avería.
+- **Regla:** un `catch` único sobre un transporte que tiene **varios** modos de fallo
+  (red, permisos, validación) siempre elige el mensaje equivocado para alguno.
+- **Aprendido en:** 2026-12-10 (`use-whiteboard.ts`, `main-stage.tsx`, v0.39.0).
+
+## GOTCHA-085 — Releer un `jsonb` camelCase con el serializador por defecto da todo `null`
+
+- **Contexto:** `GetStoredAsync` materializa `whiteboard_sessions.events_json` en
+  `WhiteboardEventDto[]`.
+- **Síntoma:** la vista previa de la pizarra guardada aparecía **vacía**, sin ningún
+  error. Los objetos se deserializaban, pero con **todas** las propiedades en `null`.
+- **Causa:** el log se escribió en **camelCase** (`seq`, `authorUid`…) y
+  `JsonSerializer.Deserialize` **sin opciones** es *case-sensitive*
+  (`PropertyNameCaseInsensitive = false`). No lanza excepción: los campos simplemente
+  no enlazan. Es el mismo patrón que GOTCHA-078, pero en el sentido de lectura.
+- **Solución:** `new JsonSerializerOptions(JsonSerializerDefaults.Web)` al releer.
+- **Regla:** si un JSON se **escribió** con `JsonSerializerDefaults.Web`, se **lee**
+  con las mismas opciones. El contrato es simétrico y hay que probar los dos sentidos:
+  un test de ida y vuelta lo habría detectado al instante.
+- **Regla:** deserializar no falla cuando los nombres no coinciden; falla en silencio.
+  Un test que solo compruebe «no lanza» no prueba nada — hay que afirmar un valor.
+- **Aprendido en:** 2026-12-10 (`WhiteboardRoomService.GetStoredAsync`, v0.39.0).

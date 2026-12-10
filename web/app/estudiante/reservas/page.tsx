@@ -13,6 +13,7 @@ import { useRouter } from "next/navigation";
 import { MaterialIcon } from "@/components/material-icon";
 import { ReviewDialog } from "@/components/reviews/review-dialog";
 import { JoinSession } from "@/components/sessions/join-session";
+import { WhiteboardSessionButton } from "@/components/whiteboard/whiteboard-session-button";
 import { StarRow } from "@/components/tutor/tutor-rating";
 import { useAuth } from "@/hooks/use-auth";
 import { useMyReservations } from "@/hooks/use-my-reservations";
@@ -194,6 +195,16 @@ export default function StudentReservasPage() {
                         {(r.status === "Confirmed" || r.status === "Completed") && r.meetLink && (
                           <div className="mt-4">
                             <JoinSession reservation={r} />
+                          </div>
+                        )}
+                        {r.status === "Completed" && token && (
+                          <div className="mt-3">
+                            <WhiteboardSessionButton
+                              token={token}
+                              reservationId={r.id}
+                              title={`${r.tutorName} · ${formatSlotEsCr(r.startAt)}`}
+                              compact
+                            />
                           </div>
                         )}
                         <div className="mt-auto flex flex-wrap gap-2 pt-4">

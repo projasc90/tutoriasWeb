@@ -33,6 +33,9 @@ public static class WhiteboardErrors
 
     /// <summary>El log excede el tamaño que acepta una petición en Vercel (4.5 MB).</summary>
     public const string EventsTooLarge = "WHITEBOARD_EVENTS_TOO_LARGE";
+
+    /// <summary>La sesión existe pero nunca se guardó: no hay pizarra que mostrar.</summary>
+    public const string SessionNotSaved = "WHITEBOARD_SESSION_NOT_SAVED";
 }
 
 /// <summary>Resultado de abrir/consultar una sala.</summary>
@@ -59,6 +62,18 @@ public record WhiteboardSessionResult(
     public static WhiteboardSessionResult Ok(WhiteboardSessionDto value) => new(true, value);
     public static WhiteboardSessionResult NotFound() => new(false, ErrorCode: WhiteboardErrors.RoomNotFound, IsNotFound: true);
     public static WhiteboardSessionResult Invalid(string code) => new(false, ErrorCode: code);
+}
+
+/// <summary>Resultado de leer una pizarra ya guardada.</summary>
+public record StoredWhiteboardResult(
+    bool IsSuccess,
+    WhiteboardSessionDetailDto? Value = null,
+    string? ErrorCode = null,
+    bool IsNotFound = false)
+{
+    public static StoredWhiteboardResult Ok(WhiteboardSessionDetailDto value) => new(true, value);
+    public static StoredWhiteboardResult NotFound() => new(false, ErrorCode: WhiteboardErrors.RoomNotFound, IsNotFound: true);
+    public static StoredWhiteboardResult Invalid(string code) => new(false, ErrorCode: code);
 }
 
 /// <summary>
@@ -102,6 +117,18 @@ public class WhiteboardRoomService(
     /// <summary>Margen bajo el límite de 4.5 MB por petición de Vercel.</summary>
     public const int MaxPayloadBytes = 4_000_000;
 
+    /// <summary>
+    /// Opciones para releer el log persistido.
+    ///
+    /// `JsonSerializerDefaults.Web` es obligatorio, no un detalle: el log se escribió
+    /// desde el cliente en **camelCase** y el deserializador por defecto es
+    /// *case-sensitive* (`PropertyNameCaseInsensitive = false`). Sin esto, cada
+    /// evento vuelve con las propiedades en `null` y **sin lanzar excepción**, así que
+    /// la vista previa mostraría un lienzo vacío sin ningún error.
+    /// </summary>
+    private static readonly JsonSerializerOptions WebJsonOptions =
+        new(JsonSerializerDefaults.Web);
+
     public bool IsConfigured => store.IsConfigured;
 
     /// <summary>URL pública de la base (diagnóstico). Null si está apagada.</summary>
@@ -126,6 +153,57 @@ public class WhiteboardRoomService(
     /// desde el cron de mantenimiento; sin esto el nodo crece indefinidamente.
     /// </summary>
     public Task<int> PurgeExpiredRoomsAsync(CancellationToken ct) => store.PurgeExpiredAsync(ct);
+
+    /// <summary>
+    /// Devuelve la pizarra **ya guardada** de una reserva, con su log completo, para
+    /// verla y descargarla desde el historial de sesiones.
+    ///
+    /// No reutiliza `EnsureRoomAsync` a propósito: aquel **reabre** la sala (escribe
+    /// el *grant* y devuelve la URL del transporte), que es justo lo contrario de lo
+    /// que se quiere al consultar una sesión pasada.
+    ///
+    /// La autorización es la misma que en el resto del módulo: si el usuario no es
+    /// partícipe de la reserva, **404** y no 403 (GOTCHA-034: un 403 confirmaría que
+    /// la reserva existe).
+    /// </summary>
+    public async Task<StoredWhiteboardResult> GetStoredAsync(
+        Guid userId, Guid reservationId, CancellationToken ct)
+    {
+        var reservation = await reservations.GetByIdAsync(reservationId, ct);
+        if (reservation is null || !IsParticipant(reservation, userId))
+            return StoredWhiteboardResult.NotFound();
+
+        var session = await sessions.GetByRoomAsync(reservationId.ToString("N"), ct);
+        if (session is null)
+            return StoredWhiteboardResult.Invalid(WhiteboardErrors.SessionNotSaved);
+
+        IReadOnlyList<WhiteboardEventDto> events;
+        try
+        {
+            // **Con `JsonSerializerDefaults.Web`, no con las opciones por defecto.**
+            // El log se guardó desde el cliente en camelCase (`seq`, `authorUid`…) y
+            // el deserializador por defecto es *case-sensitive*: devolvería los
+            // objetos con todas las propiedades en `null` sin lanzar ninguna
+            // excepción. Es el mismo patrón que GOTCHA-078 (un sentido se prueba y el
+            // otro no).
+            events = JsonSerializer.Deserialize<List<WhiteboardEventDto>>(
+                         session.EventsJson, WebJsonOptions)
+                     ?? [];
+        }
+        catch (JsonException)
+        {
+            events = [];
+        }
+
+        return StoredWhiteboardResult.Ok(new WhiteboardSessionDetailDto(
+            session.Id,
+            session.ReservationId,
+            session.RoomId,
+            session.ClosedAt,
+            session.StrokeCount,
+            session.EventCount,
+            events));
+    }
 
     /// <summary>
     /// Abre (o recupera) la sala de una reserva. Idempotente: el main stage lo llama

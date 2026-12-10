@@ -98,3 +98,19 @@ public sealed record WhiteboardSessionDto(
     DateTime ClosedAt,
     int StrokeCount,
     int EventCount);
+
+/// <summary>
+/// Sesión guardada **con su log**, para verla y descargarla desde el historial.
+///
+/// Es un DTO aparte de <see cref="WhiteboardSessionDto"/> a propósito: el de
+/// `finalize` lo devuelve el servidor al cerrar y no necesita reenviar 4 MB de
+/// eventos al cliente que acaba de enviarlos.
+/// </summary>
+public sealed record WhiteboardSessionDetailDto(
+    Guid Id,
+    Guid ReservationId,
+    string RoomId,
+    DateTime ClosedAt,
+    int StrokeCount,
+    int EventCount,
+    IReadOnlyList<WhiteboardEventDto> Events);

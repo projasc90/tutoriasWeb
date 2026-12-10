@@ -110,6 +110,28 @@ public class WhiteboardController(WhiteboardRoomService service) : ControllerBas
     }
 
     /// <summary>
+    /// Devuelve la pizarra **guardada** de una reserva, con su log completo.
+    ///
+    /// Es el endpoint del historial (panel del estudiante y del tutor), no del
+    /// add-on: **no reabre** la sala. Quien no es partícipe recibe 404, nunca 403
+    /// (GOTCHA-034). Si la sesión nunca se guardó, 404 con
+    /// `WHITEBOARD_SESSION_NOT_SAVED` para que la UI lo explique.
+    /// </summary>
+    [HttpGet("api/whiteboard/sessions/{reservationId:guid}")]
+    public async Task<ActionResult<WhiteboardSessionDetailDto>> GetStored(
+        Guid reservationId, CancellationToken ct)
+    {
+        var result = await service.GetStoredAsync(GetUserId(), reservationId, ct);
+
+        // Los dos «no hay nada que ver» son 404: no ser partícipe (que no se debe
+        // distinguir de «no existe») y no haber guardado nunca.
+        if (!result.IsSuccess)
+            return NotFound(new { error = result.ErrorCode });
+
+        return Ok(result.Value);
+    }
+
+    /// <summary>
     /// Diagnóstico del transporte (solo Admin). Devuelve dónde falla la cadena
     /// service account → OAuth → escritura, en vez de un `STORE_UNAVAILABLE` mudo.
     /// No expone secretos: solo un código corto por paso.

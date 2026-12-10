@@ -254,6 +254,114 @@ public class WhiteboardRoomServiceTests
         Assert.Equal(7, await CreateService().PurgeExpiredRoomsAsync(CancellationToken.None));
     }
 
+    // ── Consulta del historial (pizarra guardada) ─────────────────────
+
+    private static WhiteboardSession StoredSession(Reservation reservation, string eventsJson) => new()
+    {
+        Id = Guid.NewGuid(),
+        ReservationId = reservation.Id,
+        RoomId = reservation.Id.ToString("N"),
+        ClosedAt = DateTime.UtcNow.AddHours(-1),
+        StrokeCount = 2,
+        EventCount = 3,
+        EventsJson = eventsJson,
+        ClosedByUserId = StudentId,
+    };
+
+    [Fact]
+    public async Task GetStored_del_estudiante_devuelve_el_log_guardado()
+    {
+        var reservation = CreateReservation();
+        Arrange(reservation);
+
+        _sessions.GetByRoomAsync(reservation.Id.ToString("N"), Arg.Any<CancellationToken>())
+            .Returns(StoredSession(reservation,
+                $$"""
+                [
+                  {"seq":"0000000001000-0001","type":"stroke","authorUid":"{{StudentUid}}"},
+                  {"seq":"0000000001001-0002","type":"hide","authorUid":"{{StudentUid}}"},
+                  {"seq":"0000000001002-0003","type":"stroke","authorUid":"{{TutorUid}}"}
+                ]
+                """));
+
+        var result = await CreateService()
+            .GetStoredAsync(StudentId, reservation.Id, CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(2, result.Value!.StrokeCount);
+        Assert.Equal(3, result.Value.Events.Count);
+        // Los tipos nuevos viajan tal cual: el servidor no los interpreta.
+        Assert.Equal("hide", result.Value.Events[1].Type);
+    }
+
+    [Fact]
+    public async Task GetStored_del_tutor_devuelve_el_log_guardado()
+    {
+        var reservation = CreateReservation();
+        Arrange(reservation);
+
+        _sessions.GetByRoomAsync(reservation.Id.ToString("N"), Arg.Any<CancellationToken>())
+            .Returns(StoredSession(reservation,
+                $$"""[{"seq":"0000000001000-0001","type":"stroke","authorUid":"{{StudentUid}}"}]"""));
+
+        var result = await CreateService()
+            .GetStoredAsync(TutorUserId, reservation.Id, CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Single(result.Value!.Events);
+    }
+
+    [Fact]
+    public async Task GetStored_de_un_tercero_devuelve_404_sin_leer_la_sesion()
+    {
+        var reservation = CreateReservation();
+        Arrange(reservation);
+
+        var result = await CreateService()
+            .GetStoredAsync(Guid.NewGuid(), reservation.Id, CancellationToken.None);
+
+        Assert.True(result.IsNotFound);
+        // Ni siquiera se consulta la tabla: no hay fila que pueda filtrarse.
+        await _sessions.DidNotReceive().GetByRoomAsync(
+            Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task GetStored_sin_cierre_guardado_devuelve_el_codigo_propio()
+    {
+        var reservation = CreateReservation();
+        Arrange(reservation);
+
+        _sessions.GetByRoomAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns((WhiteboardSession?)null);
+
+        var result = await CreateService()
+            .GetStoredAsync(StudentId, reservation.Id, CancellationToken.None);
+
+        Assert.False(result.IsSuccess);
+        Assert.False(result.IsNotFound);
+        Assert.Equal(WhiteboardErrors.SessionNotSaved, result.ErrorCode);
+    }
+
+    [Fact]
+    public async Task GetStored_con_json_corrupto_devuelve_la_sesion_sin_eventos()
+    {
+        // Un log ilegible no debe tumbar la consulta: la UI puede avisar de que la
+        // pizarra se guardó pero no se puede mostrar.
+        var reservation = CreateReservation();
+        Arrange(reservation);
+
+        _sessions.GetByRoomAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(StoredSession(reservation, "{ esto no es un array }"));
+
+        var result = await CreateService()
+            .GetStoredAsync(StudentId, reservation.Id, CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Empty(result.Value!.Events);
+        Assert.Equal(2, result.Value.StrokeCount);
+    }
+
     private static List<WhiteboardEventDto> ValidEvents(int strokes = 3) =>
         [.. Enumerable.Range(0, strokes).Select(i => new WhiteboardEventDto(
             $"{1_000 + i:D13}-{StudentUid}",

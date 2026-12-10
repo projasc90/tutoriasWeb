@@ -51,6 +51,7 @@ export function WhiteboardCanvas({
   color,
   width,
   opacity,
+  readOnly = false,
   onChunk,
 }: {
   chunks: Chunk[];
@@ -58,6 +59,14 @@ export function WhiteboardCanvas({
   color: string;
   width: number;
   opacity: number;
+  /**
+   * Solo lectura: el lienzo pinta la escena pero no captura el puntero.
+   *
+   * Se activa tras guardar: el servidor marca la sala como `closed` y las reglas
+   * rechazan las escrituras, así que permitir dibujar convierte cada trazo en un
+   * `PERMISSION_DENIED` que parece una desconexión.
+   */
+  readOnly?: boolean;
   onChunk: (payload: {
     type: "stroke" | "hide";
     strokeId?: string;
@@ -213,6 +222,8 @@ export function WhiteboardCanvas({
   // ── Captura del puntero ───────────────────────────────────────────
   const handlePointerDown = useCallback(
     (event: React.PointerEvent<HTMLCanvasElement>) => {
+      if (readOnly) return;
+
       event.currentTarget.setPointerCapture(event.pointerId);
       drawing.current = true;
 
@@ -237,7 +248,7 @@ export function WhiteboardCanvas({
       pendingPoints.current = [point];
       paint();
     },
-    [color, eraseAt, normalizedPoint, opacity, paint, tool, width],
+    [color, eraseAt, normalizedPoint, opacity, paint, readOnly, tool, width],
   );
 
   const handlePointerMove = useCallback(
@@ -298,13 +309,17 @@ export function WhiteboardCanvas({
       onPointerUp={finishStroke}
       onPointerCancel={finishStroke}
       onPointerLeave={finishStroke}
-      aria-label="Lienzo colaborativo de la sesión"
+      aria-label={
+        readOnly
+          ? "Lienzo colaborativo de la sesión, en solo lectura"
+          : "Lienzo colaborativo de la sesión"
+      }
       role="img"
       // `absolute inset-0` + `block`: el canvas se ciñe exactamente al contenedor
       // relativo del main stage. Como elemento inline, además, deja un hueco de
       // línea (~4 px) debajo que basta para provocar scroll en un marco ajustado.
       className={`absolute inset-0 block h-full w-full touch-none rounded-xl border border-outline-variant ${
-        tool === "eraser" ? "cursor-cell" : "cursor-crosshair"
+        readOnly ? "cursor-default" : tool === "eraser" ? "cursor-cell" : "cursor-crosshair"
       }`}
       // Fondo de puntos en CSS: no ensucia el bitmap (que algún día se exportará a
       // PDF) y no hay que repintarlo en cada fotograma.

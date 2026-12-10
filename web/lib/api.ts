@@ -194,6 +194,16 @@ export type WhiteboardSession = {
   eventCount: number;
 };
 
+/**
+ * Pizarra guardada **con su log**, para verla y descargarla desde el historial.
+ *
+ * Es un tipo aparte de `WhiteboardSession` porque el de `finalize` no reenvía los
+ * eventos (el cliente acaba de enviarlos) y este sí.
+ */
+export type WhiteboardStoredSession = WhiteboardSession & {
+  events: WhiteboardEvent[];
+};
+
 export type TutorSearchParams = {
   query?: string;
   institution?: string;
@@ -2743,6 +2753,8 @@ function describeWhiteboardError(code: string | null, status: number): string {
       return "El registro del lienzo llegó desordenado; se guardará lo que ya está en la sala.";
     case "WHITEBOARD_INVALID_REQUEST":
       return "El servidor no entendió la petición de la pizarra.";
+    case "WHITEBOARD_SESSION_NOT_SAVED":
+      return "Esta sesión no tiene una pizarra guardada.";
     default:
       return status === 401
         ? "Tu sesión expiró. Vuelve a iniciar sesión."
@@ -2824,6 +2836,33 @@ export async function finalizeWhiteboardRoom(
     }
 
     return { ok: true, data: (await res.json()) as WhiteboardSession };
+  } catch {
+    return { ok: false, error: "No se pudo conectar con el servidor" };
+  }
+}
+
+/**
+ * GET /api/whiteboard/sessions/{reservationId} — pizarra **ya guardada** de una
+ * sesión pasada, con su log completo.
+ *
+ * No confundir con `createWhiteboardRoom`, que **reabre** la sala del transporte.
+ * Este solo lee lo persistido.
+ */
+export async function getStoredWhiteboard(
+  token: string,
+  reservationId: string,
+): Promise<ApiResult<WhiteboardStoredSession>> {
+  try {
+    const res = await fetch(`${BASE_URL}/api/whiteboard/sessions/${reservationId}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+
+    if (!res.ok) {
+      const body = (await res.json().catch(() => ({}))) as { error?: string };
+      return { ok: false, error: describeWhiteboardError(body.error ?? null, res.status) };
+    }
+
+    return { ok: true, data: (await res.json()) as WhiteboardStoredSession };
   } catch {
     return { ok: false, error: "No se pudo conectar con el servidor" };
   }

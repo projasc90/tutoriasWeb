@@ -34,6 +34,28 @@ export type { Chunk } from "@/lib/whiteboard-scene";
 export const FLUSH_MS = 100;
 
 /**
+ * Traduce un rechazo de RTDB a un mensaje que diga la verdad.
+ *
+ * **Por qué no basta un `catch` único:** al guardar, el API marca la sala como
+ * `closed` y las reglas empiezan a rechazar escrituras con `PERMISSION_DENIED`. El
+ * cliente, que sigue con el lienzo activo, recibía ese rechazo y lo contaba como «se
+ * perdió la conexión» — un mensaje falso (la sesión ya estaba guardada) y que hacía
+ * pensar en un problema de red que no existe.
+ */
+function describeSendError(error: unknown): string {
+  const code =
+    typeof error === "object" && error !== null && "code" in error
+      ? String((error as { code: unknown }).code)
+      : "";
+
+  if (code.includes("permission-denied") || code.includes("PERMISSION_DENIED")) {
+    return "La sesión ya se guardó y la pizarra quedó cerrada. Usa «Reabrir pizarra» para seguir dibujando.";
+  }
+
+  return "Se perdió la conexión con la pizarra. Al guardar se intentará recuperar la sala.";
+}
+
+/**
  * Campos que viajan en un evento. `targetIds` es lo que usan `hide` y `show`
  * (goma y deshacer); `strokeId` identifica el trazo al que pertenece un tramo.
  */
@@ -131,8 +153,8 @@ export function useWhiteboard(
             ? { targetIds: chunk.targetIds }
             : {}),
         });
-      } catch {
-        setError("Se perdió la conexión con la pizarra. Al guardar se intentará recuperar la sala.");
+      } catch (thrown) {
+        setError(describeSendError(thrown));
         return false;
       }
 
@@ -187,10 +209,18 @@ export function useWhiteboard(
     return [...unique.values()].sort(bySeq);
   }, [db, room]);
 
-  const clear = useCallback(() => {
-    void send({ type: "clear" });
+  /**
+   * Limpia el lienzo **solo si el evento se escribió**. Antes vaciaba el estado local
+   * sin mirar el resultado: con la sala ya cerrada, el lienzo se vaciaba para uno y
+   * no para el otro, y encima sin ningún aviso.
+   */
+  const clear = useCallback(async () => {
+    const written = await send({ type: "clear" });
+    if (!written) return;
+
     setChunks([]);
     seen.current.clear();
   }, [send]);
+
   return { chunks, send, clear, collectLog, error };
 }

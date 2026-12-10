@@ -10,6 +10,38 @@ maxLines: 90
 Changelog por versión. Clasificación permitida: `feat`, `fix`, `refactor`, `db`, `test`, `docs`.
 > Solo las **4 versiones más recientes**; el histórico (≤ v0.31.0) vive en `.ai/archive/version-changes-historico.md`.
 
+## v0.39.0 — 2026-12-10
+
+- **fix(pizarra):** «al guardar la pizarra se desconecta». **No era la red.** Al
+  guardar, `FinalizeAsync` marca la sala como `closed` y las reglas de RTDB empiezan a
+  rechazar escrituras (`status == 'open'`); el lienzo seguía activo, así que el
+  siguiente trazo devolvía `PERMISSION_DENIED` y un `catch` único lo traducía como «se
+  perdió la conexión» — mensaje falso, porque la sesión ya estaba guardada.
+  Ahora `describeSendError` distingue permiso de transporte, el lienzo pasa a solo
+  lectura (`readOnly`) y aparece **«Reabrir pizarra»**: reabrir es volver a llamar a
+  `createWhiteboardRoom`, que reescribe el grant como `open` y ya era idempotente.
+  **GOTCHA-084.**
+- **feat(pizarra):** la pizarra guardada se puede **ver y descargar** desde el
+  historial de sesiones. `GET /api/whiteboard/sessions/{reservationId}` →
+  `WhiteboardSessionDetailDto` (metadatos + `Events[]`). Participante o **404**
+  (GOTCHA-034); sin cierre guardado → 404 `WHITEBOARD_SESSION_NOT_SAVED`. **No**
+  reutiliza `EnsureRoomAsync`: aquel *reabre* la sala, que es lo contrario.
+- **feat(web):** `components/whiteboard/{whiteboard-session-button,whiteboard-dialog,
+  whiteboard-preview}.tsx`. La vista previa pinta con `buildScene` + `renderScene`
+  —el mismo motor del lienzo, cero duplicación— y descarga **PNG** con `toBlob` a 2×
+  DPR. Entradas en `/estudiante/reservas` y `/tutor/sesiones` para sesiones
+  `Completed`; van **fuera** de `JoinSession` porque esa tarjeta solo se pinta con
+  `meetLink` y con Calendar deshabilitado casi nunca existe.
+- **fix(api):** el log persistido se releía con el `JsonSerializer` por defecto, que es
+  *case-sensitive*: el JSON está en camelCase, así que **todos los campos volvían
+  `null` sin lanzar excepción** y la vista previa habría salido vacía. Ahora usa
+  `JsonSerializerDefaults.Web`. Lo detectó el test, no el build.
+- **test(api):** 5 casos de `GetStoredAsync`: estudiante, tutor, tercero (404 sin
+  tocar la tabla), sesión sin guardar y JSON corrupto (devuelve la sesión sin eventos,
+  no revienta).
+- Validado: `dotnet test` **511/511** (8 omitidos) · `tsc` limpio · lint 0 errores
+  (8 warnings previos) · `next build` OK.
+
 ## v0.38.1 — 2026-12-09
 
 - **fix(pizarra):** el lienzo **acoplado al alto de la ventana de Meet**, sin scroll.

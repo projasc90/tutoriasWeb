@@ -1041,3 +1041,44 @@ Al añadir detalle al 400 aparecieron **dos** fallos distintos superpuestos:
   funciona el dibujo» y no como «no se está sincronizando».
 - **Aprendido en:** 2026-12-09 (`web/lib/firebase.ts`, `main-stage.tsx`,
   `use-whiteboard.ts`, `whiteboard-canvas.tsx`, v0.37.1).
+
+## GOTCHA-081 — Un canvas incremental no admite goma, deshacer ni resize
+
+- **Contexto:** pizarra de Meet. El lienzo pintaba cada trozo **una sola vez** y lo
+  anotaba en un `Set` para no repetirlo.
+- **Síntoma:** al pedir goma y deshacer, no había forma de implementarlas; y al
+  redimensionar la ventana el trazo se deformaba (el canvas tenía `width={1600}
+  height={900}` fijos y el CSS lo estiraba).
+- **Causa:** el canvas era el **almacén** del dibujo, no su proyección. Sin fuente de
+  verdad no se puede despintar (goma), ni deshacer, ni repintar al cambiar el tamaño.
+- **Solución:** **modelo de escena** (`web/lib/whiteboard-scene.ts`).
+  `buildScene(log)` → objetos con flag `hidden`; `renderScene` limpia y dibuja. El log
+  append-only es la única fuente de verdad y goma/deshacer son operaciones
+  **aditivas** (`hide`/`show`), así convergen entre pares sin estado mutable.
+- **Regla:** si el lienzo debe soportar goma, deshacer o cambio de tamaño, el bitmap
+  es una **proyección**, nunca el estado. Pintado incremental solo vale para un
+  lienzo de una sola pasada y sin edición.
+- **Regla:** al acoplar el canvas al contenedor, el *backing store* va a
+  `tamaño CSS × devicePixelRatio` y el contexto se escala con `setTransform`. Cambiar
+  `canvas.width` borra el contenido **y reinicia la transformación**: hay que
+  reaplicarla y repintar en cada resize.
+- **Regla:** limpiar y dibujar son operaciones distintas. Con dos capas (escena +
+  trazo en curso), una función que limpia dentro borra la capa anterior.
+- **Aprendido en:** 2026-12-09 (`whiteboard-scene.ts`, `whiteboard-canvas.tsx`,
+  `whiteboard-toolbar.tsx`, v0.38.0).
+
+## GOTCHA-082 — La whitelist de campos en un evento descarta datos en silencio
+
+- **Contexto:** `useWhiteboard.send()` enviaba a RTDB enumerando manualmente
+  `strokeId`, `color`, `width` y `points`.
+- **Síntoma (latente):** al añadir `opacity` y `targetIds` (goma, deshacer), el evento
+  llegaba al otro participante **sin esos campos**: el trazo se dibujaba con opacidad
+  por defecto y la goma no hacía nada en el par. Ningún error.
+- **Causa:** la lista cerrada de campos convierte cada campo nuevo en un olvido
+  silencioso en un punto del código que no se toca al añadir la funcionalidad.
+- **Solución:** serializar el payload completo con spreads condicionales por campo
+  opcional, no una whitelist.
+- **Regla:** si un objeto se transporta a un sistema sin esquema (RTDB, JSONB), se
+  envía **entero**. La validación de forma va en el receptor, no en la lista de
+  campos del emisor.
+- **Aprendido en:** 2026-12-09 (`use-whiteboard.ts`, v0.38.0).

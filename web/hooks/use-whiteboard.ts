@@ -26,28 +26,25 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { get, onChildAdded, ref, set } from "firebase/database";
 import type { Database } from "firebase/database";
 import type { WhiteboardEvent, WhiteboardRoom } from "@/lib/api";
+import type { Chunk } from "@/lib/whiteboard-scene";
 
-/** Evento tal como vive en el nodo `events` (incluye `at`, que el API no guarda). */
-export type Chunk = {
-  seq: string;
-  type: "stroke" | "clear";
-  authorUid: string;
-  at: number;
-  strokeId?: string;
-  color?: string;
-  width?: number;
-  points?: [number, number][];
-};
+export type { Chunk } from "@/lib/whiteboard-scene";
 
 /** Intervalo de volcado: 10 eventos/s por cliente, dentro del techo de la skill. */
 export const FLUSH_MS = 100;
 
+/**
+ * Campos que viajan en un evento. `targetIds` es lo que usan `hide` y `show`
+ * (goma y deshacer); `strokeId` identifica el trazo al que pertenece un tramo.
+ */
 export type WhiteboardSendPayload = {
-  type: "stroke" | "clear";
+  type: Chunk["type"];
   strokeId?: string;
   color?: string;
   width?: number;
+  opacity?: number;
   points?: [number, number][];
+  targetIds?: string[];
 };
 
 export function useWhiteboard(
@@ -118,6 +115,9 @@ export function useWhiteboard(
       logRef.current.push(chunk);
 
       try {
+        // Se serializa el payload **completo** en lugar de enumerar campos: con una
+        // whitelist, cualquier campo nuevo (`opacity`, `targetIds`) se descartaba en
+        // silencio y el otro participante recibía un evento incompleto.
         await set(ref(db, `${room.rtdbPath}/events/${chunk.seq}`), {
           type: chunk.type,
           authorUid: chunk.authorUid,
@@ -125,7 +125,11 @@ export function useWhiteboard(
           ...(chunk.strokeId ? { strokeId: chunk.strokeId } : {}),
           ...(chunk.color ? { color: chunk.color } : {}),
           ...(chunk.width ? { width: chunk.width } : {}),
+          ...(chunk.opacity !== undefined ? { opacity: chunk.opacity } : {}),
           ...(chunk.points ? { points: chunk.points } : {}),
+          ...(chunk.targetIds && chunk.targetIds.length > 0
+            ? { targetIds: chunk.targetIds }
+            : {}),
         });
       } catch {
         setError("Se perdió la conexión con la pizarra. Al guardar se intentará recuperar la sala.");
@@ -151,7 +155,11 @@ export function useWhiteboard(
         ...(chunk.strokeId ? { strokeId: chunk.strokeId } : {}),
         ...(chunk.color ? { color: chunk.color } : {}),
         ...(chunk.width ? { width: chunk.width } : {}),
+        ...(chunk.opacity !== undefined ? { opacity: chunk.opacity } : {}),
         ...(chunk.points ? { points: chunk.points } : {}),
+        ...(chunk.targetIds && chunk.targetIds.length > 0
+          ? { targetIds: chunk.targetIds }
+          : {}),
       },
     });
 

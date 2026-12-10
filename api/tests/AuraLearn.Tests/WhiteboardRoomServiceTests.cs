@@ -260,6 +260,42 @@ public class WhiteboardRoomServiceTests
             "stroke",
             StudentUid))];
 
+    /// <summary>
+    /// La goma y deshacer/rehacer viajan como `hide`/`show` sobre trazos ya existentes.
+    /// El servidor los trata como opacos: el log es un historial reproducible y el
+    /// payload es libre.
+    ///
+    /// Este test es un **blindaje**: si algún día se endurece `type` a un enum cerrado,
+    /// la goma deja de poder guardarse y el síntoma aparecería solo al cerrar la
+    /// sesión, no al dibujar.
+    /// </summary>
+    [Fact]
+    public async Task Finalize_acepta_goma_y_deshacer_como_eventos()
+    {
+        var reservation = CreateReservation();
+        Arrange(reservation);
+
+        var events = new List<WhiteboardEventDto>
+        {
+            new($"{1_000:D13}-{StudentUid}", "stroke", StudentUid),
+            new($"{1_001:D13}-{StudentUid}", "hide", StudentUid),
+            new($"{1_002:D13}-{StudentUid}", "show", StudentUid),
+            new($"{1_003:D13}-{TutorUid}", "hide", TutorUid),
+            new($"{1_004:D13}-{StudentUid}", "clear", StudentUid),
+        };
+
+        var result = await CreateService().FinalizeAsync(
+            StudentId,
+            reservation.Id.ToString("N"),
+            new FinalizeWhiteboardRequest(events),
+            CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        // Solo el trazo cuenta como trazo: las operaciones no inflan el contador.
+        Assert.Equal(1, result.Value!.StrokeCount);
+        Assert.Equal(5, result.Value.EventCount);
+    }
+
     [Fact]
     public async Task Finalize_guarda_la_sesion_y_marca_la_sala_cerrada()
     {

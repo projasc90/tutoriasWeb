@@ -10,6 +10,38 @@ maxLines: 90
 Changelog por versión. Clasificación permitida: `feat`, `fix`, `refactor`, `db`, `test`, `docs`.
 > Solo las **4 versiones más recientes**; el histórico (≤ v0.31.0) vive en `.ai/archive/version-changes-historico.md`.
 
+## v0.38.0 — 2026-12-09
+
+- **feat(pizarra):** **modelo de escena** (`web/lib/whiteboard-scene.ts`). El canvas
+  pintaba de forma incremental (cada trozo una vez, anotado en un `Set`), lo que hacía
+  imposibles la goma, deshacer y el repintado al redimensionar. Ahora
+  `buildScene(chunks)` pliega el log en objetos con flag `hidden` y el canvas es una
+  **proyección** de esa escena. Goma y deshacer son operaciones **aditivas**
+  (`hide`/`show`), así que convergen entre participantes sin estado mutable compartido.
+- **fix(pizarra):** el lienzo **se acopla al tamaño del contenedor**. Tenía
+  `width={1600} height={900}` fijos y el CSS lo estiraba, así que cualquier ventana
+  que no fuera 16:9 deformaba el trazo. Ahora `ResizeObserver` + *backing store* a
+  `tamaño CSS × devicePixelRatio` con `setTransform`, que además deja el trazo nítido
+  en pantallas retina.
+- **feat(pizarra):** goma colaborativa (borra también lo del otro participante),
+  deshacer/rehacer sobre los trazos propios, 6 colores, grosor 1-20 y opacidad
+  10-100 %. Fondo de puntos en CSS (`radial-gradient`), fuera del bitmap.
+- **feat(pizarra):** el contador pasa de «N evento(s)» a «N trazo(s)» visibles
+  descontando los ocultos, que es lo que significa algo para el tutor.
+- **fix(pizarra):** `send()` ya **no** enumera campos con whitelist: con la lista
+  cerrada, `opacity` y `targetIds` se descartaban en silencio y el otro participante
+  recibía eventos incompletos.
+- **fix(pizarra):** un toque sin arrastre no se enviaba (el primer punto quedaba fuera
+  de la cola de volcado): se veía en local pero nunca llegaba al par ni al log.
+- **fix(pizarra):** el trazo en curso se pinta en una segunda capa con `drawStrokes`;
+  llamar dos veces a `renderScene` borraba la escena confirmada.
+- **test(api):** `hide`/`show`/`clear` pasan `ValidateEvents` y solo `stroke` cuenta
+  para `StrokeCount`. Blindaje por si se endurece `type` a un enum cerrado.
+- **Sin cambios en `api/` ni en las reglas de RTDB**: el `.validate` no restringe
+  campos extra, así que los tipos nuevos pasan sin redesplegar `firebase/`.
+- Validado: `dotnet test` **506/506** (8 omitidos) · `tsc` limpio · lint 0 errores
+  (8 warnings previos) · `next build` OK.
+
 ## v0.37.1 — 2026-12-09
 
 - **fix(pizarra):** el lienzo se abría pero **no se podía dibujar**, sin ningún error

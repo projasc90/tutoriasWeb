@@ -10,10 +10,15 @@
  * el panel) se hace el login aquí, como red de seguridad.
  */
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { MaterialIcon } from "@/components/material-icon";
 import { WhiteboardCanvas } from "@/components/meet/whiteboard-canvas";
+import {
+  WhiteboardToolbar,
+  type WhiteboardToolSettings,
+} from "@/components/meet/whiteboard-toolbar";
 import { useWhiteboard } from "@/hooks/use-whiteboard";
+import { buildScene, visibleStrokes } from "@/lib/whiteboard-scene";
 import { readSession, saveSession, toSession } from "@/lib/auth";
 import { getMeetAddonProjectNumber, getSiteUrl } from "@/lib/env";
 import {
@@ -52,7 +57,81 @@ export function MainStageView() {
   const [notice, setNotice] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
+  const [settings, setSettings] = useState<WhiteboardToolSettings>({
+    tool: "pen",
+    color: "#3c59d5",
+    width: 3,
+    opacity: 1,
+  });
+
   const { chunks, send, clear, collectLog, error } = useWhiteboard(db, room, uid);
+
+  const scene = useMemo(() => buildScene(chunks), [chunks]);
+  const visibleCount = useMemo(() => visibleStrokes(scene).length, [scene]);
+
+  const hiddenIds = useMemo(
+    () => new Set(scene.filter((stroke) => stroke.hidden).map((stroke) => stroke.id)),
+    [scene],
+  );
+
+  /**
+   * Ids de los trazos **propios**, en orden de creación.
+   *
+   * Deshacer actúa sobre lo que uno mismo dibujó: si incluyera los trazos del otro
+   * participante, un «deshacer» podría borrarle el trabajo sin que lo esperara.
+   */
+  const ownStrokeIds = useMemo(() => {
+    if (!uid) return [];
+
+    const ids: string[] = [];
+    const seen = new Set<string>();
+
+    for (const chunk of chunks) {
+      if (chunk.type !== "stroke" || chunk.authorUid !== uid || !chunk.strokeId) continue;
+      if (seen.has(chunk.strokeId)) continue;
+      seen.add(chunk.strokeId);
+      ids.push(chunk.strokeId);
+    }
+
+    return ids;
+  }, [chunks, uid]);
+
+  /** Pila de trazos propios que se rehicieron. Se vacía al dibujar algo nuevo. */
+  // Es estado, no `useRef`: `canRedo` se pinta y un ref no dispara re-render.
+  const [redoStack, setRedoStack] = useState<string[]>([]);
+
+  const handleChange = useCallback((next: Partial<WhiteboardToolSettings>) => {
+    setSettings((previous) => ({ ...previous, ...next }));
+  }, []);
+
+  const handleUndo = useCallback(() => {
+    // El último trazo propio que sigue visible.
+    const target = [...ownStrokeIds].reverse().find((id) => !hiddenIds.has(id));
+    if (!target) return;
+
+    setRedoStack((previous) => [...previous, target]);
+    void send({ type: "hide", targetIds: [target] });
+  }, [hiddenIds, ownStrokeIds, send]);
+
+  const handleRedo = useCallback(() => {
+    const target = redoStack[redoStack.length - 1];
+    if (!target) return;
+
+    setRedoStack((previous) => previous.slice(0, -1));
+    void send({ type: "show", targetIds: [target] });
+  }, [redoStack, send]);
+
+  /** Trazo nuevo → lo rehecho ya no tiene sentido (historial lineal). */
+  const handleChunk = useCallback(
+    (payload: Parameters<typeof send>[0]) => {
+      if (payload.type === "stroke") setRedoStack([]);
+      void send(payload);
+    },
+    [send],
+  );
+
+  const canUndo = ownStrokeIds.some((id) => !hiddenIds.has(id));
+  const canRedo = redoStack.length > 0;
 
   useEffect(() => {
     // Sin número de proyecto el estado inicial ya explica el problema.
@@ -188,7 +267,7 @@ export function MainStageView() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="flex items-center gap-2 text-label-md text-on-surface-variant">
           <MaterialIcon name="draw" className="text-primary" />
-          {chunks.length} evento(s) en el lienzo
+          {visibleCount} trazo(s) en el lienzo
           <span className="text-outline">·</span>
           <a
             href={getSiteUrl()}
@@ -200,28 +279,37 @@ export function MainStageView() {
           </a>
         </p>
 
-        <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={clear}
-            className="rounded-lg border border-outline-variant px-3 py-2 text-label-md font-bold text-on-surface-variant hover:bg-surface-container-high"
-          >
-            Limpiar
-          </button>
-          <button
-            type="button"
-            onClick={handleSave}
-            disabled={saving}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-label-md font-bold text-on-primary hover:bg-on-primary-fixed-variant disabled:opacity-60"
-          >
-            <MaterialIcon name="save" className="text-[16px]" />
-            {saving ? "Guardando…" : "Guardar pizarra"}
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={handleSave}
+          disabled={saving}
+          className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-label-md font-bold text-on-primary hover:bg-on-primary-fixed-variant disabled:opacity-60"
+        >
+          <MaterialIcon name="save" className="text-[16px]" />
+          {saving ? "Guardando…" : "Guardar pizarra"}
+        </button>
       </div>
 
+      <WhiteboardToolbar
+        settings={settings}
+        onChange={handleChange}
+        onUndo={handleUndo}
+        onRedo={handleRedo}
+        onClear={clear}
+        canUndo={canUndo}
+        canRedo={canRedo}
+        disabled={!room}
+      />
+
       <div className="min-h-0 flex-1">
-        <WhiteboardCanvas chunks={chunks} onChunk={send} />
+        <WhiteboardCanvas
+          chunks={chunks}
+          tool={settings.tool}
+          color={settings.color}
+          width={settings.width}
+          opacity={settings.opacity}
+          onChunk={handleChunk}
+        />
       </div>
 
       {(error || notice) && (

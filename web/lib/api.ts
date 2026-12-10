@@ -172,10 +172,15 @@ export type WhiteboardRoom = {
 /**
  * Evento del lienzo al cerrar. `seq` es la clave de orden (ordenable
  * lexicográficamente y única entre clientes).
+ *
+ * `hide` y `show` no son trazos: son operaciones sobre trazos ya existentes
+ * (goma y deshacer/rehacer). El servidor las trata como opacas —solo valida que
+ * `seq`, `type` y `authorUid` no estén vacíos—, así que el log es un historial
+ * reproducible sin estado mutable.
  */
 export type WhiteboardEvent = {
   seq: string;
-  type: "stroke" | "clear";
+  type: "stroke" | "clear" | "hide" | "show";
   authorUid: string;
   data?: unknown;
 };

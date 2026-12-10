@@ -18,7 +18,7 @@ import {
   type WhiteboardToolSettings,
 } from "@/components/meet/whiteboard-toolbar";
 import { useWhiteboard } from "@/hooks/use-whiteboard";
-import { buildScene, visibleStrokes } from "@/lib/whiteboard-scene";
+import { buildScene, visibleObjects } from "@/lib/whiteboard-scene";
 import { readSession, saveSession, toSession } from "@/lib/auth";
 import { getMeetAddonProjectNumber, getSiteUrl } from "@/lib/env";
 import {
@@ -62,7 +62,7 @@ export function MainStageView() {
   const [reopening, setReopening] = useState(false);
 
   const [settings, setSettings] = useState<WhiteboardToolSettings>({
-    tool: "pen",
+    tool: "freehand",
     color: "#3c59d5",
     width: 3,
     opacity: 1,
@@ -71,7 +71,7 @@ export function MainStageView() {
   const { chunks, send, clear, collectLog, error } = useWhiteboard(db, room, uid);
 
   const scene = useMemo(() => buildScene(chunks), [chunks]);
-  const visibleCount = useMemo(() => visibleStrokes(scene).length, [scene]);
+  const visibleCount = useMemo(() => visibleObjects(scene).length, [scene]);
 
   const hiddenIds = useMemo(
     () => new Set(scene.filter((stroke) => stroke.hidden).map((stroke) => stroke.id)),
@@ -305,52 +305,63 @@ export function MainStageView() {
     // mínimo de un hijo flex es su contenido y el lienzo empuja la página hacia
     // abajo (aparece scroll en el marco de Meet).
     <div className="flex min-h-0 flex-1 flex-col gap-2 p-2 sm:gap-3 sm:p-4">
+      {/*
+        Una sola fila: título, estado del guardado y el botón que alterna entre
+        guardar y reabrir. Antes el aviso ocupaba una fila propia (~44 px) que le
+        robaba altura al lienzo dentro de un iframe ya ajustado, y el botón de guardar
+        quedaba deshabilitado justo cuando había que reabrir.
+      */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="flex items-center gap-2 text-label-md text-on-surface-variant">
-          <MaterialIcon name="draw" className="text-primary" />
-          {visibleCount} trazo(s) en el lienzo
-          <span className="hidden text-outline sm:inline">·</span>
+        <p className="flex min-w-0 items-center gap-2 text-label-md text-on-surface-variant">
+          <MaterialIcon name="draw" className="shrink-0 text-primary" />
+          <span className="shrink-0">{visibleCount} elemento(s)</span>
+          <span className="hidden shrink-0 text-outline sm:inline">·</span>
           <a
             href={getSiteUrl()}
             target="_blank"
             rel="noopener noreferrer"
-            className="hidden underline hover:text-on-surface sm:inline"
+            className="hidden shrink-0 underline hover:text-on-surface sm:inline"
           >
             TutHoras
           </a>
+
+          {savedAt && (
+            <span className="flex min-w-0 items-center gap-1 text-primary">
+              <span className="hidden shrink-0 text-outline sm:inline">·</span>
+              <MaterialIcon name="task_alt" className="shrink-0 text-[16px]" />
+              <span className="truncate">
+                Guardada{" "}
+                <span className="font-numeric">
+                  {savedAt.toLocaleTimeString("es-CR", { hour: "2-digit", minute: "2-digit" })}
+                </span>
+              </span>
+            </span>
+          )}
         </p>
 
         <button
           type="button"
-          onClick={handleSave}
-          disabled={saving || savedAt !== null}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-label-md font-bold text-on-primary hover:bg-on-primary-fixed-variant disabled:opacity-60 sm:px-4 sm:py-2"
+          onClick={savedAt ? handleReopen : handleSave}
+          disabled={saving || reopening}
+          className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-label-md font-bold disabled:opacity-60 sm:px-4 sm:py-2 ${
+            savedAt
+              ? "border border-primary text-primary hover:bg-primary hover:text-on-primary"
+              : "bg-primary text-on-primary hover:bg-on-primary-fixed-variant"
+          }`}
         >
-          <MaterialIcon name="save" className="text-[16px]" />
-          {saving ? "Guardando…" : "Guardar"}
+          <MaterialIcon
+            name={saving || reopening ? "progress_activity" : savedAt ? "lock_open" : "save"}
+            className={`text-[16px] ${saving || reopening ? "animate-spin" : ""}`}
+          />
+          {savedAt
+            ? reopening
+              ? "Reabriendo…"
+              : "Reabrir pizarra"
+            : saving
+              ? "Guardando…"
+              : "Guardar"}
         </button>
       </div>
-
-      {savedAt && (
-        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2">
-          <MaterialIcon name="task_alt" className="text-[18px] text-primary" />
-          <p className="min-w-0 flex-1 text-label-md text-on-surface-variant">
-            Sesión guardada a las{" "}
-            <span className="font-numeric text-on-surface">
-              {savedAt.toLocaleTimeString("es-CR", { hour: "2-digit", minute: "2-digit" })}
-            </span>
-            . La pizarra quedó en solo lectura.
-          </p>
-          <button
-            type="button"
-            onClick={handleReopen}
-            disabled={reopening}
-            className="rounded-lg border border-primary px-3 py-1.5 text-label-md font-bold text-primary hover:bg-primary hover:text-on-primary disabled:opacity-60"
-          >
-            {reopening ? "Reabriendo…" : "Reabrir pizarra"}
-          </button>
-        </div>
-      )}
 
       <WhiteboardToolbar
         settings={settings}

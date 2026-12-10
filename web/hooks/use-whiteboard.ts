@@ -26,7 +26,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { get, onChildAdded, ref, set } from "firebase/database";
 import type { Database } from "firebase/database";
 import type { WhiteboardEvent, WhiteboardRoom } from "@/lib/api";
-import type { Chunk } from "@/lib/whiteboard-scene";
+import type { Chunk, ObjectKind } from "@/lib/whiteboard-scene";
 
 export type { Chunk } from "@/lib/whiteboard-scene";
 
@@ -56,18 +56,43 @@ function describeSendError(error: unknown): string {
 }
 
 /**
- * Campos que viajan en un evento. `targetIds` es lo que usan `hide` y `show`
- * (goma y deshacer); `strokeId` identifica el trazo al que pertenece un tramo.
+ * Campos que viajan en un evento.
+ *
+ * `targetIds` es lo que usan `hide` y `show` (goma y deshacer); `kind`, `text` y
+ * `fontSize` describen las formas y el texto. `strokeId` identifica el objeto al que
+ * pertenece un tramo (el lápiz reparte un trazo en varios eventos).
  */
 export type WhiteboardSendPayload = {
   type: Chunk["type"];
   strokeId?: string;
+  kind?: ObjectKind;
   color?: string;
   width?: number;
   opacity?: number;
   points?: [number, number][];
+  text?: string;
+  fontSize?: number;
   targetIds?: string[];
 };
+
+/**
+ * Cuerpo del evento: todo lo del `chunk` menos los metadatos que RTDB ya tiene como
+ * claves o que el servidor reconstruye.
+ *
+ * Se construye por **exclusión**, no enumerando campos. Con una whitelist, cada campo
+ * nuevo (`opacity`, `targetIds`, `kind`, `text`…) se descarta en silencio en un punto
+ * del código que nadie toca al añadir la funcionalidad, y el otro participante recibe
+ * un evento incompleto sin ningún error. Es GOTCHA-082 y volvió a pasar con las
+ * formas.
+ */
+function eventData(chunk: Chunk): Record<string, unknown> {
+  const data = { ...chunk } as Record<string, unknown>;
+  delete data.seq;
+  delete data.type;
+  delete data.authorUid;
+  delete data.at;
+  return data;
+}
 
 export function useWhiteboard(
   db: Database | null,
@@ -137,21 +162,13 @@ export function useWhiteboard(
       logRef.current.push(chunk);
 
       try {
-        // Se serializa el payload **completo** en lugar de enumerar campos: con una
-        // whitelist, cualquier campo nuevo (`opacity`, `targetIds`) se descartaba en
-        // silencio y el otro participante recibía un evento incompleto.
+        // El cuerpo va por exclusión (`eventData`): enumerar campos a mano descarta en
+        // silencio cualquier campo nuevo. Ver el comentario de `eventData`.
         await set(ref(db, `${room.rtdbPath}/events/${chunk.seq}`), {
           type: chunk.type,
           authorUid: chunk.authorUid,
           at: chunk.at,
-          ...(chunk.strokeId ? { strokeId: chunk.strokeId } : {}),
-          ...(chunk.color ? { color: chunk.color } : {}),
-          ...(chunk.width ? { width: chunk.width } : {}),
-          ...(chunk.opacity !== undefined ? { opacity: chunk.opacity } : {}),
-          ...(chunk.points ? { points: chunk.points } : {}),
-          ...(chunk.targetIds && chunk.targetIds.length > 0
-            ? { targetIds: chunk.targetIds }
-            : {}),
+          ...eventData(chunk),
         });
       } catch (thrown) {
         setError(describeSendError(thrown));
@@ -173,16 +190,7 @@ export function useWhiteboard(
       seq: chunk.seq,
       type: chunk.type,
       authorUid: chunk.authorUid,
-      data: {
-        ...(chunk.strokeId ? { strokeId: chunk.strokeId } : {}),
-        ...(chunk.color ? { color: chunk.color } : {}),
-        ...(chunk.width ? { width: chunk.width } : {}),
-        ...(chunk.opacity !== undefined ? { opacity: chunk.opacity } : {}),
-        ...(chunk.points ? { points: chunk.points } : {}),
-        ...(chunk.targetIds && chunk.targetIds.length > 0
-          ? { targetIds: chunk.targetIds }
-          : {}),
-      },
+      data: eventData(chunk),
     });
 
     const bySeq = (a: { seq: string }, b: { seq: string }) =>

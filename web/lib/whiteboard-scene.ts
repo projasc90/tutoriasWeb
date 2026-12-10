@@ -16,37 +16,62 @@
  * El log es la única fuente de verdad, así que goma y deshacer son operaciones
  * **aditivas** (`hide`/`show`) que no reescriben nada: convergen entre participantes
  * sin necesidad de sincronizar estado mutable.
+ *
+ * **Formas y texto sin tocar el backend.** Un objeto no libre (línea, rectángulo,
+ * elipse, flecha, texto) viaja con el mismo `type: "stroke"` y un campo `kind`. El
+ * `.validate` de RTDB solo exige `type`/`authorUid`/`at` —no restringe campos extra— y
+ * `ValidateEvents` solo comprueba que esos tres no estén vacíos, así que el contrato
+ * es aditivo: ni migración, ni reglas nuevas, ni cambio de API.
  */
+
+/** Formas que puede dibujar el lienzo. `freehand` es el lápiz de siempre. */
+export type ObjectKind = "freehand" | "line" | "rect" | "ellipse" | "arrow" | "text";
 
 /** Evento tal como vive en el nodo `events` (incluye `at`, que el API no guarda). */
 export type Chunk = {
   seq: string;
-  /** `hide`/`show` son operaciones sobre trazos ya existentes, no trazos nuevos. */
+  /** `hide`/`show` son operaciones sobre objetos ya existentes, no dibujos nuevos. */
   type: "stroke" | "clear" | "hide" | "show";
   authorUid: string;
   at: number;
   strokeId?: string;
+  /** Default `freehand` al reconstruir: los logs antiguos no traen este campo. */
+  kind?: ObjectKind;
   color?: string;
   width?: number;
   opacity?: number;
+  /**
+   * `freehand`: la polilínea completa. Formas: `[inicio, fin]`. Texto: `[posición]`.
+   * Siempre en coordenadas normalizadas (0-1).
+   */
   points?: [number, number][];
-  /** Ids de trazo que la operación oculta o vuelve a mostrar. */
+  /** Solo `text`. */
+  text?: string;
+  /** Solo `text`: tamaño en fracción de la altura del lienzo. */
+  fontSize?: number;
+  /** Ids de objeto que la operación oculta o vuelve a mostrar. */
   targetIds?: string[];
 };
 
-/** Un trazo reconstruido. Los puntos van en coordenadas normalizadas (0-1). */
-export type SceneStroke = {
+/** Un objeto reconstruido, listo para pintar. Puntos normalizados (0-1). */
+export type SceneObject = {
   id: string;
+  kind: ObjectKind;
   points: [number, number][];
   color: string;
   width: number;
   opacity: number;
   hidden: boolean;
+  text?: string;
+  fontSize?: number;
 };
 
 export const DEFAULT_STROKE_COLOR = "#3c59d5";
 export const DEFAULT_STROKE_WIDTH = 3;
 export const DEFAULT_STROKE_OPACITY = 1;
+
+/** Tamaño del texto como fracción de la altura del lienzo (≈ 28 px en 700 px). */
+export const DEFAULT_FONT_SIZE = 0.04;
 
 /** Compara `seq` lexicográficamente: el formato `{millis:D13}-{n:D4}` lo garantiza. */
 function bySeq(a: { seq: string }, b: { seq: string }): number {
@@ -56,12 +81,13 @@ function bySeq(a: { seq: string }, b: { seq: string }): number {
 /**
  * Pliega el log en la escena visible.
  *
- * Un `strokeId` sin `strokeId` no se puede borrar ni fusionar por id, así que se usa
- * el `seq` del primer chunk como identidad: es estable y único.
+ * El `strokeId` es la identidad del objeto. Solo `freehand` se reparte en varios
+ * chunks (~100 ms cada uno) y se fusiona; las formas y el texto llegan en un único
+ * evento, porque no tiene sentido emitirlos a medias.
  */
-export function buildScene(chunks: Chunk[]): SceneStroke[] {
+export function buildScene(chunks: Chunk[]): SceneObject[] {
   const order: string[] = [];
-  const byId = new Map<string, SceneStroke>();
+  const byId = new Map<string, SceneObject>();
 
   for (const chunk of [...chunks].sort(bySeq)) {
     if (chunk.type === "stroke") {
@@ -70,21 +96,23 @@ export function buildScene(chunks: Chunk[]): SceneStroke[] {
       const id = chunk.strokeId ?? `seq:${chunk.seq}`;
       const existing = byId.get(id);
 
+      // Solo el lápiz acumula tramos; una forma repetida con el mismo id sería un
+      // error del cliente y se ignora (la primera gana).
       if (existing) {
-        // Mismo trazo en varios chunks (~100 ms cada uno): se fusionan en una sola
-        // polilínea. Sin esto, cada tramo tendría sus propios extremos redondeados y
-        // el trazo se vería «a cuentas».
-        existing.points.push(...chunk.points);
+        if (existing.kind === "freehand") existing.points.push(...chunk.points);
         continue;
       }
 
       byId.set(id, {
         id,
+        kind: chunk.kind ?? "freehand",
         points: [...chunk.points],
         color: chunk.color ?? DEFAULT_STROKE_COLOR,
         width: chunk.width ?? DEFAULT_STROKE_WIDTH,
         opacity: chunk.opacity ?? DEFAULT_STROKE_OPACITY,
         hidden: false,
+        ...(chunk.text ? { text: chunk.text } : {}),
+        ...(chunk.fontSize ? { fontSize: chunk.fontSize } : {}),
       });
       order.push(id);
       continue;
@@ -93,15 +121,15 @@ export function buildScene(chunks: Chunk[]): SceneStroke[] {
     if (chunk.type === "clear") {
       // Los logs antiguos solo tienen `stroke` y `clear`: se traduce a «oculta todo
       // lo anterior», así el historial ya guardado se reproduce igual.
-      for (const stroke of byId.values()) stroke.hidden = true;
+      for (const object of byId.values()) object.hidden = true;
       continue;
     }
 
     if (chunk.type === "hide" || chunk.type === "show") {
       const hidden = chunk.type === "hide";
       for (const target of chunk.targetIds ?? []) {
-        const stroke = byId.get(target);
-        if (stroke) stroke.hidden = hidden;
+        const object = byId.get(target);
+        if (object) object.hidden = hidden;
       }
     }
   }
@@ -109,43 +137,203 @@ export function buildScene(chunks: Chunk[]): SceneStroke[] {
   return order.map((id) => byId.get(id)!);
 }
 
-/** Trazos visibles. Es lo que se dibuja y lo que cuenta para el tutor. */
-export function visibleStrokes(scene: SceneStroke[]): SceneStroke[] {
-  return scene.filter((stroke) => !stroke.hidden && stroke.points.length > 0);
+/** Objetos visibles. Es lo que se dibuja y lo que cuenta para el tutor. */
+export function visibleObjects(scene: SceneObject[]): SceneObject[] {
+  return scene.filter((object) => !object.hidden && object.points.length > 0);
+}
+
+/** Muestras del contorno de una elipse. Suficiente para borrar, barato de calcular. */
+const ELLIPSE_STEPS = 32;
+
+/**
+ * Contorno del objeto como polilínea normalizada.
+ *
+ * Es lo que permite tener **un solo** hit-test para todo: la goma mide distancia
+ * punto-segmento contra este contorno, en vez de necesitar una ecuación por forma.
+ * Para el texto devuelve el rectángulo de su caja, así se borra tocando cualquier
+ * parte de la palabra.
+ */
+export function outlinePoints(object: SceneObject): [number, number][] {
+  const [a, b] = object.points;
+  if (!b) return object.points;
+
+  switch (object.kind) {
+    case "rect":
+      return [a, [b[0], a[1]], b, [a[0], b[1]], a];
+
+    case "ellipse": {
+      const cx = (a[0] + b[0]) / 2;
+      const cy = (a[1] + b[1]) / 2;
+      const rx = Math.abs(b[0] - a[0]) / 2;
+      const ry = Math.abs(b[1] - a[1]) / 2;
+
+      return Array.from({ length: ELLIPSE_STEPS + 1 }, (_, index) => {
+        const angle = (index / ELLIPSE_STEPS) * Math.PI * 2;
+        return [cx + rx * Math.cos(angle), cy + ry * Math.sin(angle)] as [number, number];
+      });
+    }
+
+    case "text":
+      return textBox(object);
+
+    // `line`, `arrow` y `freehand` ya son polilíneas.
+    default:
+      return object.points;
+  }
 }
 
 /**
- * Pinta los trazos indicados **sin** limpiar antes.
+ * Caja del texto: la esquina es la línea base, así que sube una altura de fuente y
+ * se extiende a lo ancho por una estimación por carácter (el canvas no mide sin
+ * contexto y aquí no lo hay).
+ */
+function textBox(object: SceneObject): [number, number][] {
+  const [x, y] = object.points[0];
+  const size = (object.fontSize ?? DEFAULT_FONT_SIZE) * 1.15;
+  const width = (object.text?.length ?? 1) * size * 0.55;
+
+  return [
+    [x, y - size],
+    [x + width, y - size],
+    [x + width, y],
+    [x, y],
+    [x, y - size],
+  ];
+}
+
+/** Punta de la flecha: dos trazos desde el extremo hacia atrás. */
+function drawArrowHead(
+  context: CanvasRenderingContext2D,
+  from: [number, number],
+  to: [number, number],
+  width: number,
+): void {
+  const dx = to[0] - from[0];
+  const dy = to[1] - from[1];
+  const angle = Math.atan2(dy, dx);
+  const length = Math.max(10, width * 3.5);
+  const spread = Math.PI / 7;
+
+  context.beginPath();
+  context.moveTo(to[0], to[1]);
+  context.lineTo(
+    to[0] - length * Math.cos(angle - spread),
+    to[1] - length * Math.sin(angle - spread),
+  );
+  context.moveTo(to[0], to[1]);
+  context.lineTo(
+    to[0] - length * Math.cos(angle + spread),
+    to[1] - length * Math.sin(angle + spread),
+  );
+  context.stroke();
+}
+
+/**
+ * Pinta los objetos indicados **sin** limpiar antes.
  *
  * Va separado de `renderScene` a propósito: el lienzo se pinta en dos capas (escena
- * confirmada + trazo en curso) y limpiar en la segunda borraría la primera.
+ * confirmada + objeto en curso) y limpiar en la segunda borraría la primera.
  *
  * El contexto llega **ya escalado** por el DPR (`ctx.setTransform`), así que aquí se
  * trabaja en píxeles CSS.
  */
-export function drawStrokes(
+export function drawObjects(
   context: CanvasRenderingContext2D,
-  strokes: SceneStroke[],
+  objects: SceneObject[],
   width: number,
   height: number,
 ): void {
   context.lineCap = "round";
   context.lineJoin = "round";
 
-  for (const stroke of strokes) {
-    if (stroke.hidden || stroke.points.length === 0) continue;
+  for (const object of objects) {
+    if (object.hidden || object.points.length === 0) continue;
 
-    context.globalAlpha = stroke.opacity;
-    context.strokeStyle = stroke.color;
-    context.lineWidth = stroke.width;
-    context.beginPath();
+    context.globalAlpha = object.opacity;
+    context.strokeStyle = object.color;
+    context.fillStyle = object.color;
+    context.lineWidth = object.width;
 
-    stroke.points.forEach(([x, y], index) => {
-      if (index === 0) context.moveTo(x * width, y * height);
-      else context.lineTo(x * width, y * height);
-    });
+    const [a, b] = object.points;
 
-    context.stroke();
+    switch (object.kind) {
+      case "rect": {
+        if (!b) break;
+        // `strokeRect` con coordenadas normalizadas a píxeles, sin signo: el arrastre
+        // puede ir en cualquier dirección.
+        context.strokeRect(
+          Math.min(a[0], b[0]) * width,
+          Math.min(a[1], b[1]) * height,
+          Math.abs(b[0] - a[0]) * width,
+          Math.abs(b[1] - a[1]) * height,
+        );
+        break;
+      }
+
+      case "ellipse": {
+        if (!b) break;
+        const cx = ((a[0] + b[0]) / 2) * width;
+        const cy = ((a[1] + b[1]) / 2) * height;
+        const rx = (Math.abs(b[0] - a[0]) / 2) * width;
+        const ry = (Math.abs(b[1] - a[1]) / 2) * height;
+
+        if (rx < 0.5 || ry < 0.5) break;
+        context.beginPath();
+        context.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+        context.stroke();
+        break;
+      }
+
+      case "text": {
+        const size = (object.fontSize ?? DEFAULT_FONT_SIZE) * height;
+        // `ctx.font` exige nombres de familia reales: **no** acepta variables CSS. Con
+        // `var(--font-sans, …)` la asignación se ignora en silencio y el texto sale a
+        // 10 px (el tamaño inicial del contexto), sin ningún error.
+        context.font = `${size}px sans-serif`;
+        // La línea base es el punto pulsado; `alphabetic` es el default y coincide con
+        // la caja que calcula `textBox`, así que la goma acierta donde se ve.
+        context.textBaseline = "alphabetic";
+        context.fillText(object.text ?? "", a[0] * width, a[1] * height);
+        break;
+      }
+
+      case "line":
+      case "arrow": {
+        if (!b) break;
+        context.beginPath();
+        context.moveTo(a[0] * width, a[1] * height);
+        context.lineTo(b[0] * width, b[1] * height);
+        context.stroke();
+
+        if (object.kind === "arrow") {
+          drawArrowHead(
+            context,
+            [a[0] * width, a[1] * height],
+            [b[0] * width, b[1] * height],
+            object.width,
+          );
+        }
+        break;
+      }
+
+      default: {
+        // `freehand`: polilínea. Un solo punto (un toque) no dibuja nada con
+        // `stroke()`, así que se pinta un punto relleno.
+        if (object.points.length === 1) {
+          context.beginPath();
+          context.arc(a[0] * width, a[1] * height, object.width / 2, 0, Math.PI * 2);
+          context.fill();
+          break;
+        }
+
+        context.beginPath();
+        object.points.forEach(([x, y], index) => {
+          if (index === 0) context.moveTo(x * width, y * height);
+          else context.lineTo(x * width, y * height);
+        });
+        context.stroke();
+      }
+    }
   }
 
   context.globalAlpha = 1;
@@ -160,12 +348,12 @@ export function drawStrokes(
  */
 export function renderScene(
   context: CanvasRenderingContext2D,
-  scene: SceneStroke[],
+  scene: SceneObject[],
   width: number,
   height: number,
 ): void {
   context.clearRect(0, 0, width, height);
-  drawStrokes(context, scene, width, height);
+  drawObjects(context, scene, width, height);
 }
 
 /** Distancia de un punto a un segmento, en el mismo espacio que los puntos. */
@@ -190,7 +378,7 @@ function distanceToSegment(
 }
 
 /**
- * Trazos que toca el puntero.
+ * Objetos que toca el puntero.
  *
  * El cálculo se hace en **píxeles**, no en coordenadas normalizadas: como x se
  * normaliza por el ancho e y por el alto, una tolerancia circular en ese espacio sale
@@ -200,7 +388,7 @@ function distanceToSegment(
  * radio de la goma en píxeles CSS.
  */
 export function hitTest(
-  scene: SceneStroke[],
+  scene: SceneObject[],
   point: [number, number],
   tolerancePx: number,
   width: number,
@@ -212,27 +400,28 @@ export function hitTest(
   const py = point[1] * height;
   const hits: string[] = [];
 
-  for (const stroke of scene) {
-    if (stroke.hidden || stroke.points.length === 0) continue;
+  for (const object of scene) {
+    if (object.hidden || object.points.length === 0) continue;
 
-    // El grosor del trazo también cuenta: uno de 20 px es más fácil de acertar.
-    const reach = tolerancePx + stroke.width / 2;
+    // El grosor también cuenta: uno de 20 px es más fácil de acertar.
+    const reach = tolerancePx + object.width / 2;
+    const outline = outlinePoints(object).map(
+      ([x, y]) => [x * width, y * height] as [number, number],
+    );
 
-    const toPx = ([x, y]: [number, number]): [number, number] => [x * width, y * height];
-
-    if (stroke.points.length === 1) {
-      const [ax, ay] = toPx(stroke.points[0]);
-      if (Math.hypot(px - ax, py - ay) <= reach) hits.push(stroke.id);
+    if (outline.length === 1) {
+      const [ax, ay] = outline[0];
+      if (Math.hypot(px - ax, py - ay) <= reach) hits.push(object.id);
       continue;
     }
 
-    for (let index = 1; index < stroke.points.length; index += 1) {
-      const [ax, ay] = toPx(stroke.points[index - 1]);
-      const [bx, by] = toPx(stroke.points[index]);
+    for (let index = 1; index < outline.length; index += 1) {
+      const [ax, ay] = outline[index - 1];
+      const [bx, by] = outline[index];
 
       if (distanceToSegment(px, py, ax, ay, bx, by) <= reach) {
-        hits.push(stroke.id);
-        break; // un trazo se borra entero: no hace falta seguir recorriéndolo
+        hits.push(object.id);
+        break; // un objeto se borra entero: no hace falta seguir recorriéndolo
       }
     }
   }

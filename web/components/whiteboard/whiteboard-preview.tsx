@@ -14,7 +14,8 @@
 
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { MaterialIcon } from "@/components/material-icon";
-import { buildScene, renderScene, visibleStrokes } from "@/lib/whiteboard-scene";
+import { buildScene, renderScene, visibleObjects } from "@/lib/whiteboard-scene";
+import type { Chunk } from "@/lib/whiteboard-scene";
 import type { WhiteboardStoredSession } from "@/lib/api";
 
 /** Escala de la exportación: 2× para que el PNG se vea nítido al imprimir. */
@@ -30,17 +31,14 @@ export function WhiteboardPreview({ session }: { session: WhiteboardStoredSessio
   const scene = useMemo(
     // `events` viene del API con la misma forma que un `Chunk`; el `data` anidado se
     // aplana aquí porque `buildScene` trabaja sobre el evento plano.
+    //
+    // El casteo es a `Partial<Chunk>` y **no** a una lista de campos: con una lista
+    // cerrada, cada campo nuevo (`kind`, `text`, `fontSize`) se quedaría fuera del
+    // tipado —y del dibujo— sin que nada fallara (GOTCHA-082).
     () =>
       buildScene(
         session.events.map((event) => {
-          const data = (event.data ?? {}) as {
-            strokeId?: string;
-            color?: string;
-            width?: number;
-            opacity?: number;
-            points?: [number, number][];
-            targetIds?: string[];
-          };
+          const data = (event.data ?? {}) as Partial<Chunk>;
 
           return {
             seq: event.seq,
@@ -54,7 +52,7 @@ export function WhiteboardPreview({ session }: { session: WhiteboardStoredSessio
     [session.events],
   );
 
-  const visible = useMemo(() => visibleStrokes(scene).length, [scene]);
+  const visible = useMemo(() => visibleObjects(scene).length, [scene]);
 
   useEffect(() => {
     const canvas = canvasRef.current;

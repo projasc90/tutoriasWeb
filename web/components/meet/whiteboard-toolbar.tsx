@@ -28,6 +28,23 @@ export type WhiteboardToolSettings = {
   opacity: number;
 };
 
+/**
+ * Herramientas de dibujo, en el orden en que se usan: primero lo libre, después las
+ * formas y al final el texto.
+ *
+ * Los iconos son Material Symbols que ya carga la app en el layout raíz, así que no
+ * hay dependencias nuevas.
+ */
+const TOOLS: { tool: WhiteboardTool; label: string; icon: string }[] = [
+  { tool: "freehand", label: "Lápiz", icon: "edit" },
+  { tool: "eraser", label: "Goma", icon: "ink_eraser" },
+  { tool: "line", label: "Línea", icon: "show_chart" },
+  { tool: "arrow", label: "Flecha", icon: "arrow_outward" },
+  { tool: "rect", label: "Rectángulo", icon: "crop_square" },
+  { tool: "ellipse", label: "Elipse", icon: "circle" },
+  { tool: "text", label: "Texto", icon: "title" },
+];
+
 export function WhiteboardToolbar({
   settings,
   onChange,
@@ -48,6 +65,8 @@ export function WhiteboardToolbar({
   disabled: boolean;
 }) {
   const isEraser = settings.tool === "eraser";
+  // El color no aplica a la goma: borra, no pinta.
+  const colorDisabled = isEraser;
 
   return (
     <div className="flex flex-wrap items-center gap-1.5">
@@ -57,26 +76,23 @@ export function WhiteboardToolbar({
         aria-label="Herramientas"
         className="flex items-center gap-1 rounded-lg border border-outline-variant p-1"
       >
-        <ToolButton
-          active={!isEraser}
-          label="Lápiz"
-          icon="edit"
-          onClick={() => onChange({ tool: "pen" })}
-        />
-        <ToolButton
-          active={isEraser}
-          label="Goma"
-          icon="ink_eraser"
-          onClick={() => onChange({ tool: "eraser" })}
-        />
+        {TOOLS.map((item) => (
+          <ToolButton
+            key={item.tool}
+            active={settings.tool === item.tool}
+            label={item.label}
+            icon={item.icon}
+            onClick={() => onChange({ tool: item.tool })}
+          />
+        ))}
       </div>
 
-      {/* Colores y grosor: solo tienen sentido con el lápiz. */}
+      {/* Colores y grosor: la goma no los usa. */}
       <div
         role="group"
         aria-label="Color y grosor"
         className={`flex items-center gap-2 rounded-lg border border-outline-variant p-1 pl-2 transition-opacity ${
-          isEraser ? "pointer-events-none opacity-40" : ""
+          colorDisabled ? "pointer-events-none opacity-40" : ""
         }`}
       >
         <div className="flex items-center gap-1">
@@ -86,7 +102,7 @@ export function WhiteboardToolbar({
               type="button"
               aria-label={swatch.label}
               aria-pressed={settings.color === swatch.value}
-              onClick={() => onChange({ color: swatch.value, tool: "pen" })}
+              onClick={() => onChange({ color: swatch.value, tool: "freehand" })}
               className={`h-5 w-5 rounded-full border-2 transition-transform hover:scale-110 ${
                 settings.color === swatch.value
                   ? "border-on-surface"

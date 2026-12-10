@@ -3,12 +3,16 @@
 /**
  * Lienzo colaborativo.
  *
- * Dos decisiones que importan:
+ * Tres decisiones que importan:
  *
  * - **Se repinta por chunks, no por punto.** El canvas aplica cada `Chunk` una vez
  *   (`painted` evita repetir trabajo) en lugar de redibujar todo en cada llegada.
  * - **Coordenadas normalizadas (0-1).** Así el trazo se ve igual en el panel
  *   pequeño y en el main stage a pantalla completa, que tienen tamaños distintos.
+ * - **Pintado local optimista.** El trazo se dibuja mientras se mueve el puntero, sin
+ *   esperar el eco del transporte. Antes el lienzo solo pintaba lo que llegaba por
+ *   `onChildAdded`, así que un fallo de escritura se veía como «no puedo dibujar» sin
+ *   ningún error (GOTCHA-080).
  *
  * El volcado de puntos se hace cada `FLUSH_MS` mientras se dibuja: enviar un
  * evento por punto saturaría el transporte y el throttle de la skill.
@@ -19,6 +23,13 @@ import type { Chunk } from "@/hooks/use-whiteboard";
 
 const STROKE_COLOR = "#3c59d5";
 const STROKE_WIDTH = 2;
+
+/**
+ * Tope del registro de chunks ya pintados. Sin cota, un lienzo de una hora acumula
+ * decenas de miles de claves; al vaciarlo se repintan trazos idénticos encima, lo
+ * que no cambia nada visualmente.
+ */
+const MAX_PAINTED = 20_000;
 
 export function WhiteboardCanvas({
   chunks,
@@ -31,11 +42,12 @@ export function WhiteboardCanvas({
     color: string;
     width: number;
     points: [number, number][];
-  }) => void;
+  }) => unknown;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const currentStroke = useRef<string | null>(null);
   const pendingPoints = useRef<[number, number][]>([]);
+  const lastPoint = useRef<[number, number] | null>(null);
   const painted = useRef(new Set<string>());
 
   // ── Render de lo recibido ─────────────────────────────────────────
@@ -46,6 +58,9 @@ export function WhiteboardCanvas({
 
     for (const chunk of chunks) {
       if (painted.current.has(chunk.seq)) continue;
+
+      // Cota del registro: repintar encima de lo ya dibujado es inofensivo.
+      if (painted.current.size >= MAX_PAINTED) painted.current.clear();
       painted.current.add(chunk.seq);
 
       if (chunk.type === "clear") {
@@ -102,12 +117,38 @@ export function WhiteboardCanvas({
     [],
   );
 
+  /**
+   * Pinta en local un tramo del trazo en curso. Es lo que hace que el lápiz
+   * responda al instante: el eco del transporte llega ~100 ms después y aplica los
+   * mismos puntos, así que no se nota ninguna diferencia visual.
+   */
+  const paintSegment = useCallback(
+    (from: [number, number], to: [number, number]) => {
+      const canvas = canvasRef.current;
+      const context = canvas?.getContext("2d");
+      if (!canvas || !context) return;
+
+      context.strokeStyle = STROKE_COLOR;
+      context.lineWidth = STROKE_WIDTH;
+      context.lineCap = "round";
+      context.lineJoin = "round";
+      context.beginPath();
+      context.moveTo(from[0] * canvas.width, from[1] * canvas.height);
+      context.lineTo(to[0] * canvas.width, to[1] * canvas.height);
+      context.stroke();
+    },
+    [],
+  );
+
   // ── Captura del puntero ───────────────────────────────────────────
   const handlePointerDown = useCallback(
     (event: React.PointerEvent<HTMLCanvasElement>) => {
       event.currentTarget.setPointerCapture(event.pointerId);
+      const point = normalizedPoint(event);
+
       currentStroke.current = crypto.randomUUID();
-      pendingPoints.current = [normalizedPoint(event)];
+      pendingPoints.current = [point];
+      lastPoint.current = point;
     },
     [normalizedPoint],
   );
@@ -115,15 +156,23 @@ export function WhiteboardCanvas({
   const handlePointerMove = useCallback(
     (event: React.PointerEvent<HTMLCanvasElement>) => {
       if (!currentStroke.current) return;
-      pendingPoints.current.push(normalizedPoint(event));
+
+      const point = normalizedPoint(event);
+      const previous = lastPoint.current;
+
+      pendingPoints.current.push(point);
+      lastPoint.current = point;
+
+      if (previous) paintSegment(previous, point);
     },
-    [normalizedPoint],
+    [normalizedPoint, paintSegment],
   );
 
   /** Cierra el trazo enviando lo que quede pendiente (no se pierde la cola). */
   const finishStroke = useCallback(() => {
     const strokeId = currentStroke.current;
     currentStroke.current = null;
+    lastPoint.current = null;
     if (!strokeId || pendingPoints.current.length === 0) return;
 
     onChunk({

@@ -10,6 +10,28 @@ maxLines: 90
 Changelog por versión. Clasificación permitida: `feat`, `fix`, `refactor`, `db`, `test`, `docs`.
 > Solo las **4 versiones más recientes**; el histórico (≤ v0.31.0) vive en `.ai/archive/version-changes-historico.md`.
 
+## v0.37.1 — 2026-12-09
+
+- **fix(pizarra):** el lienzo se abría pero **no se podía dibujar**, sin ningún error
+  en pantalla ni en consola. Causa: `main-stage` leía `getAuth().currentUser?.uid`
+  **de forma síncrona al montar el marco**, y el SDK aún no había restaurado la sesión
+  persistida (IndexedDB, asíncrono) → `uid` quedaba `null` para siempre; `send()`
+  empezaba con `if (!db || !room || !uid) return;` y descartaba cada trazo **en
+  silencio**. La suscripción `onChildAdded` sí funcionaba (por eso no había error de
+  reglas): el único dato obsoleto era el `uid` capturado. **GOTCHA-080.**
+- **feat(firebase):** `waitForFirebaseUid(timeoutMs)` espera la **primera emisión** de
+  `onAuthStateChanged`; sustituye a `currentFirebaseUid()` (eliminado: era el origen
+  del bug). Sin sesión tras 4 s, el main stage muestra un error accionable en lugar de
+  un lienzo inerte.
+- **fix(pizarra):** `useWhiteboard.send` devuelve `boolean` y **publica** el motivo
+  cuando no puede escribir, en vez de retornar en silencio.
+- **feat(pizarra):** pintado **local optimista** en el canvas: el trazo aparece
+  mientras se mueve el puntero y no al llegar el eco del transporte (~100 ms). Un
+  fallo de sincronización deja de parecer «no puedo dibujar». El registro `painted`
+  ahora tiene cota (`MAX_PAINTED`), porque crecía sin límite en sesiones largas.
+- Validado: `tsc` limpio · `lint` 0 errores (8 warnings previos) · `next build` OK.
+- **Pendiente de confirmar en producción**: que el segundo participante vea el trazo.
+
 ## v0.37.0 — 2026-12-09
 
 - **feat(pizarra):** **purga de salas vencidas**, el ítem 1.8 del plan que faltaba.

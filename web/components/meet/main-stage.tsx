@@ -22,7 +22,7 @@ import {
   googleLoginUser,
   type WhiteboardRoom,
 } from "@/lib/api";
-import { currentFirebaseUid, getFirebaseDatabase, signInWithGoogleIdToken } from "@/lib/firebase";
+import { getFirebaseDatabase, signInWithGoogleIdToken, waitForFirebaseUid } from "@/lib/firebase";
 import { getMainStageClient, isOutsideMeetError } from "@/lib/meet-addon";
 import type { Database } from "firebase/database";
 
@@ -90,7 +90,19 @@ export function MainStageView() {
         if (!created.ok) throw new Error(created.error);
         if (cancelled) return;
 
-        setUid(currentFirebaseUid());
+        // `auth.currentUser` es null hasta que el SDK termina de restaurar la
+        // sesión persistida, y eso es asíncrono. Leerlo de forma síncrona aquí
+        // dejaba `uid` en null para siempre: el trazo no se escribía y el lienzo
+        // quedaba inerte sin error visible (GOTCHA-080).
+        const firebaseUid = await waitForFirebaseUid();
+        if (cancelled) return;
+        if (!firebaseUid) {
+          throw new Error(
+            "No se encontró tu sesión de Google en este marco. Abre la pizarra desde Actividades → TutHoras (panel lateral) y vuelve a intentarlo.",
+          );
+        }
+
+        setUid(firebaseUid);
         setDb(getFirebaseDatabase(created.data.databaseUrl));
         setRoom(created.data);
         setPhase({ kind: "ready" });

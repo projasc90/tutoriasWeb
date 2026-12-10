@@ -1007,3 +1007,37 @@ Al añadir detalle al 400 aparecieron **dos** fallos distintos superpuestos:
   comparar con el archivo, porque un `200` no garantiza que producción quedó igual.
 - **Aprendido en:** 2026-12-09 (`WhiteboardController.Diagnostics`,
   `firebase/deploy-rules.mjs`, v0.37.0).
+
+## GOTCHA-080 — `auth.currentUser` síncrono tras un salto de marco devuelve `null`
+
+- **Contexto:** pizarra de Meet. El panel lateral (`sidepanel`) hace el login de
+  Firebase; el escenario principal (`mainstage`) es **otro frame** y solo lee la
+  sesión ya persistida.
+- **Síntoma:** la pizarra se abre, el lienzo se ve, pero **no se puede dibujar**: no
+  aparece ningún trazo y el contador se queda en «0 evento(s)». **Ningún error** en
+  pantalla; la consola del iframe tampoco muestra `PERMISSION_DENIED`.
+- **Causa:** `setUid(getAuth().currentUser?.uid)` se evaluaba **una vez, de forma
+  síncrona**, al montar el frame. `currentUser` es `null` hasta que el SDK termina de
+  restaurar la sesión persistida (IndexedDB) y esa restauración es **asíncrona**. El
+  `uid` quedaba `null` para siempre. Como `send()` empezaba con
+  `if (!db || !room || !uid) return;`, cada trazo se descartaba **en silencio**. El
+  canvas solo pintaba lo que llegaba por `onChildAdded`, así que el fallo era
+  indistinguible de «no estoy dibujando bien».
+- **Pista que delata el diagnóstico:** la suscripción `onChildAdded` **sí** funciona
+  (no hay error de reglas) porque cuando se ejecuta, la sesión ya está hidratada. Es
+  decir: el transporte está bien y el único dato obsoleto es el `uid` capturado.
+- **Solución:** `waitForFirebaseUid()` en `web/lib/firebase.ts`, basado en la
+  **primera emisión** de `onAuthStateChanged` con timeout. El main stage hace `await`
+  y, si no hay sesión, muestra un error accionable en vez de un lienzo inerte.
+  Además `send()` devuelve `boolean` y publica el motivo; el canvas pinta el trazo
+  **en local de forma optimista** para que el lápiz responda al instante.
+- **Regla:** en un marco que no hizo el login, **nunca** leer `currentUser` de forma
+  síncrona. La sesión se espera (`onAuthStateChanged`) o se propaga explícitamente.
+- **Regla:** una guarda que hace `if (!dep) return;` en un camino de usuario debe
+  **exponer** el motivo. Un retorno silencioso convierte un bug de 30 segundos en una
+  sesión de diagnosis.
+- **Regla:** un canvas colaborativo debe pintar en local antes de confirmar el envío.
+  Si solo pinta el eco del servidor, cualquier fallo de escritura se ve como «no
+  funciona el dibujo» y no como «no se está sincronizando».
+- **Aprendido en:** 2026-12-09 (`web/lib/firebase.ts`, `main-stage.tsx`,
+  `use-whiteboard.ts`, `whiteboard-canvas.tsx`, v0.37.1).

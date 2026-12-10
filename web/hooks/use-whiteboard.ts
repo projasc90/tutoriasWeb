@@ -88,12 +88,24 @@ export function useWhiteboard(
   }, [db, room]);
 
   /**
-   * Escribe un evento. Un fallo se anota pero no interrumpe el dibujo: perder
-   * 100 ms de trazo no debe romper la sesión; el cierre intenta recuperar la sala.
+   * Escribe un evento. Devuelve `false` si la pizarra aún no está conectada, para
+   * que quien dibuja pueda avisar en vez de quedarse sin trazo y sin explicación.
+   *
+   * El aviso importa: antes esta función hacía `if (!db || !room || !uid) return;`
+   * y el lienzo se quedaba inerte sin ningún error —era imposible distinguir «no
+   * dibujé» de «no se está sincronizando»— (GOTCHA-080).
+   *
+   * Un fallo de red se anota pero no interrumpe el dibujo: perder 100 ms de trazo
+   * no debe romper la sesión; el cierre intenta recuperar la sala.
    */
   const send = useCallback(
-    async (payload: WhiteboardSendPayload) => {
-      if (!db || !room || !uid) return;
+    async (payload: WhiteboardSendPayload): Promise<boolean> => {
+      if (!db || !room || !uid) {
+        setError(
+          "La pizarra todavía no está conectada: el trazo no se está guardando. Espera un momento e inténtalo de nuevo.",
+        );
+        return false;
+      }
 
       counter.current += 1;
       const chunk: Chunk = {
@@ -117,7 +129,10 @@ export function useWhiteboard(
         });
       } catch {
         setError("Se perdió la conexión con la pizarra. Al guardar se intentará recuperar la sala.");
+        return false;
       }
+
+      return true;
     },
     [db, room, uid],
   );
@@ -169,6 +184,5 @@ export function useWhiteboard(
     setChunks([]);
     seen.current.clear();
   }, [send]);
-
   return { chunks, send, clear, collectLog, error };
 }

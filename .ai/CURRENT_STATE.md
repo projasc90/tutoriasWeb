@@ -7,7 +7,7 @@ maxLines: 60
 
 # Estado actual — TutHoras
 
-**Fecha:** 2026-12-09 · **web:** 0.37.0 · **app:** 0.1.1 · **api:** .NET 10 (505 tests)
+**Fecha:** 2026-12-09 · **web:** 0.37.1 · **app:** 0.1.1 · **api:** .NET 10 (505 tests)
 
 ## Componentes
 
@@ -19,19 +19,17 @@ maxLines: 60
 | `docs/manual/` | Activo. PDF de 46 páginas; falta captura de `/checkout/<id>`. |
 | `portal/` | Reservado. |
 
-## Último entregado (0.37.0 — 2026-12-09)
+## Último entregado (0.37.1 — 2026-12-09)
 
-**Pizarra utilizable de punta a punta; falta la prueba con dos personas.**
+**Pizarra dibujable; falta la prueba con dos personas.**
 
-- Reglas de RTDB **desplegadas y verificadas** en producción con
-  `firebase/deploy-rules.mjs` (service account del API, sin Firebase CLI).
-- **Purga de salas vencidas** (ítem 1.8, el único riesgo operativo real):
-  `POST /api/whiteboard/maintenance/purge` + cron diario, autenticado con
-  `CRON_SECRET` (404 si falta). Borra **solo** si `expiresAt` venció.
-- `diagnostics` reporta la persistencia (`TABLE_MISSING` sin migración): antes se
-  podía dibujar y «Guardar pizarra» fallaba con 500 opaco. **GOTCHA-079.**
-- La tarjeta de sesión avisa dónde está la pizarra en Meet: un add-on no se abre
-  por URL y se instala por cuenta.
+- **No se podía dibujar, sin error visible**: `main-stage` leía `auth.currentUser`
+  síncronamente al montar y el SDK aún no había restaurado la sesión → `uid` nulo y
+  cada trazo descartado en silencio. Ahora `waitForFirebaseUid()`, `send()` publica
+  el motivo y el canvas pinta en local. **GOTCHA-080.**
+- Purga de salas vencidas: cron diario con `CRON_SECRET` (404 si falta).
+- Reglas de RTDB verificadas en producción; `diagnostics` reporta la persistencia
+  (`TABLE_MISSING` sin migración). **GOTCHA-079.**
 
 **Anterior (0.36.x):** Fase 0 ✅ en Meet, Fases 1-2 y el fix del 400 (dos causas).
 

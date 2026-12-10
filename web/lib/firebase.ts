@@ -13,7 +13,14 @@
  */
 
 import { getApps, initializeApp, type FirebaseApp } from "firebase/app";
-import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, type Auth } from "firebase/auth";
+import {
+  getAuth,
+  GoogleAuthProvider,
+  onAuthStateChanged,
+  signInWithPopup,
+  signOut,
+  type Auth,
+} from "firebase/auth";
 import { getDatabase, type Database } from "firebase/database";
 
 const REQUIRED_VARIABLES = [
@@ -127,11 +134,50 @@ export function getFirebaseDatabase(databaseUrl: string): Database {
 }
 
 /**
- * UID de Firebase del usuario actual. Es lo que comparan las reglas del
- * transporte (`auth.uid`), no el `sub` del JWT del API.
+ * UID de Firebase del usuario actual, **esperando** a que Auth restaure la sesión.
+ *
+ * `auth.currentUser` es `null` hasta que el SDK termina de leer la sesión
+ * persistida (IndexedDB), y esa restauración es **asíncrona**. Leerlo una sola vez,
+ * de forma síncrona, al montar un marco devuelve `null` aunque el usuario esté
+ * perfectamente autenticado: en la pizarra eso dejaba `uid` nulo, la escritura se
+ * descartaba en silencio y el lienzo quedaba inerte sin ningún error visible
+ * (GOTCHA-080).
+ *
+ * Devuelve `null` si no hay sesión tras `timeoutMs`, para que quien llama pueda
+ * explicar el problema en lugar de quedarse esperando.
  */
-export function currentFirebaseUid(): string | null {
-  return getFirebaseAuth().currentUser?.uid ?? null;
+export async function waitForFirebaseUid(timeoutMs = 4000): Promise<string | null> {
+  const auth = getFirebaseAuth();
+
+  // Camino rápido: normalmente el panel lateral ya hidrató la sesión y el SDK la
+  // resolvió antes de que este marco se monte.
+  if (auth.currentUser?.uid) return auth.currentUser.uid;
+
+  return new Promise<string | null>((resolve) => {
+    let settled = false;
+    let unsubscribe: (() => void) | null = null;
+
+    const finish = (uid: string | null) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      // `unsubscribe` puede no existir aún si la primera emisión llega síncrona.
+      unsubscribe?.();
+      resolve(uid);
+    };
+
+    const timer = setTimeout(() => finish(null), timeoutMs);
+
+    unsubscribe = onAuthStateChanged(
+      auth,
+      (user) => finish(user?.uid ?? null),
+      () => finish(null),
+    );
+
+    // Si la primera emisión llegó antes de tener el `unsubscribe`, hay que darse de
+    // baja aquí o el observador sobrevive al marco.
+    if (settled) unsubscribe();
+  });
 }
 
 /** Traduce los códigos de error del SDK a mensajes accionables en español. */

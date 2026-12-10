@@ -360,6 +360,50 @@ complementos → TutHoras».
 **Verificado:** `dotnet test` **501/501** (8 omitidos) · `tsc` limpio · `npm run lint`
 0 errores.
 
+### Bug 8 — el lienzo se abre pero no se puede dibujar (2026-12-09, GOTCHA-080)
+
+**Síntoma:** dentro de Meet la pizarra abre correctamente (lienzo visible, botones
+activos), pero al arrastrar el puntero **no aparece ningún trazo** y el contador se
+queda en «0 evento(s)». **Ningún error** en la UI y nada en la consola del iframe: ni
+`PERMISSION_DENIED`, ni fallo de red.
+
+**Diagnóstico:** la suscripción `onChildAdded` **sí** funciona (no hay error de
+reglas), así que el transporte y el `grant` están bien. El único dato obsoleto es el
+`uid`:
+
+1. `main-stage.tsx` hacía `setUid(currentFirebaseUid())`, es decir
+   `getAuth().currentUser?.uid`, **una sola vez y de forma síncrona** al montar el
+   frame.
+2. `currentUser` es `null` hasta que el SDK termina de restaurar la sesión persistida
+   (IndexedDB), y esa restauración es **asíncrona**. El `uid` quedaba `null` para
+   siempre, aunque la sesión se hidratara 100 ms después.
+3. `useWhiteboard.send()` empezaba con `if (!db || !room || !uid) return;` → cada
+   trazo se descartaba **en silencio**.
+4. El canvas **solo pintaba lo que llegaba por `onChildAdded`** (sin render local), así
+   que el trazo no aparecía en ningún sitio.
+
+El cuadro que lo delata: el contador en 0 y **sin mensaje de error**. Si el problema
+fueran las reglas, `onChildAdded` habría publicado el motivo en rojo.
+
+**Corrección:**
+
+| Cambio | Archivo |
+|--------|---------|
+| `waitForFirebaseUid(timeoutMs)` basado en la primera emisión de `onAuthStateChanged`; se elimina `currentFirebaseUid()` (era el origen) | `web/lib/firebase.ts` |
+| `await waitForFirebaseUid()`; sin sesión tras 4 s → error accionable, no lienzo inerte | `web/components/meet/main-stage.tsx` |
+| `send()` devuelve `boolean` y **publica** el motivo cuando no puede escribir | `web/hooks/use-whiteboard.ts` |
+| Pintado **local optimista**: el trazo aparece mientras se mueve el puntero; `painted` con cota `MAX_PAINTED` | `web/components/meet/whiteboard-canvas.tsx` |
+
+**Lecciones:** (1) en un marco que no hizo el login, `currentUser` no se lee
+síncronamente; (2) una guarda `if (!dep) return;` en un camino de usuario debe
+exponer el motivo — el retorno silencioso convirtió un bug de 30 segundos en una
+sesión de diagnosis; (3) un canvas colaborativo debe pintar en local antes de
+confirmar el envío, o todo fallo de escritura se ve como «no funciona el dibujo».
+
+**Verificado:** `tsc` limpio · `lint` 0 errores · `next build` OK.
+**Pendiente de confirmar en producción:** trazo visible al instante y eco en el
+segundo participante.
+
 ### Pendiente de la Fase 3
 
 1. Dos cuentas en una reunión real: trazo cruzado (A ve lo de B en < 1 s).

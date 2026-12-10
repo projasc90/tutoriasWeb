@@ -42,6 +42,19 @@ public interface IWhiteboardRoomStore
     /// diagnosticarlo en producción desde el log del contenedor es lento.
     /// </summary>
     Task<string?> ProbeAsync(CancellationToken ct);
+
+    /// <summary>
+    /// Borra las salas cuyo `expiresAt` ya pasó y devuelve cuántas eliminó.
+    ///
+    /// Sin esto, el nodo crece para siempre: cada sesión de una hora deja cientos de
+    /// miles de puntos en `events`. Se purga **solo por vencimiento**, nunca al
+    /// cerrar: reabrir una sala guardada debe conservar el lienzo, y
+    /// <see cref="SaveGrantAsync"/> vuelve a marcar la sala como `open`.
+    ///
+    /// Es seguro porque pasada la ventana el API ya rechaza abrir esa sala
+    /// (`OutsideWindow`), así que el nodo es inalcanzable para los clientes.
+    /// </summary>
+    Task<int> PurgeExpiredAsync(CancellationToken ct);
 }
 
 /// <summary>

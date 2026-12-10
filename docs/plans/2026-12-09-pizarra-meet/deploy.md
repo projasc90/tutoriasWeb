@@ -105,9 +105,13 @@ Resultado verificado el 2026-12-09 (ver `verification.md`).
 
    ```bash
    cd firebase
-   firebase login          # una vez
-   firebase deploy --only database --project tuthoras
+   GOOGLE_APPLICATION_CREDENTIALS=~/Downloads/tuthoras-firebase-adminsdk-*.json \
+     node deploy-rules.mjs
    ```
+
+   No requiere la Firebase CLI: usa la misma service account del API. Equivale a
+   `firebase deploy --only database --project tuthoras`. Verificado el
+   2026-12-09: las reglas activas en producción ya coinciden con el archivo.
 
 3. Service account: Firebase Console → Configuración del proyecto → **Cuentas de
    servicio** → *Generar nueva clave privada*. El JSON descargado se pega **en una

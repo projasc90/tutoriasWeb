@@ -3,6 +3,8 @@ using AuraLearn.Application.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text;
 
 namespace AuraLearn.Api.Controllers;
 
@@ -111,12 +113,18 @@ public class WhiteboardController(WhiteboardRoomService service) : ControllerBas
     /// Diagnóstico del transporte (solo Admin). Devuelve dónde falla la cadena
     /// service account → OAuth → escritura, en vez de un `STORE_UNAVAILABLE` mudo.
     /// No expone secretos: solo un código corto por paso.
+    ///
+    /// Comprueba **dos** cadenas independientes, porque un fallo en una no se ve
+    /// desde la otra: el transporte realtime (RTDB) y la persistencia del cierre
+    /// (tabla `whiteboard_sessions`). Sin la migración, dibujar funciona y
+    /// «Guardar pizarra» devuelve 500.
     /// </summary>
     [HttpGet("api/whiteboard/diagnostics")]
     [Authorize(Roles = "Admin")]
     public async Task<ActionResult> Diagnostics(CancellationToken ct)
     {
         var problem = await service.ProbeAsync(ct);
+        var persistenceReady = await service.IsPersistenceReadyAsync(ct);
 
         return Ok(new
         {
@@ -130,8 +138,56 @@ public class WhiteboardController(WhiteboardRoomService service) : ControllerBas
                 "WRITE_REJECTED" => "La base rechazo la escritura: revisa la URL y los permisos IAM.",
                 _ => "El transporte escribe correctamente.",
             },
+            persistence = persistenceReady ? "OK" : "TABLE_MISSING",
+            persistenceHint = persistenceReady
+                ? "El cierre de sesión se puede guardar."
+                : "Falta la tabla whiteboard_sessions: aplica el job `migrate` (dotnet ef database update).",
             databaseUrl = service.DatabaseUrl,
         });
+    }
+
+    /// <summary>
+    /// Mantenimiento: borra del transporte las salas cuyo `expiresAt` ya pasó.
+    ///
+    /// Sin esto, cada sesión deja cientos de miles de puntos y el nodo crece para
+    /// siempre. Se purga **solo por vencimiento**, nunca al cerrar: reabrir una sala
+    /// guardada debe conservar el lienzo, y abrir una sala es idempotente.
+    ///
+    /// **Autenticación por secreto compartido, no por JWT.** Vercel Cron llama al
+    /// endpoint sin usuario; manda `Authorization: Bearer $CRON_SECRET`. Se exige que
+    /// el secreto esté configurado: si falta, el endpoint está apagado en lugar de
+    /// abierto, de modo que un despliegue sin la variable no expone un borrado
+    /// masivo.
+    /// </summary>
+    [HttpPost("api/whiteboard/maintenance/purge")]
+    [AllowAnonymous]
+    public async Task<ActionResult> Purge(
+        [FromServices] IConfiguration configuration,
+        [FromServices] ILogger<WhiteboardController> logger,
+        CancellationToken ct)
+    {
+        // Nombre exacto del entorno: Vercel inyecta `CRON_SECRET` y envía él mismo
+        // `Authorization: Bearer <valor>` en cada invocación del cron.
+        var secret = configuration["CRON_SECRET"];
+        if (string.IsNullOrWhiteSpace(secret))
+            return NotFound();
+
+        var provided = Request.Headers.Authorization.ToString();
+        var expected = $"Bearer {secret}";
+
+        // Comparación en tiempo constante: el secreto no debe filtrarse por el tiempo
+        // de respuesta de una comparación corto-circuito.
+        var matches = CryptographicOperations.FixedTimeEquals(
+            Encoding.UTF8.GetBytes(provided),
+            Encoding.UTF8.GetBytes(expected));
+
+        if (!matches)
+            return Unauthorized();
+
+        var purged = await service.PurgeExpiredRoomsAsync(ct);
+        logger.LogInformation("Purga de salas de pizarra: {Count} vencidas eliminadas", purged);
+
+        return Ok(new { purged });
     }
 }
 

@@ -114,6 +114,20 @@ public class WhiteboardRoomService(
     public Task<string?> ProbeAsync(CancellationToken ct) => store.ProbeAsync(ct);
 
     /// <summary>
+    /// ¿Se puede guardar el cierre? Falso cuando falta la migración de
+    /// `whiteboard_sessions`. El transporte puede estar perfecto y aun así no
+    /// poder cerrar la sesión, y ese caso no lo detecta <see cref="ProbeAsync"/>.
+    /// </summary>
+    public Task<bool> IsPersistenceReadyAsync(CancellationToken ct) =>
+        sessions.IsAvailableAsync(ct);
+
+    /// <summary>
+    /// Borra las salas vencidas del transporte y devuelve cuántas eliminó. Se invoca
+    /// desde el cron de mantenimiento; sin esto el nodo crece indefinidamente.
+    /// </summary>
+    public Task<int> PurgeExpiredRoomsAsync(CancellationToken ct) => store.PurgeExpiredAsync(ct);
+
+    /// <summary>
     /// Abre (o recupera) la sala de una reserva. Idempotente: el main stage lo llama
     /// al montar aunque el panel ya la haya creado.
     /// </summary>

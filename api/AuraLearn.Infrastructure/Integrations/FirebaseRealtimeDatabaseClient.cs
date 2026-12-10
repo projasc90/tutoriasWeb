@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using AuraLearn.Application.Interfaces;
 using AuraLearn.Infrastructure.Configuration;
 using Microsoft.Extensions.Logging;
@@ -123,6 +124,120 @@ public sealed class FirebaseRealtimeDatabaseClient : IWhiteboardRoomStore, IDisp
         var ok = await PutAsync("diagnostics/probe", DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), ct);
 
         return ok ? null : "WRITE_REJECTED";
+    }
+
+    /// <summary>
+    /// Borra las salas vencidas. Primero lee **todos** los *grants* de una vez: son
+    /// pequeños (un mapa de participantes y cuatro campos), así que una lectura por
+    /// barrido es más barata que una consulta por sala.
+    /// </summary>
+    public async Task<int> PurgeExpiredAsync(CancellationToken ct)
+    {
+        if (_settings is null)
+            return 0;
+
+        var grants = await GetAsync<Dictionary<string, GrantSnapshot>>("whiteboard_rooms", ct);
+        if (grants is null || grants.Count == 0)
+            return 0;
+
+        var nowMillis = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        var purged = 0;
+
+        foreach (var (roomId, grant) in grants)
+        {
+            // Sin `expiresAt` legible no se borra: es preferible dejar basura a
+            // eliminar una sala viva. Y sin `reservationId` tampoco, por la misma
+            // razón (un grant a medio escribir).
+            if (grant.ExpiresAt is not { } expiresAt || expiresAt > nowMillis)
+                continue;
+
+            if (string.IsNullOrWhiteSpace(grant.ReservationId))
+                continue;
+
+            // El grant primero: si se borrara el contenido y fallara el grant, la
+            // sala seguiría «abierta» apuntando a un nodo vacío y el cliente
+            // dibujaría sin persistir nada.
+            if (!await DeleteAsync($"whiteboard_rooms/{roomId}", ct))
+                continue;
+
+            await DeleteAsync($"whiteboard/{roomId}", ct);
+            purged++;
+        }
+
+        return purged;
+    }
+
+    /// <summary>Forma parcial del *grant* que necesita la purga.</summary>
+    private sealed record GrantSnapshot(
+        [property: JsonPropertyName("reservationId")] string? ReservationId,
+        [property: JsonPropertyName("expiresAt")] long? ExpiresAt);
+
+    private async Task<T?> GetAsync<T>(string path, CancellationToken ct)
+        where T : class
+    {
+        if (_settings is null)
+            return null;
+
+        try
+        {
+            var token = await GetAccessTokenAsync(ct);
+            if (token is null)
+                return null;
+
+            using var request = new HttpRequestMessage(HttpMethod.Get, $"{_settings.DatabaseUrl}/{path}.json");
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+            using var response = await _http.SendAsync(request, ct);
+            if (!response.IsSuccessStatusCode)
+            {
+                var body = await response.Content.ReadAsStringAsync(ct);
+                _logger?.LogWarning(
+                    "RTDB rechazó la lectura de {Path}: {Status} {Body}",
+                    path, (int)response.StatusCode, Truncate(body, 300));
+                return null;
+            }
+
+            var json = await response.Content.ReadAsStringAsync(ct);
+            return JsonSerializer.Deserialize<T>(json, JsonOptions);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException or JsonException)
+        {
+            _logger?.LogWarning(ex, "Fallo al leer {Path} del transporte de la pizarra", path);
+            return null;
+        }
+    }
+
+    private async Task<bool> DeleteAsync(string path, CancellationToken ct)
+    {
+        if (_settings is null)
+            return false;
+
+        try
+        {
+            var token = await GetAccessTokenAsync(ct);
+            if (token is null)
+                return false;
+
+            using var request = new HttpRequestMessage(HttpMethod.Delete, $"{_settings.DatabaseUrl}/{path}.json");
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+            using var response = await _http.SendAsync(request, ct);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                var body = await response.Content.ReadAsStringAsync(ct);
+                _logger?.LogWarning(
+                    "RTDB rechazó el borrado de {Path}: {Status} {Body}",
+                    path, (int)response.StatusCode, Truncate(body, 300));
+            }
+
+            return response.IsSuccessStatusCode;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException)
+        {
+            _logger?.LogWarning(ex, "Fallo de red al borrar {Path} del transporte de la pizarra", path);
+            return false;
+        }
     }
 
     private async Task<bool> PutAsync(string path, object payload, CancellationToken ct)

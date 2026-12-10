@@ -19,4 +19,11 @@ public interface IWhiteboardSessionRepository
     /// información que la guardada (cierre brusco recuperado desde el checkpoint).
     /// </summary>
     Task UpdateAsync(WhiteboardSession session, CancellationToken ct);
+
+    /// <summary>
+    /// ¿La tabla existe y es consultable? Lo usa el diagnóstico de Admin: sin la
+    /// migración aplicada, «Guardar pizarra» falla con un 500 opaco mientras el
+    /// transporte (RTDB) funciona perfectamente, y esa combinación despista.
+    /// </summary>
+    Task<bool> IsAvailableAsync(CancellationToken ct);
 }

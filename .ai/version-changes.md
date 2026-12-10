@@ -10,6 +10,45 @@ maxLines: 90
 Changelog por versión. Clasificación permitida: `feat`, `fix`, `refactor`, `db`, `test`, `docs`.
 > Solo las **4 versiones más recientes**; el histórico (≤ v0.31.0) vive en `.ai/archive/version-changes-historico.md`.
 
+## v0.37.0 — 2026-12-09
+
+- **feat(pizarra):** **purga de salas vencidas**, el ítem 1.8 del plan que faltaba.
+  `POST /api/whiteboard/maintenance/purge` + cron diario en `api/vercel.json`
+  (`0 4 * * *`). Sin esto cada sesión deja cientos de miles de puntos y el nodo crece
+  indefinidamente (~4 MB/h contra 1 GB gratuito = 2-3 meses de margen).
+  `IWhiteboardRoomStore.PurgeExpiredAsync` lee los *grants* en **una** pasada y borra
+  grant + contenido **solo** si `expiresAt` venció: nunca al cerrar, porque reabrir
+  una sala guardada debe conservar el lienzo. Un grant sin `expiresAt` o sin
+  `reservationId` se conserva (basura antes que borrar una sala viva). El grant se
+  borra **primero**: al revés quedaría una sala «abierta» apuntando a un nodo vacío.
+- **feat(seguridad):** la purga se autentica con `CRON_SECRET` (Vercel lo inyecta y
+  envía `Authorization: Bearer` por su cuenta) comparado en **tiempo constante**. Si
+  la variable falta, el endpoint responde **404** — apagado, no abierto: un despliegue
+  sin el secreto no expone un borrado masivo.
+- **feat(sesiones):** la tarjeta de la sesión avisa de que existe pizarra
+  («Actividades → Tus complementos → TutHoras») cuando la ventana de la pizarra está
+  abierta. Un add-on de Meet no se abre por URL y se instala por cuenta: sin esta nota
+  nadie descubre que la sesión tiene pizarra. Usa `whiteboardWindow` (no `joinWindow`)
+  y se oculta cuando la reserva no está `Confirmed` o está fuera de ventana.
+- **feat(diagnóstico):** `GET /api/whiteboard/diagnostics` comprueba **dos** cadenas
+  independientes: el transporte (RTDB) y la tabla `whiteboard_sessions`. Devuelve
+  `persistence: "TABLE_MISSING"` cuando falta la migración — un estado que antes solo
+  se descubría al fallar «Guardar pizarra» con un 500 opaco, porque dibujar seguía
+  funcionando perfectamente. Nuevo `IWhiteboardSessionRepository.IsAvailableAsync`.
+  **GOTCHA-079.**
+- **chore(infra):** `firebase/deploy-rules.mjs` despliega las reglas de RTDB **sin
+  Firebase CLI** (JWT RS256 con la service account del API + `PUT` a
+  `/.settings/rules.json`), relee lo aplicado y compara. `--dry-run` muestra las
+  reglas activas y el diff. Verificado: las reglas de producción ya coinciden con
+  `database.rules.json`.
+- **docs:** `docs/plans/2026-12-09-pizarra-meet/summary.md`, ADR-026 y ADR-027,
+  `SECRETS.md` (`CRON_SECRET`).
+- Validado: `dotnet test` **505/505** (8 omitidos) · `tsc` limpio · lint 0 errores ·
+  `next build` 38 rutas · reglas de RTDB verificadas contra producción.
+- Pendiente: Fase 3 (prueba con 2 participantes en una reunión real).
+
+## v0.36.1 — 2026-12-09
+
 ## v0.36.1 — 2026-12-09
 
 - **fix(api):** el 400 de `POST /api/whiteboard/rooms` tenía **dos** causas, no una.

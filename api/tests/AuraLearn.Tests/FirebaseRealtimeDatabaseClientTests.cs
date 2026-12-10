@@ -27,6 +27,13 @@ public class FirebaseRealtimeDatabaseClientTests
         public List<string> Bodies { get; } = [];
         private int _index;
 
+        /// <summary>
+        /// Cuerpo de respuesta por path (contiene). Sin él las respuestas van vacías,
+        /// que es lo correcto para `PUT`/`DELETE` pero no para un `GET` que se
+        /// deserializa.
+        /// </summary>
+        public Dictionary<string, string> JsonByPath { get; } = [];
+
         protected override async Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request, CancellationToken ct)
         {
@@ -39,14 +46,25 @@ public class FirebaseRealtimeDatabaseClientTests
             _index++;
 
             // El canje OAuth espera un JSON con access_token.
-            return request.RequestUri!.AbsoluteUri.Contains("oauth2.googleapis.com", StringComparison.Ordinal)
-                ? new HttpResponseMessage(status)
+            if (request.RequestUri!.AbsoluteUri.Contains("oauth2.googleapis.com", StringComparison.Ordinal))
+            {
+                return new HttpResponseMessage(status)
                 {
                     Content = new StringContent(
                         """{"access_token":"token-de-prueba","expires_in":3600}""",
                         Encoding.UTF8, "application/json"),
-                }
-                : new HttpResponseMessage(status);
+                };
+            }
+
+            var match = JsonByPath.FirstOrDefault(entry =>
+                request.RequestUri.AbsoluteUri.Contains(entry.Key, StringComparison.Ordinal));
+
+            return match.Value is null
+                ? new HttpResponseMessage(status)
+                : new HttpResponseMessage(status)
+                {
+                    Content = new StringContent(match.Value, Encoding.UTF8, "application/json"),
+                };
         }
     }
 
@@ -326,5 +344,84 @@ public class FirebaseRealtimeDatabaseClientTests
             Assert.Single(handler.Requests, r =>
                 r.RequestUri!.AbsoluteUri.Contains("oauth2", StringComparison.Ordinal));
         }
+    }
+
+    // ── Purga de salas vencidas ───────────────────────────────────────
+
+    /// <summary>Crea un cliente con un handler cuyas respuestas ya están preparadas.</summary>
+    private static FirebaseRealtimeDatabaseClient CreateClient(RecordingHandler handler, out RSA rsa)
+    {
+        var (pem, key) = CreateKeyPair();
+        rsa = key;
+
+        var settings = FirebaseRealtimeDatabaseSettings.Resolve(
+            name => name == FirebaseRealtimeDatabaseSettings.ServiceAccountVariable
+                ? ServiceAccountJson(pem)
+                : null)!;
+
+        return new FirebaseRealtimeDatabaseClient(settings, new HttpClient(handler));
+    }
+
+    [Fact]
+    public async Task Purga_borra_solo_las_salas_vencidas()
+    {
+        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+
+        var handler = new RecordingHandler();
+        handler.JsonByPath["whiteboard_rooms.json"] = $$"""
+            {
+              "vencida":   { "reservationId": "{{Guid.NewGuid()}}", "expiresAt": {{now - 60_000}}, "status": "closed" },
+              "vigente":   { "reservationId": "{{Guid.NewGuid()}}", "expiresAt": {{now + 3_600_000}}, "status": "open" },
+              "sin-fecha": { "reservationId": "{{Guid.NewGuid()}}", "status": "open" },
+              "incompleta": { "expiresAt": {{now - 60_000}} }
+            }
+            """;
+
+        using var client = CreateClient(handler, out var rsa);
+        using (rsa)
+        {
+            var purged = await client.PurgeExpiredAsync(CancellationToken.None);
+
+            Assert.Equal(1, purged);
+
+            var deletes = handler.Requests.Where(r => r.Method == HttpMethod.Delete).ToList();
+            // Una sala vencida = 2 borrados (grant + contenido), en ese orden.
+            Assert.Equal(2, deletes.Count);
+            Assert.EndsWith("/whiteboard_rooms/vencida.json", deletes[0].RequestUri!.AbsoluteUri, StringComparison.Ordinal);
+            Assert.EndsWith("/whiteboard/vencida.json", deletes[1].RequestUri!.AbsoluteUri, StringComparison.Ordinal);
+
+            // La sala sin `expiresAt` y el grant a medio escribir se conservan: ante la
+            // duda, basura antes que borrar algo vivo.
+            Assert.DoesNotContain(handler.Requests, r =>
+                r.Method == HttpMethod.Delete && r.RequestUri!.AbsoluteUri.Contains("sin-fecha", StringComparison.Ordinal));
+            Assert.DoesNotContain(handler.Requests, r =>
+                r.Method == HttpMethod.Delete && r.RequestUri!.AbsoluteUri.Contains("incompleta", StringComparison.Ordinal));
+            Assert.DoesNotContain(handler.Requests, r =>
+                r.Method == HttpMethod.Delete && r.RequestUri!.AbsoluteUri.Contains("vigente", StringComparison.Ordinal));
+        }
+    }
+
+    [Fact]
+    public async Task Purga_sin_salas_no_borra_nada()
+    {
+        var handler = new RecordingHandler();
+        handler.JsonByPath["whiteboard_rooms.json"] = "null";
+
+        using var client = CreateClient(handler, out var rsa);
+        using (rsa)
+        {
+            Assert.Equal(0, await client.PurgeExpiredAsync(CancellationToken.None));
+            Assert.DoesNotContain(handler.Requests, r => r.Method == HttpMethod.Delete);
+        }
+    }
+
+    [Fact]
+    public async Task Purga_sin_configuracion_es_no_op()
+    {
+        var handler = new RecordingHandler();
+        using var client = new FirebaseRealtimeDatabaseClient(null, new HttpClient(handler));
+
+        Assert.Equal(0, await client.PurgeExpiredAsync(CancellationToken.None));
+        Assert.Empty(handler.Requests);
     }
 }

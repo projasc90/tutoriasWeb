@@ -984,3 +984,26 @@ Al añadir detalle al 400 aparecieron **dos** fallos distintos superpuestos:
 - **Aprendido en:** 2026-12-09 (`WhiteboardDto.cs`, `Program.cs`,
   `WhiteboardRequestBindingTests.cs`, 500 tests).
 
+
+## GOTCHA-079 — Un diagnóstico que solo mira una de dos cadenas miente por omisión
+
+- **Contexto:** `GET /api/whiteboard/diagnostics` comprobaba la cadena
+  service account → OAuth → escritura de RTDB, y respondía `status: "OK"`.
+- **Síntoma:** con `status: "OK"`, dibujar funciona y **«Guardar pizarra» devuelve
+  500**: falta la tabla `whiteboard_sessions`.
+- **Causa:** el transporte realtime y la persistencia del cierre son **dos** cadenas
+  independientes. Un diagnóstico que solo verifica una de ellas convierte un fallo
+  real en un «todo bien».
+- **Solución:** el endpoint reporta `persistence: "OK" | "TABLE_MISSING"` además del
+  `status` del transporte, y la comprobación vive en
+  `IWhiteboardSessionRepository.IsAvailableAsync` (`AnyAsync` con `catch` de
+  `PostgresException` — `42P01` es un «no» legítimo, no un fallo).
+- **Regla:** un endpoint de diagnóstico debe cubrir **todo** lo que el flujo necesita,
+  incluidas las migraciones. Y si el chequeo puede fallar por estado esperado, el
+  `catch` va dentro del puerto, no en el controller.
+- **Regla (despliegue):** las reglas de RTDB **no** requieren la Firebase CLI: basta
+  firmar un JWT RS256 con la service account del API y hacer `PUT` a
+  `/.settings/rules.json`. `firebase/deploy-rules.mjs` lo hace y **relee** para
+  comparar con el archivo, porque un `200` no garantiza que producción quedó igual.
+- **Aprendido en:** 2026-12-09 (`WhiteboardController.Diagnostics`,
+  `firebase/deploy-rules.mjs`, v0.37.0).

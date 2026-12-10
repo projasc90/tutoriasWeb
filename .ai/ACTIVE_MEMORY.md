@@ -10,16 +10,25 @@ maxLines: 120
 > Máximo 5 entradas. La más reciente arriba con detalle; las anteriores en tabla
 > compacta.
 
-## Sprint actual — Add-on de pizarra para Google Meet (0.36.1, fases 0-2)
+## Sprint actual — Add-on de pizarra para Google Meet (0.37.0, fases 0-2)
 
 **Periodo:** 2026-12-09 · plan `docs/plans/2026-12-09-pizarra-meet/`
 
 ### Estado al cerrar
-Fases 0-2 desplegadas. Bug 7 corregido: el 400 al abrir la sala tenía **dos** causas
-—record posicional + `Guid` que solo acepta formato `"D"` mientras el API emite `"N"`—.
-Antes de dar la pizarra por funcionando hay que **aplicar la migración y desplegar las
-reglas**: sin `whiteboard_sessions` falla «Guardar pizarra»; sin reglas, dibujar da
-`PERMISSION_DENIED`.
+Fases 0-2 desplegadas y el add-on ya se muestra correctamente dentro de Meet. Bug 7
+corregido: el 400 al abrir la sala tenía **dos** causas —record posicional + `Guid` que
+solo acepta formato `"D"` mientras el API emite `"N"`—.
+
+**Reglas de RTDB verificadas en producción** con `firebase/deploy-rules.mjs` (sin
+Firebase CLI). La migración la aplica el job `migrate` del CI;
+`GET /api/whiteboard/diagnostics` reporta `persistence: "TABLE_MISSING"` si no llegó.
+
+### Lo que sigue
+1. **Fase 3**: prueba con dos participantes (trazo cruzado, limpiar, reapertura, cierre
+   brusco). Es lo único que falta para dar la pizarra por terminada.
+2. **Purga de salas vencidas**: nada borra `whiteboard/{roomId}`; ~4 MB/h de dibujo
+   contra 1 GB gratuito = 2-3 meses. Purgar **solo** `expiresAt` vencido, nunca al
+   cerrar (reabrir debe conservar el lienzo).
 
 ### Qué motivó el cambio
 El usuario quiere la pizarra colaborativa **dentro de Google Meet**, no una página

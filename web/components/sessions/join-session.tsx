@@ -10,11 +10,15 @@
  * Sin enlace y sin permiso de reintento → explica que se sincroniza al confirmar
  * el pago (mismo copy del checkout). Con enlace fuera de ventana → muestra
  * cuándo se habilita, sin permitir entrar a una sala vacía.
+ *
+ * Incluye la pista de la pizarra: el add-on **no** se abre por URL, se instala por
+ * cuenta y vive en el menú de actividades de Meet, así que sin esta nota nadie
+ * descubre que la sesión tiene pizarra.
  */
 
 import { useState } from "react";
 import { MaterialIcon } from "@/components/material-icon";
-import { joinWindow, joinWindowHint } from "@/lib/sessions";
+import { joinWindow, joinWindowHint, whiteboardWindow } from "@/lib/sessions";
 import type { Reservation } from "@/lib/api";
 
 export function JoinSession({
@@ -37,6 +41,14 @@ export function JoinSession({
     reservation.startAt,
     reservation.endAt,
   );
+
+  // La pizarra usa su propia ventana (no exige `meetLink`) pero se abre **dentro**
+  // de la reunión, así que la pista solo tiene sentido si la sala ya es accesible.
+  const canShowWhiteboard = whiteboardWindow(
+    reservation.status,
+    reservation.startAt,
+    reservation.endAt,
+  ) === "open";
 
   const handleRetry = async () => {
     if (!onRetry) return;
@@ -96,6 +108,17 @@ export function JoinSession({
       {error && <p role="alert" className="mt-2 text-label-md text-error">{error}</p>}
       {canRetry && reservation.meetSyncError && !reservation.meetLink && (
         <p className="mt-2 text-label-sm text-on-surface-variant">{reservation.meetSyncError}</p>
+      )}
+
+      {canShowWhiteboard && reservation.meetLink && (
+        <p className="mt-3 flex items-start gap-1.5 border-t border-outline-variant pt-3 text-label-sm text-on-surface-variant">
+          <MaterialIcon name="draw" className="mt-0.5 shrink-0 text-[16px]" />
+          <span>
+            Dentro de la reunión puedes abrir la pizarra colaborativa en
+            <span className="font-bold text-on-surface"> Actividades → Tus complementos → TutHoras</span>.
+            Instálala una vez en tu cuenta y aparecerá en todas las sesiones.
+          </span>
+        </p>
       )}
     </div>
   );

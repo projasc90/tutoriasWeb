@@ -310,6 +310,65 @@ por un test de **ida y vuelta** (serializar → deserializar). El `ToString("N")
 desapercibido porque se eligió por compactitud de la clave en el transporte, sin
 comprobar que el mismo valor debía volver a entrar por el *binder*.
 
+### Cierre de la puesta en marcha (2026-12-09)
+
+Tras confirmar que el add-on **se muestra correctamente** dentro de Meet, quedaban dos
+dependencias de infraestructura que no se ven desde la UI:
+
+**1. Reglas de RTDB — ya desplegadas y verificadas.**
+
+La Firebase CLI no está instalada, y no hace falta: `firebase/deploy-rules.mjs` firma un
+JWT RS256 con la misma service account del API y hace `PUT` a
+`/.settings/rules.json`, que es lo que hace la CLI por dentro. Después **relee** las
+reglas y las compara con `database.rules.json`.
+
+```text
+$ node firebase/deploy-rules.mjs --dry-run
+Proyecto:  tuthoras
+Base:      https://tuthoras-default-rtdb.firebaseio.com
+Reglas:    …/firebase/database.rules.json
+Modo:      dry-run (solo lectura)
+…
+↔ Las reglas activas ya coinciden en estructura.
+```
+
+**2. Persistencia del cierre — ahora diagnosticable.**
+
+El diagnóstico solo comprobaba el transporte. Con `status: "OK"` se podía dibujar y
+**«Guardar pizarra» devolvía 500** si faltaba la migración: dos cadenas independientes y
+una sola vigilada (GOTCHA-079). Ahora responde:
+
+```json
+{
+  "configured": true,
+  "status": "OK",
+  "persistence": "OK",
+  "persistenceHint": "El cierre de sesión se puede guardar.",
+  "databaseUrl": "https://tuthoras-default-rtdb.firebaseio.com"
+}
+```
+
+`persistence: "TABLE_MISSING"` significa que el job `migrate` del CI no llegó a aplicar
+`whiteboard_sessions`. La migración también se puede aplicar a mano con
+`dotnet ef database update --project AuraLearn.Infrastructure --startup-project AuraLearn.Api`.
+
+**3. Descubribilidad (Fase 2.5).** Un add-on de Meet **no se abre por URL** y se instala
+por cuenta, así que la tarjeta de la sesión ahora avisa:
+«Dentro de la reunión puedes abrir la pizarra colaborativa en Actividades → Tus
+complementos → TutHoras».
+
+**Verificado:** `dotnet test` **501/501** (8 omitidos) · `tsc` limpio · `npm run lint`
+0 errores.
+
+### Pendiente de la Fase 3
+
+1. Dos cuentas en una reunión real: trazo cruzado (A ve lo de B en < 1 s).
+2. «Limpiar» de un lado borra en ambos.
+3. Cerrar y reabrir el panel conserva el lienzo (`onChildAdded` reentrega lo escrito).
+4. **Cierre brusco** (cerrar la pestaña sin guardar) → el otro participante guarda y el
+   log llega completo.
+5. Prueba negativa: cuenta ajena a la reserva → `PERMISSION_DENIED` en RTDB y 404 en el API.
+
 ## Riesgos residuales de la fase
 
 

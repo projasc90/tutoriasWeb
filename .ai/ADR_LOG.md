@@ -28,6 +28,8 @@ maxLines: 80
 | [ADR-018](#adr-018) | Foto de Google del usuario en `users.photo_url` y menú de cuenta en el header | Vigente | 2026-12-03 |
 | [ADR-023](#adr-023) | App Flutter nativa para estudiantes y tutores + catálogos de plataforma servidos por API | Vigente | 2026-12-06 |
 | [ADR-025](#adr-025) | Config de pago editable por el Admin: `sinpe_account` como cuarta fila singleton | Vigente | 2026-12-08 |
+| [ADR-026](#adr-026) | Pizarra colaborativa en Google Meet con RTDB como transporte y *rules* como autorización | Vigente | 2026-12-09 |
+| [ADR-027](#adr-027) | Sala de pizarra ligada a la reserva, identidad por ID token y log fuera del transporte | Vigente | 2026-12-09 |
 
 ## ADRs supersedidas
 
@@ -803,3 +805,127 @@ checkout caía a `?? "88888888"` tras un refresco.
   pagando a la anterior).
 - `SinpeAccountService` necesita `UpsertAsync`+validador explícito: FluentValidation
   no valida por estar en DI (GOTCHA-052).
+
+---
+
+## ADR-026
+
+**Título:** Pizarra colaborativa dentro de Google Meet con Firebase Realtime Database como transporte y *rules* como autorización
+**Estado:** Vigente · **Fecha:** 2026-12-09
+
+**Contexto:** el pedido fue la pizarra **dentro de la reunión**, no una página
+aparte. El canal de sesión ya existe (Google Calendar + Meet, ADR-017), y la
+plataforma ya tiene Firebase Auth como proveedor de identidad (ADR-013): cada
+`User.ExternalSubject` es un UID de Firebase.
+
+Se evaluaron tres transportes y los tres primeros se descartaron por límites de
+la plataforma, no por preferencia:
+
+| Opción | Por qué no |
+|---|---|
+| SignalR en el contenedor de Vercel | `maxDuration` de 300 s (800 s como máximo): un WebSocket persistente no cabe en el modelo de ejecución |
+| Firestore | 1 escritura/s **por documento**: habría que trocear cada trazo en decenas de documentos |
+| Postgres + polling | latencia inaceptable y presión constante sobre el *pooler* de Neon |
+| **RTDB** | pensada para escrituras frecuentes por nodo; `onChildAdded` reconstruye el lienzo al entrar |
+
+**Decisión:**
+
+1. **RTDB es el transporte**, con un nodo por sala: `whiteboard/{roomId}/events/{seq}`
+   y `whiteboard/{roomId}/checkpoint`.
+2. **La autorización son las *rules*, no un token de sala.** `participants` es un
+   **mapa** `uid→true` para que la regla se resuelva con
+   `data.child('participants').child(auth.uid).exists()` (un array en RTDB se
+   guarda como `{"0":…}` y obligaría a recorrer índices).
+3. **El API escribe el *grant*** `whiteboard_rooms/{roomId}` con credenciales de
+   administrador, que no pasan por las reglas. Los clientes solo leen ese nodo.
+4. `events/{seq}` exige `authorUid == auth.uid`: nadie firma trazos como otra
+   persona. `$other` deniega todo lo que no sea `whiteboard_rooms` o `whiteboard`.
+5. El **add-on vive en el `web/` de Vercel**, no en Firebase Hosting: un solo
+   despliegue, un solo dominio y el mismo `next.config.ts` que controla el
+   encuadre.
+
+**Alternativas descartadas:**
+
+- *Servidor propio de WebSockets en un VPS*: resuelve el límite pero añade un
+  proceso, un dominio y un punto de fallo para un requisito de dos participantes.
+- *Token de sala firmado en lugar de reglas*: el token habría que validarlo en un
+  servidor intermedio; RTDB no ejecuta código propio, así que sin *rules* no hay
+  dónde validarlo.
+- *Yjs/CRDT sobre WebRTC*: menos infraestructura, pero exige señalización y un
+  servidor de apoyo igualmente, y no deja rastro consultable del cierre.
+
+**Consecuencias:**
+
+- **RTDB no se puede probar en local**: el SDK exige `addOnOrigins` con `https`
+  y Meet inyecta `meet_sdk`. La validación es contra producción.
+- La REST de RTDB exige **dos** scopes (`firebase.database` + `userinfo.email`) y
+  el claim `iat`; con uno solo el canje devuelve un token que falla con 401
+  (GOTCHA-075). `GET /api/whiteboard/diagnostics` (Admin) distingue el paso que
+  falla.
+- Las *rules* se despliegan con `firebase/deploy-rules.mjs` (service account,
+  sin Firebase CLI) y el script **relee** lo aplicado para confirmar.
+- El plan preveía una Cloud Function de barrido para *grants* vencidos; **no está
+  implementada** y hoy nada purga `whiteboard/{roomId}`. Con ~4 MB por hora de
+  dibujo y 1 GB de almacenamiento gratuito, son unos 2-3 meses de uso normal:
+  hay que resolverlo antes de crecer, y la forma correcta es purgar solo salas
+  con `expiresAt` vencido (nunca al cerrar: reabrir una sala guardada debe
+  conservar el lienzo).
+
+---
+
+## ADR-027
+
+**Título:** Sala de pizarra ligada a la reserva, identidad por ID token y log fuera del transporte
+**Estado:** Vigente · **Fecha:** 2026-12-09
+
+**Contexto:** con el transporte decidido (ADR-026) quedaba definir **quién** entra,
+**cuándo** y **dónde vive el dato**. Un lienzo colaborativo puede filtrar
+información entre reservas si la sala no está atada a algo que el servidor ya
+valida.
+
+**Decisión:**
+
+1. **La sala es la reserva.** `roomId = reservation.Id.ToString("N")`: no hay
+   tabla de salas ni identificador aleatorio. Abrir la pizarra exige ser
+   partícipe de una reserva `Confirmed`.
+2. **Ventana propia, más ancha que la de la reunión**: abre 15 min antes y vive
+   **2 h después** del fin. `whiteboardWindow` en `web/lib/sessions.ts` es espejo
+   del servidor; no depende de `meetLink` (que con Google Calendar deshabilitado
+   puede no existir) y por eso el panel no usa `joinWindow` (GOTCHA-072).
+3. **La identidad es el ID token de Firebase**, no el JWT del API: las reglas
+   comparan `auth.uid`, así que el navegador se autentica con el mismo proveedor
+   de ADR-013. Un solo login en el panel lateral sirve para ambos marcos (side
+   panel y main stage comparten partición de storage).
+4. **El *grant* incluye al solicitante siempre.** Los tutores del seed no tienen
+   `UserId`, así que exigir identidad de Firebase a **ambos** devolvía 422 a
+   reservas perfectamente válidas (GOTCHA-073). El otro lado solo entra si está
+   vinculado; el que abre siempre entra.
+5. **El transporte nunca escribe en Postgres.** El log se persiste **solo al
+   cerrar**: `finalize` recibe el log completo (leído del nodo, no del estado
+   local, para no perder los trazos del otro participante) y lo guarda como
+   `jsonb` en `whiteboard_sessions`, una fila por sala. `finalize` es idempotente
+   y acepta un log más completo (cierre brusco recuperado del checkpoint).
+6. **Un fallo del transporte es 503, no 422.** La diferencia no es cosmética:
+   422 afirmaría que la petición del usuario está mal cuando el problema es del
+   servidor.
+
+**Alternativas descartadas:**
+
+- *Sala con ID aleatorio y token de invitación*: permite enlaces compartibles,
+  que es justo lo que no se quiere en una tutoría privada.
+- *Persistir cada trazo en Postgres*: convierte el *pooler* de Neon en cuello de
+  botella y duplica el coste de escritura sin dar nada a cambio (el log ya está
+  en RTDB hasta el cierre).
+- *Guardar solo el log local del que cierra*: pierde los trazos del otro
+  participante.
+
+**Consecuencias:**
+
+- `POST /api/whiteboard/rooms` acepta los alias `reservationId`/`roomId` y
+  cualquier formato de GUID (`D`/`N`/`B`/`P`): el `roomId` que emite el API va en
+  `"N"` y el convertidor de `Guid` de System.Text.Json **solo acepta `"D"`**
+  (GOTCHA-078 rev.2).
+- El diagnóstico comprueba **dos** cadenas: el transporte (RTDB) y la tabla
+  `whiteboard_sessions`. Sin la migración, dibujar funciona y «Guardar pizarra»
+  devuelve 500.
+- Desinstalar el add-on es por cuenta: no se puede revocar desde el servidor.

@@ -45,6 +45,7 @@ Matriz única de configuración. Si una variable no aparece aquí, no es necesar
 | `GoogleCalendar__ClientId` / `__ClientSecret` / `__RefreshToken` | No | Aborta si es parcial | Sin las tres: reservas sin enlace Meet. |
 | `Firebase__ServiceAccountJson` | No | — | **Pizarra (RTDB).** JSON completo de la service account en una línea. Sin él el endpoint de salas responde 503 y el resto del producto sigue igual (a diferencia de las variables de arriba, **no** aborta el arranque: la pizarra es aditiva). Da escritura sobre toda la base: rotarla si se filtra. |
 | `Firebase__DatabaseUrl` | No | — | Opcional. Si falta se deriva `https://{project_id}-default-rtdb.firebaseio.com`. Debe ser `https`. |
+| `CRON_SECRET` | No | Purga apagada (404) | **Mantenimiento de la pizarra.** Vercel Cron llama a `POST /api/whiteboard/maintenance/purge` cada día a las 04:00 UTC y envía `Authorization: Bearer $CRON_SECRET` por su cuenta. Sin esta variable el endpoint responde **404** (apagado, no abierto): un despliegue sin el secreto no expone un borrado masivo. Solo borra salas con `expiresAt` vencido. |
 | `Storage__Provider` | No | — | Solo `Local` en dev con volumen persistente. |
 | `ApplyMigrations` | No | — | Solo en el job `migrate`. **Nunca** en el servicio. |
 
@@ -66,7 +67,7 @@ Matriz única de configuración. Si una variable no aparece aquí, no es necesar
 | Firebase (Android) | SHA-1 y SHA-256 del keystore de release. |
 | Google Cloud Console | OAuth consent + refresh token para `GoogleCalendar__*` (ver `docs/plans/2026-12-02-google-meet-sessions/deploy.md`). |
 | Google Cloud Console | Add-on de Meet: **Workspace Marketplace SDK** + **Workspace add-ons API**, y un *HTTP deployment* con `sidePanelUrl=https://tuthoras.study/meet/sidepanel`. El manifest está en `docs/plans/2026-12-09-pizarra-meet/deploy.md`. |
-| Firebase Console | **Realtime Database** creada (región `us-central1` o la del proyecto) y reglas desplegadas desde `firebase/` (`firebase deploy --only database`). Service account en Configuración → Cuentas de servicio → Generar clave privada → `Firebase__ServiceAccountJson` (proyecto `api` de Vercel). |
+| Firebase Console | **Realtime Database** creada (región `us-central1` o la del proyecto) y reglas desplegadas desde `firebase/` (`node firebase/deploy-rules.mjs`, no requiere la CLI). Service account en Configuración → Cuentas de servicio → Generar clave privada → `Firebase__ServiceAccountJson` (proyecto `api` de Vercel). |
 | Neon | PITR activo; probar una restauración al menos una vez. |
 | Vercel | 2 proyectos, 1 Blob store privado, integración Neon. |
 
@@ -76,6 +77,7 @@ Matriz única de configuración. Si una variable no aparece aquí, no es necesar
 |---------|-------------------|
 | `Jwt__Key` | Todas las sesiones se invalidan (los usuarios deben volver a entrar). |
 | `Firebase__ServiceAccountJson` | La pizarra deja de poder abrir salas nuevas (503) hasta actualizar la variable; las sesiones ya cerradas no se afectan. Las reglas de RTDB no cambian. |
+| `CRON_SECRET` | La purga diaria devuelve 404 y el nodo de la pizarra deja de limpiarse. No afecta a abrir ni cerrar salas. |
 | `BLOB_READ_WRITE_TOKEN` | Rompe las subidas en curso; hay que redesplegar. |
 | `NEON_CONNECTION_STRING` | Solo afecta al job `migrate`. |
 | `GoogleCalendar__RefreshToken` | Los enlaces Meet dejan de generarse hasta re-autorizar. |

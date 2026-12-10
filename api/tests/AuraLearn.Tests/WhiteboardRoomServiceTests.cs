@@ -227,6 +227,33 @@ public class WhiteboardRoomServiceTests
 
     // ── Cierre de la sesión ───────────────────────────────────────────
 
+    /// <summary>
+    /// El diagnóstico de Admin comprueba **dos** cadenas independientes. Sin la
+    /// migración aplicada, dibujar funciona (RTDB) y «Guardar pizarra» devuelve 500;
+    /// ese estado debe ser reportable, no adivinable.
+    /// </summary>
+    [Fact]
+    public async Task IsPersistenceReady_refleja_el_estado_de_la_tabla()
+    {
+        _sessions.IsAvailableAsync(Arg.Any<CancellationToken>()).Returns(false);
+        Assert.False(await CreateService().IsPersistenceReadyAsync(CancellationToken.None));
+
+        _sessions.IsAvailableAsync(Arg.Any<CancellationToken>()).Returns(true);
+        Assert.True(await CreateService().IsPersistenceReadyAsync(CancellationToken.None));
+    }
+
+    /// <summary>
+    /// La purga del transporte pasa por el puerto: nada de lógica de vencimiento en el
+    /// controller, que es donde se colaría un borrado de salas vivas.
+    /// </summary>
+    [Fact]
+    public async Task PurgeExpiredRooms_devuelve_lo_que_reporta_el_transporte()
+    {
+        _store.PurgeExpiredAsync(Arg.Any<CancellationToken>()).Returns(7);
+
+        Assert.Equal(7, await CreateService().PurgeExpiredRoomsAsync(CancellationToken.None));
+    }
+
     private static List<WhiteboardEventDto> ValidEvents(int strokes = 3) =>
         [.. Enumerable.Range(0, strokes).Select(i => new WhiteboardEventDto(
             $"{1_000 + i:D13}-{StudentUid}",

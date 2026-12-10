@@ -8,6 +8,7 @@ account).
 |---|---|
 | `firebase.json` | Apunta al archivo de reglas. Permite `firebase deploy --only database`. |
 | `database.rules.json` | Reglas de Realtime Database: **son la autorización** de la pizarra. |
+| `deploy-rules.mjs` | Despliegue de reglas sin Firebase CLI (service account + `node:crypto`). |
 
 ## Cómo se autoriza una sala
 
@@ -45,11 +46,27 @@ account).
 
 ```bash
 cd firebase
-firebase deploy --only database --project tuthoras
+GOOGLE_APPLICATION_CREDENTIALS=~/Downloads/tuthoras-firebase-adminsdk-*.json \
+  node deploy-rules.mjs
 ```
 
-Requiere `firebase login` y que el proyecto `tuthoras` tenga creada la base de
-Realtime Database (Firebase Console → Realtime Database → Crear base).
+No hace falta la Firebase CLI ni `firebase login`: el script firma un JWT RS256
+con la **misma service account del API** (`Firebase__ServiceAccountJson`), lo
+canjea por un access token y hace el `PUT` a `/.settings/rules.json`, que es lo
+que hace la CLI por dentro. Después **relee** las reglas y compara con el
+archivo: un `200` del `PUT` no garantiza que producción quedó como se espera.
+
+```bash
+# Ver las reglas activas y el diff, sin cambiar nada
+GOOGLE_APPLICATION_CREDENTIALS=~/Downloads/…json node deploy-rules.mjs --dry-run
+```
+
+Alternativa equivalente si ya tienes la CLI autenticada:
+
+```bash
+cd firebase
+firebase deploy --only database --project tuthoras
+```
 
 ## Probar las reglas sin desplegar
 

@@ -20,11 +20,15 @@ import { TutorPageHeader } from "@/components/tutor/tutor-page-header";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
 import { useTutorSessions } from "@/hooks/use-tutor-sessions";
-import { completeSession, fetchWallet, retryMeetLink } from "@/lib/api";
+import { completeSession, cancelReservationByTutor, fetchWallet, retryMeetLink } from "@/lib/api";
 import { RESERVATION_STATUS_LABEL, RESERVATION_STATUS_TONE } from "@/lib/reservation-status";
 import { groupSessions } from "@/lib/session-order";
 import { formatCrc, formatSlotEsCr } from "@/lib/time";
 import type { Reservation } from "@/lib/api";
+
+/** Espejo de `CancelReservationByTutorRequest` en la API: el servidor rechaza fuera de rango. */
+const CANCEL_REASON_MIN = 10;
+const CANCEL_REASON_MAX = 300;
 
 export default function TutorSessionsPage() {
   const router = useRouter();
@@ -35,6 +39,13 @@ export default function TutorSessionsPage() {
   const [wallet, setWallet] = useState<number | null>(null);
   const [completingId, setCompletingId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+
+  // Cancelación por el tutor: la justificación es obligatoria (la exige el API).
+  const [cancelTarget, setCancelTarget] = useState<Reservation | null>(null);
+  const [cancelReason, setCancelReason] = useState("");
+  const [cancelError, setCancelError] = useState<string | null>(null);
+  const [cancellingId, setCancellingId] = useState<string | null>(null);
+
   const toast = useToast();
 
   const sessions = state.status === "success" ? state.data : null;
@@ -87,6 +98,33 @@ export default function TutorSessionsPage() {
     const result = await retryMeetLink(token, r.id);
     if (result.ok) reload();
     return result.ok && Boolean(result.data.meetLink);
+  };
+
+  const openCancel = (r: Reservation) => {
+    setCancelTarget(r);
+    setCancelReason("");
+    setCancelError(null);
+  };
+
+  const closeCancel = () => {
+    setCancelTarget(null);
+    setCancelReason("");
+    setCancelError(null);
+  };
+
+  const onCancelSession = async (r: Reservation) => {
+    if (!token) return;
+    setCancelError(null);
+    setCancellingId(r.id);
+    const result = await cancelReservationByTutor(token, r.id, cancelReason.trim());
+    setCancellingId(null);
+    if (result.ok) {
+      closeCancel();
+      reload();
+      toast.success("Sesión cancelada. El estudiante ya puede ver el motivo.");
+    } else {
+      setCancelError(result.error);
+    }
   };
 
   return (
@@ -142,6 +180,11 @@ export default function TutorSessionsPage() {
                   <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
                     {group.items.map((r) => {
                       const canComplete = r.status === "Confirmed" && hasEnded(r.endAt);
+                      // Mismo criterio que `ReservationStateMachine.CanCancelByTutor`:
+                      // una confirmada ya vencida se completa, no se cancela.
+                      const canCancelByTutor =
+                        (r.status === "PendingPayment" || r.status === "Confirmed") &&
+                        !hasEnded(r.endAt);
                       return (
                         <article key={r.id} className="flex h-full flex-col rounded-xl border border-outline-variant bg-surface-container-lowest p-5">
                           <div className="flex flex-wrap items-center gap-3">
@@ -174,6 +217,11 @@ export default function TutorSessionsPage() {
                               <p className="mt-1 text-body-md text-on-surface">{r.topics}</p>
                             </div>
                           )}
+                          {r.status === "Cancelled" && r.cancellationReason && (
+                            <p className="mt-2 text-label-md text-error">
+                              Cancelada por el tutor: {r.cancellationReason}
+                            </p>
+                          )}
                           {r.status === "Completed" && (
                             <div className="mt-2 flex flex-wrap items-center gap-2">
                               <p className="min-w-0 flex-1 text-label-md text-on-primary-container rounded-lg bg-primary-container p-3">
@@ -198,15 +246,28 @@ export default function TutorSessionsPage() {
                               />
                             </div>
                           )}
-                          {canComplete && (
-                            <button
-                              type="button"
-                              disabled={completingId === r.id}
-                              onClick={() => onComplete(r)}
-                              className="mt-auto self-start rounded-lg bg-primary px-4 py-2 text-on-primary text-label-md font-bold hover:bg-on-primary-fixed-variant disabled:opacity-50"
-                            >
-                              {completingId === r.id ? "Completando…" : "Completar sesión"}
-                            </button>
+                          {(canComplete || canCancelByTutor) && (
+                            <div className="mt-auto flex flex-wrap items-center gap-2 pt-4">
+                              {canComplete && (
+                                <button
+                                  type="button"
+                                  disabled={completingId === r.id}
+                                  onClick={() => onComplete(r)}
+                                  className="rounded-lg bg-primary px-4 py-2 text-on-primary text-label-md font-bold hover:bg-on-primary-fixed-variant disabled:opacity-50"
+                                >
+                                  {completingId === r.id ? "Completando…" : "Completar sesión"}
+                                </button>
+                              )}
+                              {canCancelByTutor && (
+                                <button
+                                  type="button"
+                                  onClick={() => openCancel(r)}
+                                  className="rounded-lg border border-error px-4 py-2 text-error text-label-md font-bold hover:bg-error hover:text-on-error"
+                                >
+                                  Cancelar sesión
+                                </button>
+                              )}
+                            </div>
                           )}
                           {actionError && completingId === r.id && (
                             <p className="mt-2 text-label-md text-error">{actionError}</p>
@@ -220,6 +281,71 @@ export default function TutorSessionsPage() {
             </div>
           ) : null}
         </section>
+
+        {/* Modal de cancelación: el tutor debe justificar el motivo y el estudiante lo verá. */}
+        {cancelTarget && (
+          <div
+            className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="cancel-session-title"
+          >
+            <div className="w-full max-w-md rounded-xl bg-surface-container-lowest p-6 shadow-xl">
+              <h2 id="cancel-session-title" className="text-title-md font-bold text-on-surface">
+                Cancelar sesión
+              </h2>
+              <p className="mt-2 text-body-md text-on-surface-variant">
+                Vas a cancelar la sesión con <strong>{cancelTarget.studentName}</strong> del{" "}
+                {formatSlotEsCr(cancelTarget.startAt)}.
+              </p>
+              <p className="mt-3 rounded-lg bg-tertiary-container p-3 text-label-md text-on-tertiary-container">
+                {cancelTarget.status === "Confirmed"
+                  ? "El estudiante recibirá el monto íntegro en su monedero: al ser una cancelación tuya, no aplica la ventana de anticipación."
+                  : "La reserva todavía no tiene pago confirmado, así que no hay monto que devolver."}
+              </p>
+              <label htmlFor="cancel-reason" className="mt-4 flex flex-col gap-1.5">
+                <span className="text-label-md font-semibold text-on-surface">
+                  Motivo (mínimo {CANCEL_REASON_MIN} caracteres)
+                </span>
+                <textarea
+                  id="cancel-reason"
+                  value={cancelReason}
+                  onChange={(event) => setCancelReason(event.target.value)}
+                  rows={3}
+                  maxLength={CANCEL_REASON_MAX}
+                  placeholder="Ej. tuve una emergencia familiar y no podré atender."
+                  className="rounded-lg bg-surface-container-low px-3 py-2 text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"
+                />
+                <span className="self-end text-label-sm text-on-surface-variant">
+                  {cancelReason.trim().length}/{CANCEL_REASON_MAX}
+                </span>
+              </label>
+              {cancelError && (
+                <p role="alert" className="mt-2 text-label-md text-error">{cancelError}</p>
+              )}
+              <div className="mt-4 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={closeCancel}
+                  className="rounded-lg border border-outline px-4 py-2 text-on-surface"
+                >
+                  Volver
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void onCancelSession(cancelTarget)}
+                  disabled={
+                    cancelReason.trim().length < CANCEL_REASON_MIN ||
+                    cancellingId === cancelTarget.id
+                  }
+                  className="rounded-lg bg-error px-4 py-2 text-on-error font-bold disabled:opacity-50"
+                >
+                  {cancellingId === cancelTarget.id ? "Cancelando…" : "Sí, cancelar"}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </main>
   );
 }

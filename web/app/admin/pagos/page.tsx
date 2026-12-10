@@ -147,15 +147,10 @@ export default function AdminPaymentsPage() {
                         </p>
                       )}
                     </div>
-                    <div className="mt-auto flex flex-wrap gap-2">
-                      <button
-                        type="button"
-                        onClick={() => void openComprobante(p.reservationId)}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-outline-variant px-4 py-2 text-label-md font-bold text-on-surface transition-colors hover:bg-surface-container-low"
-                      >
-                        <MaterialIcon name="attachment" className="text-[18px]" />
-                        Ver comprobante
-                      </button>
+                    {/* Orden de la fila: primero la acción primaria (aprobar), luego
+                        rechazar y al final la consulta del comprobante, que no decide
+                        nada y por eso va como badge circular de solo icono. */}
+                    <div className="mt-auto flex items-center gap-2">
                       <button
                         type="button"
                         disabled={isDeciding}
@@ -171,6 +166,15 @@ export default function AdminPaymentsPage() {
                         className="rounded-lg border border-error px-4 py-2 text-error text-label-md font-bold hover:bg-error hover:text-on-error disabled:opacity-50"
                       >
                         Rechazar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void openComprobante(p.reservationId)}
+                        aria-label="Ver el comprobante del pago"
+                        title="Ver comprobante"
+                        className="ml-auto grid h-10 w-10 shrink-0 place-items-center rounded-full bg-surface-container-high text-on-surface-variant transition-colors hover:bg-surface-container-highest hover:text-on-surface focus-visible:ring-2 focus-visible:ring-primary"
+                      >
+                        <MaterialIcon name="attachment" className="text-[20px]" aria-hidden="true" />
                       </button>
                     </div>
                   </article>

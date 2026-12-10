@@ -35,6 +35,15 @@ public static class ReservationStateMachine
     public static bool CanCancel(ReservationStatus current) =>
         current is ReservationStatus.PendingPayment or ReservationStatus.Confirmed;
 
+    /// <summary>
+    /// Indica si el tutor puede cancelar la sesión. Comparte estados con
+    /// <see cref="CanCancel"/> pero es un método propio porque las consecuencias
+    /// difieren (el tutor exige justificación y el estudiante pagado recibe el monto
+    /// íntegro): tener una sola fuente evita que ambas reglas se separen con el tiempo.
+    /// Una reserva <c>Confirmed</c> ya vencida no se cancela, se **completa**.
+    /// </summary>
+    public static bool CanCancelByTutor(ReservationStatus current) => CanCancel(current);
+
     /// <summary>Indica si la reserva puede ser decidida (aprobada/rechazada) por un Admin.</summary>
     public static bool CanDecide(ReservationStatus current) =>
         current == ReservationStatus.PendingPayment;

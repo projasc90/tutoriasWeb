@@ -236,9 +236,57 @@ public class ReservationsController : ControllerBase
         return Ok(result.Value);
     }
 
+    /// <summary>
+    /// El tutor dueño cancela una sesión que todavía no ha ocurrido, con una
+    /// justificación obligatoria. Si el estudiante ya había pagado, recupera el
+    /// monto <b>íntegro</b> en su monedero (la causa es del tutor, no suya).
+    ///
+    /// Una sesión <c>Confirmed</c> ya vencida no se cancela: se completa.
+    /// </summary>
+    [HttpPatch("{id:guid}/tutor-cancel")]
+    [ProducesResponseType(typeof(ReservationDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(object), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(object), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<ActionResult<ReservationDto>> CancelByTutor(
+        Guid id,
+        [FromBody] CancelReservationByTutorRequest request,
+        CancellationToken ct)
+    {
+        // Admin incluido: la propiedad se valida contra Slot.Tutor.UserId en el
+        // servicio, igual que /complete y /meet (ADR-020). Un Admin sin perfil de
+        // tutor recibe 403 desde ahí.
+        if (!User.IsInRole("Tutor") && !User.IsInRole("Admin"))
+            return Forbid();
+
+        var result = await _service.CancelByTutorAsync(id, GetUserId(), request, ct);
+
+        if (result.IsNotFound) return NotFound();
+        if (result.IsForbidden) return Forbid();
+        if (result.IsConflict)
+            return Conflict(new { error = "CANNOT_CANCEL_IN_TERMINAL_STATE" });
+
+        if (result.IsInvalid)
+        {
+            // Dos causas distintas de 422 en el mismo flag: se distinguen aquí
+            // derivando del request, igual que CreateBlock con los códigos del bloque.
+            var reasonLength = request.Reason?.Trim().Length ?? 0;
+            var reasonInvalid =
+                reasonLength < CancelReservationByTutorRequest.MinReasonLength
+                || reasonLength > CancelReservationByTutorRequest.MaxReasonLength;
+
+            return UnprocessableEntity(new
+            {
+                error = reasonInvalid ? "CANCEL_REASON_INVALID" : "SESSION_ALREADY_ENDED",
+            });
+        }
+
+        return Ok(result.Value);
+    }
+
     /// <summary>El tutor dueño marca la sesión como concluida (con liquidación).</summary>
-    [HttpPatch("{id:guid}/complete")]
-    public async Task<ActionResult> Complete(Guid id, CancellationToken ct)
+    [HttpPatch("{id:guid}/complete")]    public async Task<ActionResult> Complete(Guid id, CancellationToken ct)
     {
         // El servicio valida la propiedad con Slot.Tutor.UserId, así que un Admin
         // sin perfil de tutor recibe 403 igual: aquí solo se admite el rol.

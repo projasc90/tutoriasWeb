@@ -7,38 +7,38 @@ maxLines: 60
 
 # Estado actual — TutHoras
 
-**Fecha:** 2026-12-10 · **web:** 0.39.0 · **app:** 0.1.1 · **api:** .NET 10 (511 tests)
+**Fecha:** 2026-12-10 · **web:** 0.41.0 · **app:** 0.1.1 · **api:** .NET 10 (518 tests)
 
 ## Componentes
 
 | Componente | Estado |
 |------------|--------|
-| `api/` | Activo. 511 tests (8 omitidos sin `AURALEARN_TEST_POSTGRES`). **Pizarra: backend completo** — salas, cierre y purga diaria; RTDB con reglas verificadas en producción. |
-| `web/` | Activo. 38 rutas (`/meet/mainstage`, `/meet/sidepanel`). **Pizarra: canvas colaborativo** sobre RTDB desde el panel de Meet. |
+| `api/` | Activo. 518 tests (8 omitidos sin `AURALEARN_TEST_POSTGRES`). **Pizarra: backend completo** — salas, cierre y purga diaria; RTDB con reglas verificadas en producción. |
+| `web/` | Activo. 38 rutas. **Pizarra completa**: lápiz, goma, formas, texto, historial y descarga PNG. |
 | `app/` | Activo. 49 tests. Pendiente: alinear checkout con `/api/sinpe-account`, exponer metodología/temas. |
 | `docs/manual/` | Activo. PDF de 46 páginas; falta captura de `/checkout/<id>`. |
 | `portal/` | Reservado. |
 
-## Último entregado (0.39.0 — 2026-12-10)
+## Último entregado (0.41.0 — 2026-12-10)
 
-**Pizarra guardable, consultable y descargable desde el historial.**
+- **Formas y texto** (línea, flecha, rectángulo, elipse, texto) sin tocar `api/` ni
+  las reglas: viajan como `type: "stroke"` + `kind`. `outlinePoints` unifica el
+  hit-test de la goma. **GOTCHA-087.**
+- El aviso de guardado pasa a **texto inline** en la cabecera y el botón **alterna**
+  `Guardar` ⇄ `Reabrir pizarra` (antes se deshabilitaba cuando había que reabrir).
+- **`ctx.font` no acepta variables CSS**: la asignación inválida se ignora en
+  silencio y el texto salía a 10 px. **GOTCHA-086.**
 
-- **«Al guardar se desconecta» no era la red**: el servidor cierra la sala y las
-  reglas rechazan escrituras; el cliente seguía dibujando y leía el rechazo como
-  caída de red. Ahora solo lectura + **Reabrir pizarra**. **GOTCHA-084.**
-- **Ver y descargar** la pizarra de una sesión pasada:
-  `GET /api/whiteboard/sessions/{reservationId}` (participante o 404), modal con vista
-  previa y PNG, reutilizando `buildScene`/`renderScene`. **GOTCHA-085** (el log
-  camelCase se releía con el serializador por defecto → todo `null`).
-- Anterior: modelo de escena (goma, deshacer, sin scroll en el iframe),
-  **GOTCHA-080/081/082/083**; purga diaria con `CRON_SECRET`.
+## Anterior (0.40.0 — 2026-12-10)
 
-**Anterior (0.36.x):** Fase 0 ✅ en Meet, Fases 1-2 y el fix del 400 (dos causas).
+**El tutor puede cancelar con justificación** (`tutor-cancel`, reembolso íntegro;
+`reservations.cancellation_reason`). Detalle en `version-changes.md`.
+
+**Anterior:** pizarra guardable y descargable (0.39.0) · add-on en Meet (0.36.x).
 
 ## Pendientes inmediatos
 
-1. **Pizarra — Fase 3**: dos participantes reales (trazo cruzado, limpiar, reapertura
-   del panel y cierre brusco).
+1. **Pizarra — Fase 3**: dos participantes reales (formas, goma cruzada, cierre brusco).
 2. **App Flutter**: `checkout_screen.dart` sigue con `88888888` y `AURALEARN-TUTORIA`;
    `booking-engine` y `lib/time.ts` siguen en `America/Costa_Rica`.
 3. **`/tutores` es dinámica** (lee `searchParams`): revisar impacto en Vercel.
@@ -57,4 +57,4 @@ maxLines: 60
   Nada de catálogos hardcodeados: usar `/api/catalogs`.
 - DTO de entrada: `sealed class` con `{ get; init; }` e identificadores `string?`
   normalizados — un record posicional no enlaza por nombre (GOTCHA-078).
-- Tests de integración: `AURALEARN_TEST_POSTGRES`; sin él se **omiten**, nunca pasan en silencio.
+- Tests de integración: `AURALEARN_TEST_POSTGRES`; sin él se **omiten**, no pasan en silencio.

@@ -110,6 +110,12 @@ export type Reservation = {
   expiresAt: string;
   confirmationNumber: string | null;
   decisionReason: string | null;
+  /**
+   * Justificación del tutor al cancelar. `null` cuando la reserva no está
+   * cancelada o cuando la canceló el estudiante (él no necesita motivo): si hay
+   * texto, el estudiante sabe que fue el tutor y por qué.
+   */
+  cancellationReason?: string | null;
   /** ISO 8601 UTC. */
   createdAt: string;
   /**
@@ -1814,7 +1820,8 @@ export async function openStudentComprobante(
   }
 }
 
-/** PATCH /api/reservations/{id}/cancel — cancela la reserva del estudiante. */export async function cancelReservation(
+/** PATCH /api/reservations/{id}/cancel — cancela la reserva del estudiante. */
+export async function cancelReservation(
   token: string,
   reservationId: string,
 ): Promise<ApiResult<Reservation>> {
@@ -1832,6 +1839,52 @@ export async function openStudentComprobante(
     }
     if (!res.ok) {
       return { ok: false, error: "No se pudo cancelar la reserva." };
+    }
+
+    const data = (await res.json()) as Reservation;
+    return { ok: true, data };
+  } catch {
+    return { ok: false, error: "No se pudo conectar con el servidor" };
+  }
+}
+
+/**
+ * PATCH /api/reservations/{id}/tutor-cancel — el tutor cancela una sesión con
+ * justificación obligatoria (10–300 caracteres). Si el estudiante ya había
+ * pagado, el monto **íntegro** vuelve a su monedero: la causa es del tutor, así
+ * que no aplica la ventana de anticipación del estudiante.
+ *
+ * Una sesión confirmada cuya hora ya pasó no se cancela: se completa (422).
+ */
+export async function cancelReservationByTutor(
+  token: string,
+  reservationId: string,
+  reason: string,
+): Promise<ApiResult<Reservation>> {
+  try {
+    const res = await fetch(`${BASE_URL}/api/reservations/${reservationId}/tutor-cancel`, {
+      method: "PATCH",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ reason }),
+    });
+
+    if (res.status === 403) {
+      return { ok: false, error: "Solo el tutor de esta sesión puede cancelarla." };
+    }
+    if (res.status === 409) {
+      return { ok: false, error: "Esta sesión ya no se puede cancelar." };
+    }
+    if (res.status === 422) {
+      return { ok: false, error: "La sesión ya terminó: complétala en lugar de cancelarla." };
+    }
+    if (res.status === 401) {
+      return { ok: false, error: "Tu sesión expiró. Vuelve a iniciar sesión." };
+    }
+    if (!res.ok) {
+      return { ok: false, error: "No se pudo cancelar la sesión." };
     }
 
     const data = (await res.json()) as Reservation;

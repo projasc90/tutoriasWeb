@@ -10,6 +10,72 @@ maxLines: 90
 Changelog por versión. Clasificación permitida: `feat`, `fix`, `refactor`, `db`, `test`, `docs`.
 > Solo las **4 versiones más recientes**; el histórico (≤ v0.31.0) vive en `.ai/archive/version-changes-historico.md`.
 
+## v0.41.0 — 2026-12-10
+
+- **feat(pizarra):** formas y texto en el lienzo: **línea, flecha, rectángulo, elipse
+  y texto**, además del lápiz y la goma. Sin cambios en `api/` ni en las reglas de
+  RTDB: el objeto viaja con `type: "stroke"` y un campo `kind`, que el `.validate` no
+  restringe ni `ValidateEvents` inspecciona.
+- **refactor(pizarra):** `SceneStroke` → `SceneObject` con `kind`; `drawStrokes` →
+  `drawObjects` (switch por forma) y `visibleStrokes` → `visibleObjects`. Nuevo
+  `outlinePoints(object)` que aproxima cualquier forma a una polilínea, de modo que el
+  **hit-test de la goma sigue siendo uno solo** (distancia punto-segmento) en vez de
+  una ecuación por forma: 4 vértices para el rectángulo, 32 muestras para la elipse,
+  la caja del texto.
+- **feat(pizarra):** dos ritmos de envío. El lápiz sigue volcando cada 100 ms (flujo
+  continuo); las formas y el texto emiten **un solo** evento al terminar.
+- **feat(pizarra):** el texto se escribe en un `<input>` superpuesto en el punto
+  pulsado (`Enter` confirma, `Escape` cancela). `prompt()` está bloqueado en iframes
+  de terceros, así que no era una opción.
+- **fix(pizarra):** el aviso de guardado pasa a ser **texto inline** junto al título
+  (`N elemento(s) · TutHoras · ✓ Guardada HH:MM`) y el botón **alterna** entre
+  `Guardar` y `Reabrir pizarra`. Antes el aviso ocupaba una fila propia de ~44 px que
+  le robaba altura al lienzo (GOTCHA-083) y el botón de guardar quedaba deshabilitado
+  justo cuando había que reabrir.
+- **fix(pizarra):** `send()` y `collectLog()` vuelven a enumerar campos a mano — el
+  mismo error de GOTCHA-082 — así que `kind`, `text` y `fontSize` se habrían perdido en
+  silencio. Ahora el cuerpo del evento se construye por **exclusión** (`eventData`), y
+  la vista previa castea `data` a `Partial<Chunk>` en lugar de a una lista cerrada de
+  campos.
+- **fix(pizarra):** `ctx.font` no acepta variables CSS: `var(--font-sans, …)` se
+  ignora en silencio y el texto salía a 10 px (el tamaño inicial del contexto), sin
+  error alguno. Ahora usa una familia real.
+- Validado: `dotnet test` **518/518** (8 omitidos) · `tsc` limpio · lint 0 errores
+  (8 warnings previos) · `next build` OK.
+
+## v0.40.0 — 2026-12-10
+
+- **feat(sesiones):** el tutor puede **cancelar una sesión con justificación** desde
+  `/tutor/sesiones`. Las reglas de cancelación eran exclusivas del estudiante (el
+  `PATCH /cancel` está acotado con `[Authorize(Roles = "Estudiante")]` y valida
+  `StudentId`), así que se añade un contrato propio:
+  `PATCH /api/reservations/{id}/tutor-cancel` con `{ reason }` obligatorio
+  (10–300). Propiedad contra `Slot.Tutor.UserId` (Admin incluido si tiene perfil).
+- **Regla de dinero:** si la reserva estaba `Confirmed`, el estudiante recupera el
+  monto **íntegro** al monedero **sin** la ventana de anticipación: la causa es del
+  tutor, no del estudiante. Motivo de ledger nuevo `TutorCancellationRefund = 5` para
+  distinguirlo del `CancellationCredit` del estudiante. `PendingPayment` no acredita
+  (nunca salió dinero).
+- **Una `Confirmed` vencida no se cancela, se completa:** cancelarla sería no pagarle
+  al tutor una sesión ya dada (422 `SESSION_ALREADY_ENDED`). En un bloque se cancelan
+  todas sus sesiones, salvo las ya vencidas (ADR-021: el bloque es una sola compra).
+- **db:** columna `reservations.cancellation_reason` (varchar 500, nullable) +
+  migración `20261210200246_AddReservationCancellationReason` con `Down()` y bloque
+  `// ROLLBACK MANUAL`. `null` = canceló el estudiante, así una sola columna dice
+  quién canceló.
+- **fix(ui):** el botón «Completar sesión» ya no queda pegado a la card «Sala de la
+  sesión». Pasa a una **fila de acciones** con `mt-auto … pt-4`, el mismo ritmo que
+  `/estudiante/reservas`, y suma «Cancelar sesión» (borde `error`).
+- **feat(ui):** el estudiante ve «Cancelada por el tutor: {motivo}» en el bloque de
+  cerradas.
+- **fix(ui):** `/admin/pagos` ordena **Aprobar → Rechazar → comprobante**, alineados
+  en una fila; el comprobante deja de ser un botón con texto y pasa a **badge circular
+  gris** de solo icono (`rounded-full bg-surface-container-high`, `aria-label`).
+- **test(api):** 7 casos de `CancelByTutorAsync` (inexistente, ajeno, motivo corto,
+  terminal, reembolso íntegro, pendiente sin reembolso, vencida). **518/518**.
+- Validado: `dotnet build` 0/0 · `dotnet test` 518/518 · `tsc` limpio · lint 0 errores
+  · `next build` OK.
+
 ## v0.39.0 — 2026-12-10
 
 - **fix(pizarra):** «al guardar la pizarra se desconecta». **No era la red.** Al

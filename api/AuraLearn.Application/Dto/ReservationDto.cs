@@ -63,6 +63,13 @@ public record ReservationDto(
     public string? ComprobanteStoragePath { get; init; }
 
     /// <summary>
+    /// Justificación que escribió el tutor al cancelar. Null cuando la reserva no
+    /// está cancelada o cuando la canceló el estudiante: la presencia del texto es
+    /// lo que permite al estudiante saber que fue el tutor y por qué.
+    /// </summary>
+    public string? CancellationReason { get; init; }
+
+    /// <summary>
     /// Resumen del bloque para el checkout: todas sus reservas y el monto total a
     /// transferir. Solo se rellena cuando <see cref="BookingGroupId"/> no es null.
     /// </summary>
@@ -166,6 +173,26 @@ public record SubmitComprobanteRequest(
 
 /// <summary>Decisión del admin sobre un comprobante.</summary>
 public record DecidePaymentRequest(string Decision, string? Reason);
+
+/// <summary>
+/// Cancelación de una sesión por parte del tutor. La justificación es obligatoria:
+/// el estudiante tiene derecho a saber por qué le cancelaron.
+///
+/// Es <c>sealed class</c> con <c>{ get; init; }</c> y no un record posicional: el
+/// binder de minimal APIs/controllers no enlaza por nombre un record posicional
+/// (GOTCHA-078) y el motivo llegaría siempre null.
+/// </summary>
+public sealed class CancelReservationByTutorRequest
+{
+    /// <summary>Justificación escrita por el tutor.</summary>
+    public string? Reason { get; init; }
+
+    /// <summary>Longitud mínima del motivo (mismo umbral que el rechazo del Admin).</summary>
+    public const int MinReasonLength = 10;
+
+    /// <summary>Longitud máxima del motivo (espejo de <c>reservations.cancellation_reason</c>).</summary>
+    public const int MaxReasonLength = 300;
+}
 
 /// <summary>
 /// Temas de la sesión que el estudiante escribe en el checkout (opcional).

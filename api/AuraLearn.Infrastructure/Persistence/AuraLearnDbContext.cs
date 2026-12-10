@@ -171,6 +171,12 @@ public class AuraLearnDbContext(DbContextOptions<AuraLearnDbContext> options) : 
             entity.Property(r => r.ComprobantePhone).HasColumnName("comprobante_phone").HasMaxLength(20);
             entity.Property(r => r.ComprobanteSubmittedAt).HasColumnName("comprobante_submitted_at");
             entity.Property(r => r.DecisionReason).HasColumnName("decision_reason").HasMaxLength(500);
+
+            // Justificación del tutor al cancelar: null = canceló el estudiante.
+            // Es texto libre, así que se acota igual que el motivo del rechazo.
+            entity.Property(r => r.CancellationReason)
+                .HasColumnName("cancellation_reason").HasMaxLength(500);
+
             entity.Property(r => r.ConfirmedAt).HasColumnName("confirmed_at");
             entity.Property(r => r.CancelledAt).HasColumnName("cancelled_at");
             entity.Property(r => r.CreatedAt).HasColumnName("created_at");

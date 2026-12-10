@@ -17,4 +17,12 @@ public enum WalletEntryReason
     /// (monto negativo; agrupa una o varias sesiones completadas).
     /// </summary>
     PayoutTransfer = 4,
+
+    /// <summary>
+    /// Reembolso al estudiante porque **el tutor** canceló una sesión ya pagada.
+    /// Se separa de <see cref="CancellationCredit"/> para que la auditoría distinga
+    /// la cancelación del estudiante de la imputable al tutor: esta no depende de la
+    /// anticipación ni aplica la ventana de 12 h, porque la causa no es del estudiante.
+    /// </summary>
+    TutorCancellationRefund = 5,
 }

@@ -10,7 +10,39 @@ maxLines: 120
 > Máximo 5 entradas. La más reciente arriba con detalle; las anteriores en tabla
 > compacta.
 
-## Sprint actual — Add-on de pizarra para Google Meet (0.37.0, fases 0-2)
+## Sprint actual — Cancelación del tutor y cola de pagos (0.40.0)
+
+**Periodo:** 2026-12-10 · plan `docs/plans/2026-12-10-tutor-cancel-payment-actions/`
+
+### Qué motivó el cambio
+El tutor no tenía **ninguna** forma de cancelar: `PATCH /reservations/{id}/cancel` está
+acotado a `Roles = "Estudiante"` y valida `StudentId`. Además el botón «Completar
+sesión» quedaba pegado a la card de la sala.
+
+### Decisiones cerradas (no reabrir)
+- **Contrato nuevo, no aflojar el del estudiante**: `PATCH {id}/tutor-cancel` con
+  `{ reason }` (10–300). Proviedad contra `Slot.Tutor.UserId`.
+- **Reembolso íntegro y sin ventana de anticipación** si estaba `Confirmed`: la causa
+  es del tutor. Motivo de ledger propio `TutorCancellationRefund = 5`.
+- **Una `Confirmed` vencida no se cancela, se completa** (422 `SESSION_ALREADY_ENDED`).
+- **`cancellation_reason` nullable = «canceló el estudiante»**: una sola columna
+  distingue al autor sin añadir un enum de autor.
+- En un bloque se cancela **todo el grupo**, salvo las sesiones ya vencidas (ADR-021).
+
+### Trampas encontradas
+- El scaffolder de EF vuelve a proponer los **12 `UpdateData` de `tutors`**
+  (`approach_items`/`subjects`): es el drift de ADR-012. Descartarlos siempre, igual
+  que en `AddWhiteboardSessions`. Efecto colateral: `migrations
+  has-pending-model-changes` responde «Changes…» **aunque** el snapshot sí tenga la
+  columna nueva (comprobarlo con `migrations script`, no con ese comando).
+- `npm run build` falla en `prebuild` sin `NEXT_PUBLIC_API_URL`: correr
+  `node scripts/check-env.mjs --allow-local` y `next build` con URL pública simulada.
+
+### Siguiente
+Probar en entorno real: cancelar una `Confirmed` futura (motivo + monedero del
+estudiante) y una del bloque; revisar la fila de `/admin/pagos` en móvil.
+
+## Sprint anterior — Add-on de pizarra para Google Meet (0.37.0, fases 0-2)
 
 **Periodo:** 2026-12-09 · plan `docs/plans/2026-12-09-pizarra-meet/`
 

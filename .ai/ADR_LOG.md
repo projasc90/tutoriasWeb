@@ -929,3 +929,56 @@ valida.
   `whiteboard_sessions`. Sin la migración, dibujar funciona y «Guardar pizarra»
   devuelve 500.
 - Desinstalar el add-on es por cuenta: no se puede revocar desde el servidor.
+
+## ADR-028
+
+**Título:** Cancelación por el tutor — contrato propio, reembolso íntegro y una columna que dice quién canceló
+**Estado:** Vigente · **Fecha:** 2026-12-10
+
+**Contexto:** el tutor no tenía forma de cancelar. El único endpoint existente,
+`PATCH /api/reservations/{id}/cancel`, está acotado con
+`[Authorize(Roles = "Estudiante")]` y valida `reservation.StudentId`; además acredita
+el monedero **solo** si faltan `cancellationNoticeHours` (default 12 h). Añadir el
+tutor a ese endpoint exigía meter dos políticas de reembolso en el mismo método y
+aflojar el rol y la propiedad a la vez.
+
+**Decisión:**
+
+1. **Contrato propio:** `PATCH /api/reservations/{id}/tutor-cancel` con `{ reason }`
+   obligatorio (10–300). El `/cancel` del estudiante queda **intacto**. La propiedad
+   se valida contra `Slot.Tutor.UserId` (Admin incluido si tiene perfil), no contra el
+   rol — mismo criterio que `/complete` y `/meet`.
+2. **Reembolso íntegro y sin ventana de anticipación** cuando la reserva estaba
+   `Confirmed`: la causa del incumplimiento es del tutor y el estudiante no debe
+   perder el pago. `PendingPayment` no acredita nada (nunca salió dinero).
+3. **`WalletEntryReason.TutorCancellationRefund = 5`** en lugar de reutilizar
+   `CancellationCredit`: la auditoría del monedero debe distinguir un reembolso por
+   culpa del tutor de un crédito por cancelación propia.
+4. **Una `Confirmed` vencida no se cancela, se completa** (422
+   `SESSION_ALREADY_ENDED`). Cancelarla dejaría al tutor sin cobrar una sesión que ya
+   dio, que es peor que el problema que resuelve.
+5. **`reservations.cancellation_reason` nullable, sin enum de autor:** la presencia
+   del texto significa «canceló el tutor». Un enum obligaría a un `UPDATE` de datos
+   históricos y a mantener dos fuentes para el mismo hecho.
+6. **En un bloque se cancela el grupo entero** (ADR-021), salvo las sesiones ya
+   vencidas, que quedan para completar.
+
+**Alternativas descartadas:**
+
+- *Relajar `/cancel` a `Tutor | Estudiante` y distinguir por `StudentId`*: dos
+  políticas de reembolso y dos mensajes de error en un método, y el día que un Admin
+  sea además tutor la propiedad se vuelve ambigua.
+- *Reutilizar `decision_reason` para el motivo del tutor*: es el motivo del **rechazo
+  del Admin**; mezclarlos haría ilegible la auditoría de la cola de pagos.
+- *Reembolsar solo con ≥12 h, como el estudiante*: castiga al estudiante por una
+  cancelación que no provocó.
+
+**Consecuencias:**
+
+- El estudiante ve «Cancelada por el tutor: {motivo}» en su panel; no hay email
+  todavía (deuda registrada en el `summary` del plan).
+- La UI del tutor gana un modal con motivo obligatorio; el botón «Completar sesión»
+  pasa a una fila de acciones con `pt-4` en lugar de quedar pegado a la card de la sala.
+- `migrations has-pending-model-changes` sigue respondiendo «Changes…» por el drift de
+  los tutores semilla (ADR-012), no por esta columna: verificarlo con
+  `migrations script`.

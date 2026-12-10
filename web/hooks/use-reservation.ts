@@ -10,6 +10,7 @@
 import { useEffect, useState, useCallback } from "react";
 import {
   cancelReservation,
+  cancelReservationByTutor,
   createBookingBlock,
   createReservation,
   fetchReservation,
@@ -67,7 +68,28 @@ export function useReservation() {
     return result;
   }, []);
 
-  return { state, reset, create, createBlock, submitComprobante: submitComprobante_, cancel };
+  /** Cancelación por el tutor: exige justificación (la valida el API). */
+  const cancelByTutor = useCallback(
+    async (token: string, reservationId: string, reason: string) => {
+      setState({ status: "loading" });
+      const result = await cancelReservationByTutor(token, reservationId, reason);
+      setState(result.ok
+        ? { status: "success", data: result.data }
+        : { status: "error", error: result.error });
+      return result;
+    },
+    [],
+  );
+
+  return {
+    state,
+    reset,
+    create,
+    createBlock,
+    submitComprobante: submitComprobante_,
+    cancel,
+    cancelByTutor,
+  };
 }
 
 /**

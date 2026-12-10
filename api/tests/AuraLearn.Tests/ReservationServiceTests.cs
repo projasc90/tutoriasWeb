@@ -59,6 +59,35 @@ public class ReservationServiceTests
         CreatedAt = DateTime.UtcNow,
     };
 
+    /// <summary>
+    /// Slot cuyo tutor TIENE cuenta de usuario: la cancelación por el tutor se
+    /// autoriza contra <c>Slot.Tutor.UserId</c>, así que el mock de <c>_tutor</c>
+    /// (sin usuario) no sirve y se construye uno por test para no compartir estado.
+    /// </summary>
+    private static Slot CreateTutorSlot(Guid tutorUserId, DateTime? startAt = null)
+    {
+        var start = startAt ?? DateTime.UtcNow.Date.AddDays(1).AddHours(10);
+        return new Slot
+        {
+            Id = Guid.NewGuid(),
+            TutorId = _tutor.Id,
+            StartAt = start,
+            EndAt = start.AddHours(1),
+            Tutor = new Tutor
+            {
+                Id = _tutor.Id,
+                Name = _tutor.Name,
+                Credentials = _tutor.Credentials,
+                Institution = _tutor.Institution,
+                Bio = _tutor.Bio,
+                PriceCrc = _tutor.PriceCrc,
+                Subjects = ["Cálculo I"],
+                VerificationStatus = VerificationStatus.Verified,
+                UserId = tutorUserId,
+            },
+        };
+    }
+
     public ReservationServiceTests()
     {
         _service = new ReservationService(
@@ -290,6 +319,143 @@ public class ReservationServiceTests
         var result = await _service.CancelAsync(reservation.Id, studentId, default);
 
         Assert.True(result.IsConflict);
+    }
+
+    // --- Cancelación por el tutor: contrato nuevo (justificación obligatoria) ---
+
+    [Fact]
+    public async Task CancelByTutor_reserva_inexistente_NotFound()
+    {
+        _reservations.GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns((Reservation?)null);
+
+        var result = await _service.CancelByTutorAsync(
+            Guid.NewGuid(), Guid.NewGuid(),
+            new CancelReservationByTutorRequest { Reason = "Me enfermé y no puedo atender." }, default);
+
+        Assert.True(result.IsNotFound);
+    }
+
+    [Fact]
+    public async Task CancelByTutor_de_otro_tutor_Forbidden()
+    {
+        var slot = CreateTutorSlot(Guid.NewGuid());
+        var reservation = CreateReservation(slot.Id, Guid.NewGuid(), ReservationStatus.Confirmed);
+
+        _reservations.GetByIdAsync(reservation.Id, Arg.Any<CancellationToken>()).Returns(reservation);
+        _slots.GetByIdAsync(slot.Id, Arg.Any<CancellationToken>()).Returns(slot);
+
+        var result = await _service.CancelByTutorAsync(
+            reservation.Id, Guid.NewGuid(), // usuario ajeno al slot
+            new CancelReservationByTutorRequest { Reason = "No puedo atender esa hora." }, default);
+
+        Assert.True(result.IsForbidden);
+        Assert.Equal(ReservationStatus.Confirmed, reservation.Status);
+    }
+
+    [Fact]
+    public async Task CancelByTutor_motivo_corto_Invalid()
+    {
+        var tutorUserId = Guid.NewGuid();
+        var slot = CreateTutorSlot(tutorUserId);
+        var reservation = CreateReservation(slot.Id, Guid.NewGuid(), ReservationStatus.Confirmed);
+
+        _reservations.GetByIdAsync(reservation.Id, Arg.Any<CancellationToken>()).Returns(reservation);
+        _slots.GetByIdAsync(slot.Id, Arg.Any<CancellationToken>()).Returns(slot);
+
+        var result = await _service.CancelByTutorAsync(
+            reservation.Id, tutorUserId,
+            new CancelReservationByTutorRequest { Reason = "no" }, default);
+
+        Assert.True(result.IsInvalid);
+        Assert.Equal(ReservationStatus.Confirmed, reservation.Status);
+    }
+
+    [Fact]
+    public async Task CancelByTutor_estado_terminal_Conflict()
+    {
+        var tutorUserId = Guid.NewGuid();
+        var slot = CreateTutorSlot(tutorUserId);
+        var reservation = CreateReservation(slot.Id, Guid.NewGuid(), ReservationStatus.Cancelled);
+
+        _reservations.GetByIdAsync(reservation.Id, Arg.Any<CancellationToken>()).Returns(reservation);
+        _slots.GetByIdAsync(slot.Id, Arg.Any<CancellationToken>()).Returns(slot);
+
+        var result = await _service.CancelByTutorAsync(
+            reservation.Id, tutorUserId,
+            new CancelReservationByTutorRequest { Reason = "Ya no puedo atender la sesión." }, default);
+
+        Assert.True(result.IsConflict);
+    }
+
+    [Fact]
+    public async Task CancelByTutor_confirmada_reembolsa_integro_al_estudiante()
+    {
+        var tutorUserId = Guid.NewGuid();
+        var studentId = Guid.NewGuid();
+        // Faltan 2 h: por debajo de la ventana de 12 h del estudiante y aun así reembolsa,
+        // porque la causa de la cancelación es del tutor.
+        var slot = CreateTutorSlot(tutorUserId, DateTime.UtcNow.AddHours(2));
+        var reservation = CreateReservation(slot.Id, studentId, ReservationStatus.Confirmed);
+
+        _reservations.GetByIdAsync(reservation.Id, Arg.Any<CancellationToken>()).Returns(reservation);
+        _slots.GetByIdAsync(slot.Id, Arg.Any<CancellationToken>()).Returns(slot);
+
+        var result = await _service.CancelByTutorAsync(
+            reservation.Id, tutorUserId,
+            new CancelReservationByTutorRequest { Reason = "  Tuve una emergencia familiar.  " }, default);
+
+        Assert.True(result.IsDecided);
+        Assert.Equal(ReservationStatus.Cancelled, reservation.Status);
+        // El motivo se guarda recortado y viaja en el DTO que verá el estudiante.
+        Assert.Equal("Tuve una emergencia familiar.", reservation.CancellationReason);
+        Assert.Equal("Tuve una emergencia familiar.", result.Value!.CancellationReason);
+
+        await _wallet.Received(1).AddAsync(
+            Arg.Is<WalletEntry>(w => w.UserId == studentId
+                                  && w.AmountCrc == 14500
+                                  && w.Reason == WalletEntryReason.TutorCancellationRefund),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task CancelByTutor_pendiente_de_pago_no_reembolsa()
+    {
+        var tutorUserId = Guid.NewGuid();
+        var slot = CreateTutorSlot(tutorUserId, DateTime.UtcNow.AddHours(2));
+        var reservation = CreateReservation(slot.Id, Guid.NewGuid(), ReservationStatus.PendingPayment);
+
+        _reservations.GetByIdAsync(reservation.Id, Arg.Any<CancellationToken>()).Returns(reservation);
+        _slots.GetByIdAsync(slot.Id, Arg.Any<CancellationToken>()).Returns(slot);
+
+        var result = await _service.CancelByTutorAsync(
+            reservation.Id, tutorUserId,
+            new CancelReservationByTutorRequest { Reason = "Se me cruzó otra tutoría." }, default);
+
+        Assert.True(result.IsDecided);
+        Assert.Equal(ReservationStatus.Cancelled, reservation.Status);
+        // Sin pago confirmado no hay dinero que devolver.
+        await _wallet.DidNotReceive().AddAsync(Arg.Any<WalletEntry>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task CancelByTutor_confirmada_ya_vencida_Invalid()
+    {
+        var tutorUserId = Guid.NewGuid();
+        var slot = CreateTutorSlot(tutorUserId, DateTime.UtcNow.AddHours(-2));
+        var reservation = CreateReservation(slot.Id, Guid.NewGuid(), ReservationStatus.Confirmed);
+
+        _reservations.GetByIdAsync(reservation.Id, Arg.Any<CancellationToken>()).Returns(reservation);
+        _slots.GetByIdAsync(slot.Id, Arg.Any<CancellationToken>()).Returns(slot);
+
+        var result = await _service.CancelByTutorAsync(
+            reservation.Id, tutorUserId,
+            new CancelReservationByTutorRequest { Reason = "No pude conectarme a tiempo." }, default);
+
+        // Una sesión ya dada se completa, no se cancela: si no, el tutor no cobra.
+        Assert.True(result.IsInvalid);
+        Assert.Equal(ReservationStatus.Confirmed, reservation.Status);
+        await _wallet.DidNotReceive().AddAsync(Arg.Any<WalletEntry>(), Arg.Any<CancellationToken>());
     }
 
     // --- SubmitComprobante: monto incorrecto -> 422 ---

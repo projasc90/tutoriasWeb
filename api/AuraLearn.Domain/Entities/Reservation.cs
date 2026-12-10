@@ -70,6 +70,13 @@ public class Reservation
     /// <summary>Motivo del rechazo del comprobante (decisión del Admin).</summary>
     public string? DecisionReason { get; set; }
 
+    /// <summary>
+    /// Justificación que escribe el tutor al cancelar la sesión. Es obligatoria en
+    /// ese flujo y por eso su presencia identifica al autor: null significa que la
+    /// cancelación la hizo el estudiante (que no necesita dar razones).
+    /// </summary>
+    public string? CancellationReason { get; set; }
+
     public DateTime? ConfirmedAt { get; set; }
 
     public DateTime? CancelledAt { get; set; }

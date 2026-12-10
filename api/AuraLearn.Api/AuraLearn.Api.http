@@ -4,3 +4,17 @@ GET {{AuraLearn.Api_HostAddress}}/weatherforecast/
 Accept: application/json
 
 ###
+
+# Cancelar una sesión como tutor (rol Tutor o Admin con perfil de tutor).
+# La justificación es obligatoria (10–300 caracteres) y el estudiante la ve en
+# su panel; si ya había pagado, el monto íntegro vuelve a su monedero.
+# 409 CANNOT_CANCEL_IN_TERMINAL_STATE · 422 CANCEL_REASON_INVALID | SESSION_ALREADY_ENDED
+PATCH {{AuraLearn.Api_HostAddress}}/api/reservations/{{reservationId}}/tutor-cancel
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "reason": "Tuve una emergencia familiar y no podré atender la sesión."
+}
+
+###

@@ -192,6 +192,11 @@ export default function StudentReservasPage() {
                         {r.status === "Rejected" && r.decisionReason && (
                           <p className="mt-2 text-label-md text-error">Motivo: {r.decisionReason}</p>
                         )}
+                        {r.status === "Cancelled" && r.cancellationReason && (
+                          <p className="mt-2 text-label-md text-error">
+                            Cancelada por el tutor: {r.cancellationReason}
+                          </p>
+                        )}
                         {(r.status === "Confirmed" || r.status === "Completed") && r.meetLink && (
                           <div className="mt-4">
                             <JoinSession reservation={r} />

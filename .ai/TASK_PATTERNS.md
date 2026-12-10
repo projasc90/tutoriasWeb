@@ -1150,3 +1150,33 @@ Al añadir detalle al 400 aparecieron **dos** fallos distintos superpuestos:
 - **Regla:** deserializar no falla cuando los nombres no coinciden; falla en silencio.
   Un test que solo compruebe «no lanza» no prueba nada — hay que afirmar un valor.
 - **Aprendido en:** 2026-12-10 (`WhiteboardRoomService.GetStoredAsync`, v0.39.0).
+
+## GOTCHA-086 — `ctx.font` no acepta variables CSS (y falla en silencio)
+
+- **Contexto:** texto en el lienzo de la pizarra (`drawObjects`, `case "text"`).
+- **Síntoma:** el texto se dibujaba, pero **minúsculo** (10 px) ignorando el tamaño
+  calculado. Ningún error en consola.
+- **Causa:** `context.font = \`${size}px var(--font-sans, sans-serif)\``. La propiedad
+  `font` del canvas exige **nombres de familia reales**, no variables CSS. Una cadena
+  inválida hace que la asignación **se ignore**, y el contexto se queda con su fuente
+  inicial (`10px sans-serif`).
+- **Solución:** usar una familia concreta (`sans-serif`).
+- **Regla:** dentro de un canvas no existen ni variables CSS ni cascada: cualquier
+  estilo hay que resolverlo a un valor literal antes de asignarlo. Y como la asignación
+  inválida no lanza, hay que **verificar visualmente** el resultado, no solo que compile.
+- **Aprendido en:** 2026-12-10 (`web/lib/whiteboard-scene.ts`, v0.40.0).
+
+## GOTCHA-087 — Un `switch` por forma obliga a un hit-test por forma (salvo que unifiques el contorno)
+
+- **Contexto:** añadir línea, flecha, rectángulo, elipse y texto a la pizarra. La goma
+  ya funcionaba con distancia punto-segmento sobre la polilínea del lápiz.
+- **Riesgo evitado:** lo natural es escribir un hit-test por forma (ecuación de la
+  elipse, caja del texto, segmento de la línea…). Son cinco implementaciones que hay que
+  mantener sincronizadas con cinco `switch` de dibujo: en cuanto una diverja, la goma
+  borra donde no se ve.
+- **Solución:** `outlinePoints(object)` convierte **cualquier** objeto a una polilínea
+  (rect: 4 vértices; elipse: 32 muestras; texto: su caja) y el hit-test sigue siendo el
+  mismo de siempre.
+- **Regla:** cuando el dibujo necesita un `switch` por tipo, la interacción también.
+  Unifícalas en una representación común (contorno) antes de duplicar geometría.
+- **Aprendido en:** 2026-12-10 (`whiteboard-scene.ts`, v0.40.0).

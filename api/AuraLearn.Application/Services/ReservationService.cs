@@ -607,6 +607,115 @@ public class ReservationService(
     }
 
     /// <summary>
+    /// El tutor dueño cancela una sesión y debe justificarlo. Reglas:
+    ///
+    /// <list type="bullet">
+    ///   <item>Solo el tutor del slot (o un Admin con perfil de tutor) puede hacerlo.</item>
+    ///   <item>La justificación es obligatoria: el estudiante tiene derecho a saber
+    ///   por qué le cancelaron.</item>
+    ///   <item>Una reserva <c>Confirmed</c> cuyo slot ya terminó NO se cancela, se
+    ///   <b>completa</b>: cancelarla sería no pagarle al tutor una sesión ya dada.</item>
+    ///   <item>Si el estudiante ya había pagado, recupera el monto <b>íntegro</b> sin
+    ///   aplicar la ventana de anticipación: la causa es del tutor, no del estudiante.</item>
+    ///   <item>En un bloque se cancelan todas sus sesiones (ADR-021: el bloque es una
+    ///   sola compra y no debe quedar a medias).</item>
+    /// </list>
+    /// </summary>
+    public async Task<ReservationResult<ReservationDto>> CancelByTutorAsync(
+        Guid reservationId, Guid tutorUserId, CancelReservationByTutorRequest request,
+        CancellationToken ct)
+    {
+        var reservation = await reservations.GetByIdAsync(reservationId, ct);
+        if (reservation is null)
+            return ReservationResult<ReservationDto>.NotFound();
+
+        // La propiedad se valida contra el slot, no contra el rol: un Admin sin
+        // perfil de tutor no puede cancelar sesiones ajenas (mismo criterio que /complete).
+        var slot = await slots.GetByIdAsync(reservation.SlotId, ct);
+        if (slot is null || slot.Tutor.UserId != tutorUserId)
+            return ReservationResult<ReservationDto>.Forbidden();
+
+        var reason = request.Reason?.Trim() ?? string.Empty;
+        if (reason.Length < CancelReservationByTutorRequest.MinReasonLength
+            || reason.Length > CancelReservationByTutorRequest.MaxReasonLength)
+        {
+            return ReservationResult<ReservationDto>.Invalid();
+        }
+
+        if (!ReservationStateMachine.CanCancelByTutor(reservation.Status))
+            return ReservationResult<ReservationDto>.Conflict();
+
+        if (reservation.Status == ReservationStatus.Confirmed && slot.EndAt <= DateTime.UtcNow)
+            return ReservationResult<ReservationDto>.Invalid();
+
+        var cancelled = new List<Reservation>();
+        var refunds = new List<Reservation>();
+
+        void CancelOne(Reservation r)
+        {
+            // Solo se reembolsa lo que el estudiante ya pagó: en PendingPayment
+            // todavía no salió dinero de su bolsillo.
+            if (r.Status == ReservationStatus.Confirmed)
+                refunds.Add(r);
+
+            r.Status = ReservationStatus.Cancelled;
+            r.CancelledAt = DateTime.UtcNow;
+            r.CancellationReason = reason;
+            cancelled.Add(r);
+        }
+
+        if (reservation.BookingGroupId is { } groupId)
+        {
+            var group = await reservations.MutateGroupAsync(groupId, g =>
+            {
+                foreach (var r in g)
+                {
+                    if (!ReservationStateMachine.CanCancelByTutor(r.Status)) continue;
+
+                    // Una sesión del bloque ya vencida se deja para completar: el
+                    // resto sí se cancela, porque el estudiante ya no recibirá el bloque.
+                    if (r.Status == ReservationStatus.Confirmed && r.Slot.EndAt <= DateTime.UtcNow)
+                        continue;
+
+                    CancelOne(r);
+                }
+            }, ct);
+
+            // Lista vacía = la BD rechazó la escritura: conflicto en vez de un 500.
+            if (group.Count == 0)
+                return ReservationResult<ReservationDto>.Conflict();
+        }
+        else
+        {
+            CancelOne(reservation);
+            await reservations.UpdateAsync(reservation, ct);
+        }
+
+        // Reembolso íntegro al estudiante, sin la ventana de 12 h: el que incumplió
+        // fue el tutor. El motivo del ledger lo separa del crédito por cancelación
+        // propia en la auditoría del monedero.
+        foreach (var r in refunds)
+        {
+            await wallet.AddAsync(new WalletEntry
+            {
+                Id = Guid.NewGuid(),
+                UserId = r.StudentId,
+                AmountCrc = r.PriceCrc,
+                Reason = WalletEntryReason.TutorCancellationRefund,
+                ReservationId = r.Id,
+                CreatedAt = DateTime.UtcNow,
+            }, ct);
+        }
+
+        // El evento remoto deja de tener sentido: best-effort, nunca lanza.
+        foreach (var r in cancelled)
+            await meetCoordinator.TryDeleteAsync(r, ct);
+
+        return ReservationResult<ReservationDto>.Decided(
+            ToDto(reservation, slot.Tutor.Name, slot.StartAt, slot.EndAt));
+    }
+
+    /// <summary>
     /// Guarda los temas que el estudiante quiere tratar en la sesión (los escribe
     /// en el checkout y el tutor los ve en su panel junto al nombre del alumno).
     ///
@@ -880,5 +989,6 @@ public class ReservationService(
             BookingGroupId = r.BookingGroupId,
             Subject = r.Subject,
             Topics = r.Topics,
+            CancellationReason = r.CancellationReason,
         };
 }

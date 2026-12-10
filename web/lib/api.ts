@@ -2760,9 +2760,11 @@ export async function createWhiteboardRoom(
     const res = await fetch(`${BASE_URL}/api/whiteboard/rooms`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-      // Se envían los dos nombres a propósito: si la versión desplegada del API lee
-      // `roomId` (o `reservationId`), el enlace funciona igual. Un 400 aquí no dice
-      // nada al usuario y cuesta un ciclo de deploy diagnosticarlo.
+      // Se envían los dos alias a propósito: el escenario principal solo conoce el
+      // identificador que viajó en `additionalData` (formato "N", sin guiones) y el
+      // servidor acepta cualquiera de los dos nombres con cualquier formato de GUID.
+      // `web` y `api` se despliegan por separado, así que tolerar ambos lados evita
+      // que un desfase de versiones rompa la apertura de la sala.
       body: JSON.stringify({ reservationId, roomId: reservationId }),
     });
 

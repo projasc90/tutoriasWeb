@@ -7,13 +7,13 @@ maxLines: 60
 
 # Estado actual — TutHoras
 
-**Fecha:** 2026-12-09 · **web:** 0.36.0 · **app:** 0.1.1 · **api:** .NET 10 (489 tests)
+**Fecha:** 2026-12-09 · **web:** 0.36.1 · **app:** 0.1.1 · **api:** .NET 10 (500 tests)
 
 ## Componentes
 
 | Componente | Estado |
 |------------|--------|
-| `api/` | Activo. 489 tests xUnit pasando (8 de integración omitidos sin `AURALEARN_TEST_POSTGRES`). Cuenta SINPE editable en BD, temas de sesión y perfil de tutor configurable. **Pizarra: backend completo** (salas + cierre), transporte RTDB configurado y verificado en el arranque. |
+| `api/` | Activo. 500 tests xUnit pasando (8 de integración omitidos sin `AURALEARN_TEST_POSTGRES`). Cuenta SINPE editable en BD, temas de sesión y perfil de tutor configurable. **Pizarra: backend completo** (salas + cierre), transporte RTDB configurado y verificado en el arranque. |
 | `web/` | Activo. 38 rutas en build (`/meet/mainstage` y `/meet/sidepanel`). Buscador de portada con filtros reales, perfil sin datos inventados, checkout con foto, SINPE configurable y contador real. **Pizarra (Fase 2)**: canvas colaborativo sobre RTDB. |
 | `app/` | Activo. 49 tests. **Pendiente**: alinear checkout con `/api/sinpe-account` y exponer metodología/temas. |
 | `docs/manual/` | Activo. PDF de 46 páginas; falta captura de `/checkout/<id>`. |
@@ -41,6 +41,22 @@ sesiones en ventana y `startActivity`). 38 rutas.
 `dotnet ef database update` en dev y el trazo real entre dos participantes.
 
 **Anterior:** add-on Fase 0 + backend Fase 1 (0.35.0).
+
+## Último entregado (0.36.1 — 2026-12-09)
+
+**Fix del 400 al abrir la sala de pizarra: dos causas superpuestas.**
+
+1. `CreateWhiteboardRoomRequest` era un **record posicional** → System.Text.Json no
+   enlaza por nombre. Ahora es `sealed class` con `{ get; init; }`.
+2. El identificador era `Guid?`, pero el `roomId` que emite **el propio API** es
+   `ToString("N")` y el convertidor de `Guid` de System.Text.Json **solo acepta `"D"`**.
+   Ahora los alias son `string?` normalizados con `Guid.TryParse` (`D`/`N`/`B`/`P`).
+   **Este segundo fallo habría roto la apertura desde el escenario principal en el
+   siguiente deploy.**
+
+Además `InvalidModelStateResponseFactory` para que el 400 respete `{ error }`
+(no `ProblemDetails`), y `WhiteboardRequestBindingTests` (9 casos): los tests de
+controller y servicio no cubren el *model binding*, que es donde vivía el bug.
 
 
 ## Pendientes inmediatos

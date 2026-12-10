@@ -33,21 +33,61 @@ public sealed record FinalizeWhiteboardRequest(IReadOnlyList<WhiteboardEventDto>
 /// <summary>
 /// Petición de apertura de sala.
 ///
+/// **Es una clase con `init`, no un record posicional.** Con un record posicional,
+/// System.Text.Json puede interpretar el objeto entero como el valor del parámetro
+/// único y fallar con:
+///
+/// ```
+/// The JSON value could not be converted to CreateWhiteboardRoomRequest.
+/// Path: $.reservationId
+/// ```
+///
+/// Con propiedades escribibles cada campo se enlaza por nombre, sin depender de la
+/// aridad del constructor.
+///
 /// Acepta **dos alias** y ambos son opcionales a propósito:
 ///
 /// - `reservationId`: lo que envía el panel lateral, que conoce la reserva.
 /// - `roomId`: lo que reenvía el escenario principal, que solo tiene el identificador
-///   que viajó en `additionalData` (es el mismo valor en formato `"N"`).
+///   que viajó en `additionalData`.
 ///
-/// Si los dos campos fueran obligatorios y con un solo nombre, cualquier desajuste
-/// entre versiones del cliente y el servidor se manifiesta como un **400 vacío** de
-/// `[ApiController]`, imposible de diagnosticar desde la UI. Con esta forma, el
-/// servicio responde un 422 con código propio y el usuario ve la causa.
+/// Los identificadores llegan como **texto**, no como <see cref="Guid"/>, porque el
+/// `roomId` que emite este mismo API va en formato `"N"` (32 caracteres sin guiones)
+/// y el convertidor de `Guid` de System.Text.Json **solo acepta `"D"`**: enlazar
+/// directamente a `Guid?` devuelve `The JSON value is not in a supported Guid format`.
+/// Por eso se enlazan como `string` y se normalizan con <see cref="Guid.TryParse"/>
+/// (acepta `D`, `N`, `B` y `P`) al resolver el identificador.
 /// </summary>
-public sealed record CreateWhiteboardRoomRequest(Guid? ReservationId = null, Guid? RoomId = null)
+public sealed class CreateWhiteboardRoomRequest
 {
-    /// <summary>Identificador efectivo, sea cual sea el alias usado.</summary>
-    public Guid? ResolveId() => ReservationId ?? RoomId;
+    /// <summary>Identificador de la reserva (`"D"`, `"N"`, `"B"` o `"P"`).</summary>
+    public string? ReservationId { get; init; }
+
+    /// <summary>Alias del mismo identificador, usado por el escenario principal.</summary>
+    public string? RoomId { get; init; }
+
+    /// <summary>
+    /// Identificador efectivo, sea cual sea el alias usado. Devuelve `null` si no
+    /// viene ninguno o si ninguno es un GUID válido; el controller traduce eso a 422
+    /// con código en lugar de dejar que el enlace produzca un 400 opaco.
+    /// </summary>
+    public Guid? ResolveId()
+    {
+        foreach (var raw in new[] { ReservationId, RoomId })
+        {
+            if (string.IsNullOrWhiteSpace(raw))
+            {
+                continue;
+            }
+
+            if (Guid.TryParse(raw, out var id) && id != Guid.Empty)
+            {
+                return id;
+            }
+        }
+
+        return null;
+    }
 }
 
 /// <summary>Sesión cerrada y persistida.</summary>

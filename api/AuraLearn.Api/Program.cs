@@ -16,6 +16,7 @@ using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
@@ -389,6 +390,31 @@ builder.Services.AddRateLimiter(options =>
 builder.Services.AddControllers()
     .AddJsonOptions(o =>
         o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+
+// [ApiController] responde 400 con ProblemDetails ANTES de entrar al action, y ese
+// formato no es el contrato del repo: `web/lib/api.ts` y la app Flutter leen
+// `{ error }`. Además, un 400 de enlace no dice qué campo falló, así que la UI solo
+// puede mostrar «no se pudo». Se reemplaza por el mismo contrato con detalle por
+// campo: dos formas de fallar, un solo formato de error.
+builder.Services.Configure<ApiBehaviorOptions>(options =>
+{
+    options.InvalidModelStateResponseFactory = context =>
+    {
+        var details = context.ModelState
+            .Where(entry => entry.Value?.Errors.Count > 0)
+            .Select(entry => new
+            {
+                field = entry.Key,
+                messages = entry.Value!.Errors.Select(error =>
+                    string.IsNullOrWhiteSpace(error.ErrorMessage)
+                        ? "valor ausente o con formato inválido"
+                        : error.ErrorMessage),
+            });
+
+        return new BadRequestObjectResult(new { error = "INVALID_REQUEST", details });
+    };
+});
+
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 

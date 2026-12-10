@@ -10,6 +10,29 @@ maxLines: 90
 Changelog por versión. Clasificación permitida: `feat`, `fix`, `refactor`, `db`, `test`, `docs`.
 > Solo las **4 versiones más recientes**; el histórico (≤ v0.31.0) vive en `.ai/archive/version-changes-historico.md`.
 
+## v0.36.1 — 2026-12-09
+
+- **fix(api):** el 400 de `POST /api/whiteboard/rooms` tenía **dos** causas, no una.
+  (1) El DTO seguía siendo un **record posicional**: System.Text.Json no enlaza por
+  nombre y trata el objeto JSON entero como el valor del parámetro. Pasa a `sealed class`
+  con `{ get; init; }`. (2) El identificador estaba tipado `Guid?`, pero el `roomId` que
+  emite **este mismo API** es `ToString("N")` (sin guiones) y el convertidor de `Guid` de
+  System.Text.Json **solo acepta `"D"`**. Ahora ambos alias son `string?` y se normalizan
+  con `Guid.TryParse` (`D`/`N`/`B`/`P`), rechazando `Guid.Empty`. La causa (2) habría
+  roto la apertura **desde el escenario principal** en el deploy siguiente, así que se
+  corrigió antes de que apareciera en producción. **GOTCHA-078 rev. 2.**
+- **fix(api):** `InvalidModelStateResponseFactory` en `Program.cs` para que el 400 por
+  fallo de enlace respete el contrato `{ error }` del repo en lugar de devolver
+  `ProblemDetails`.
+- **test(api):** `WhiteboardRequestBindingTests` (9 casos). Los tests de controller y
+  servicio **no** cubren el *model binding* —construyen el DTO ya materializado y se
+  saltan System.Text.Json—, que es justo donde vivía el bug. Cubre los 4 formatos de
+  GUID, ambos alias, cuerpo vacío, texto no-GUID, `Guid.Empty` y campo desconocido.
+- Validado: `dotnet build` 0/0 · `dotnet test` **500/500** (8 omitidos) · `tsc` limpio ·
+  lint 0 errores (8 warnings previos).
+- Pendiente: `firebase deploy --only database`, migración en dev y la prueba real
+  de dibujo entre dos participantes.
+
 ## v0.36.0 — 2026-12-09
 
 - **feat(pizarra):** Fases 1 y 2 del add-on de Meet. Backend: `WhiteboardRoomService`

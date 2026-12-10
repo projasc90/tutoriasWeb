@@ -63,7 +63,11 @@ public class WhiteboardController(WhiteboardRoomService service) : ControllerBas
                 error = "WHITEBOARD_INVALID_REQUEST",
                 details = new[]
                 {
-                    new { field = "reservationId", messages = new[] { "Falta el identificador de la reserva." } },
+                    new
+                    {
+                        field = "reservationId",
+                        messages = new[] { "Falta el identificador de la reserva o no es un GUID válido." },
+                    },
                 },
             });
         }

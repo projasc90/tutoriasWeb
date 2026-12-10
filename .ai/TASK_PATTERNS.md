@@ -953,3 +953,34 @@ Formato: **Contexto → Error observado → Causa → Solución → Aprendido en
   para dar un error legible. Si el fallo de enlace es posible, hay que hacerlo explícito.
 - **Aprendido en:** 2026-12-09 (`WhiteboardController.Create`, `CreateWhiteboardRoomRequest`,
   v0.36.0).
+
+### Revisión 2 (2026-12-09) — el 400 tenía dos causas y la segunda era silenciosa
+
+Al añadir detalle al 400 aparecieron **dos** fallos distintos superpuestos:
+
+1. **El `record` seguía siendo posicional.** Con `record (Guid? A = null, Guid? B = null)`
+   System.Text.Json **no** enlaza por nombre: intenta convertir el objeto JSON entero en el
+   valor del parámetro y falla con `The JSON value could not be converted to
+   CreateWhiteboardRoomRequest. Path: $.reservationId`, además de marcar `request` como
+   ausente. Un record con parámetros opcionales **no** es un DTO de enlace seguro.
+2. **El formato del GUID.** El identificador estaba tipado `Guid?`, pero el `roomId` que
+   emite el propio API es `reservation.Id.ToString("N")` (32 caracteres, sin guiones) y
+   viaja así en el `additionalData` del add-on. El convertidor de `Guid` de System.Text.Json
+   **solo acepta formato `"D"`**: `The JSON value is not in a supported Guid format`.
+   Arreglar solo la aridad habría movido el 400 al siguiente deploy.
+
+- **Regla nueva (la importante):** si el servidor **emite** un identificador, debe existir
+  un test de **ida y vuelta** (serializar → deserializar) que lo vuelva a enlazar. Elegir
+  `ToString("N")` por compactitud de la clave del transporte sin comprobar el *binder* es
+  exactamente el hueco por donde entró este bug.
+- **Regla:** los tests de controller/servicio **no** cubren el *model binding*: construyen
+  el DTO ya materializado y se saltan System.Text.Json. Hace falta un test que deserialice
+  JSON con `new JsonSerializerOptions(JsonSerializerDefaults.Web)`.
+- **Regla:** DTO de entrada = `sealed class` con `{ get; init; }` + `string?` para
+  identificadores, normalizados con `Guid.TryParse` (acepta `D`, `N`, `B`, `P`) y
+  rechazando `Guid.Empty`.
+- **Regla:** `InvalidModelStateResponseFactory` en `Program.cs` para que el 400 también
+  respete el contrato `{ error }` del repo en lugar de devolver `ProblemDetails`.
+- **Aprendido en:** 2026-12-09 (`WhiteboardDto.cs`, `Program.cs`,
+  `WhiteboardRequestBindingTests.cs`, 500 tests).
+

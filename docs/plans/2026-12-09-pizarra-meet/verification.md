@@ -256,6 +256,60 @@ servidor se manifestaba como un fallo ciego.
 
 **Verificado:** `dotnet test` **491/491** · `tsc` limpio.
 
+### Bug 7 — el 400 anterior tenía **dos** causas, no una (2026-12-09, GOTCHA-078 rev. 2)
+
+**Síntoma:** tras desplegar la corrección del Bug 6, el 400 persistía, ahora **con**
+cuerpo:
+
+```
+$.reservationId: The JSON value could not be converted to
+                 AuraLearn.Application.Dto.CreateWhiteboardRoomRequest.
+                 Path: $.reservationId | LineNumber: 0 | BytePositionInLine: 51.
+request:         The request field is required.
+```
+
+**Causa 1 — el DTO seguía siendo un record posicional.** Aunque tuviera dos parámetros
+opcionales, System.Text.Json intentaba interpretar el objeto JSON **entero** como el
+valor del parámetro, y al no poderlo convertir marcaba además `request` como ausente.
+La corrección del Bug 6 no atacó la causa: solo añadió detalle al error.
+
+**Causa 2 — y esta era la que habría seguido rompiendo la pizarra:** el identificador
+se enlazaba a `Guid?`, pero el `roomId` que **este mismo API emite** va en formato `"N"`
+(`reservation.Id.ToString("N")`, 32 caracteres sin guiones) y viaja así en el
+`additionalData` del add-on. El convertidor de `Guid` de System.Text.Json **solo acepta
+formato `"D"`**:
+
+```
+The JSON value is not in a supported Guid format
+```
+
+Es decir: aun arreglando la aridad, el escenario principal habría recibido otro 400 al
+abrir la sala con el identificador que el propio servidor le entregó. El fallo estaba
+latente y solo se habría visto **después** del siguiente deploy.
+
+**Corrección:**
+
+| Cambio | Archivo |
+|--------|---------|
+| `record` posicional → `sealed class` con `{ get; init; }` | `WhiteboardDto.cs` |
+| `Guid?` → `string?` en ambos alias + normalización con `Guid.TryParse` (acepta `D`, `N`, `B`, `P`) y rechazo de `Guid.Empty` | `WhiteboardDto.cs` |
+| `InvalidModelStateResponseFactory` → `400 { error: "INVALID_REQUEST", details[] }` en lugar de `ProblemDetails` | `Program.cs` |
+| Mensaje de 422 distingue «falta» de «no es un GUID válido» | `WhiteboardController.cs` |
+| 9 tests de enlace con `JsonSerializerDefaults.Web`: los 4 formatos, alias, cuerpo vacío, texto inválido, `Guid.Empty`, campo desconocido | `WhiteboardRequestBindingTests.cs` |
+
+**Por qué ningún test lo detectó antes:** el fallo ocurría en el *model binding*, antes
+de que el action se ejecutara. Los tests existentes llamaban al servicio o al controller
+con un DTO ya construido, saltándose por completo System.Text.Json.
+
+**Verificado:** `dotnet test` **500/500** (492 previos + 9 nuevos − 1 renombrado), 8
+omitidos sin `AURALEARN_TEST_POSTGRES` · `dotnet build` 0 errores · `tsc` limpio ·
+`npm run lint` 0 errores.
+
+**Lección:** un formato de identificador que el servidor **emite** debe estar cubierto
+por un test de **ida y vuelta** (serializar → deserializar). El `ToString("N")` pasó
+desapercibido porque se eligió por compactitud de la clave en el transporte, sin
+comprobar que el mismo valor debía volver a entrar por el *binder*.
+
 ## Riesgos residuales de la fase
 
 

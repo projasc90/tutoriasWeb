@@ -10,6 +10,19 @@ maxLines: 90
 Changelog por versión. Clasificación permitida: `feat`, `fix`, `refactor`, `db`, `test`, `docs`.
 > Solo las **4 versiones más recientes**; el histórico (≤ v0.31.0) vive en `.ai/archive/version-changes-historico.md`.
 
+## v0.38.1 — 2026-12-09
+
+- **fix(pizarra):** el lienzo **acoplado al alto de la ventana de Meet**, sin scroll.
+  Cuatro causas encadenadas: (1) el layout de `/meet` usaba `min-h-dvh`, que crece con
+  el contenido en vez de ceñirse al marco del iframe; (2) los contenedores flex no
+  tenían `min-h-0`, así que la zona del lienzo no podía encoger y empujaba la página;
+  (3) el `<canvas>` era inline y su hueco de línea (~4 px) bastaba para desbordar;
+  (4) la barra de herramientas no cedía espacio en ventanas estrechas.
+  Ahora: `h-dvh overflow-hidden` en el layout, `min-h-0` en cada eslabón, canvas
+  `absolute inset-0 block` y barra más compacta con breakpoints `sm:`. El panel
+  lateral conserva scroll **interno** (`overflow-y-auto`) para no recortar contenido.
+- Validado: `tsc` limpio · lint 0 errores (8 warnings previos) · `next build` OK.
+
 ## v0.38.0 — 2026-12-09
 
 - **feat(pizarra):** **modelo de escena** (`web/lib/whiteboard-scene.ts`). El canvas

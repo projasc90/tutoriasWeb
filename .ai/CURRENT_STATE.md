@@ -7,7 +7,7 @@ maxLines: 60
 
 # Estado actual — TutHoras
 
-**Fecha:** 2026-12-09 · **web:** 0.38.0 · **app:** 0.1.1 · **api:** .NET 10 (506 tests)
+**Fecha:** 2026-12-09 · **web:** 0.38.1 · **app:** 0.1.1 · **api:** .NET 10 (506 tests)
 
 ## Componentes
 
@@ -19,18 +19,18 @@ maxLines: 60
 | `docs/manual/` | Activo. PDF de 46 páginas; falta captura de `/checkout/<id>`. |
 | `portal/` | Reservado. |
 
-## Último entregado (0.38.0 — 2026-12-09)
+## Último entregado (0.38.1 — 2026-12-09)
 
-**Pizarra con herramientas; falta la prueba con dos personas.**
+**Pizarra con herramientas y ajustada a la ventana de Meet; falta la prueba con dos.**
 
 - **Modelo de escena** (`web/lib/whiteboard-scene.ts`): el canvas es una proyección
-  del log, no un acumulador de píxeles. Habilita goma, deshacer y repintado por
-  resize; `hide`/`show` son aditivos y convergen sin estado mutable.
-- Lienzo **acoplado al contenedor** (`ResizeObserver` + DPR): antes tenía 1600×900
-  fijos y el CSS lo estiraba.
-- Goma colaborativa, deshacer/rehacer propios, color, grosor, opacidad y fondo de
-  puntos. Sin cambios en `api/` ni en las reglas de RTDB.
-- Anterior: bloqueo del dibujo por `uid` nulo (**GOTCHA-080**), purga con
+  del log, no un acumulador de píxeles. Habilita goma, deshacer y resize;
+  `hide`/`show` son aditivos y convergen sin estado mutable compartido.
+- **Sin scroll en el iframe**: `h-dvh overflow-hidden` en `/meet`, `min-h-0` en cada
+  eslabón flex y canvas `absolute inset-0 block`. **GOTCHA-083.**
+- Goma colaborativa, deshacer/rehacer propios, color, grosor y opacidad. Sin cambios
+  en `api/` ni en las reglas de RTDB.
+- Anterior: dibujo bloqueado por `uid` nulo (**GOTCHA-080**), purga diaria con
   `CRON_SECRET`, persistencia diagnosticable (**GOTCHA-079**).
 
 **Anterior (0.36.x):** Fase 0 ✅ en Meet, Fases 1-2 y el fix del 400 (dos causas).

@@ -263,17 +263,20 @@ export function MainStageView() {
   }
 
   return (
-    <div className="flex flex-1 flex-col gap-3 p-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    // `min-h-0` es lo que permite que la zona del lienzo encoja: sin él, el tamaño
+    // mínimo de un hijo flex es su contenido y el lienzo empuja la página hacia
+    // abajo (aparece scroll en el marco de Meet).
+    <div className="flex min-h-0 flex-1 flex-col gap-2 p-2 sm:gap-3 sm:p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="flex items-center gap-2 text-label-md text-on-surface-variant">
           <MaterialIcon name="draw" className="text-primary" />
           {visibleCount} trazo(s) en el lienzo
-          <span className="text-outline">·</span>
+          <span className="hidden text-outline sm:inline">·</span>
           <a
             href={getSiteUrl()}
             target="_blank"
             rel="noopener noreferrer"
-            className="underline hover:text-on-surface"
+            className="hidden underline hover:text-on-surface sm:inline"
           >
             TutHoras
           </a>
@@ -283,10 +286,10 @@ export function MainStageView() {
           type="button"
           onClick={handleSave}
           disabled={saving}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-label-md font-bold text-on-primary hover:bg-on-primary-fixed-variant disabled:opacity-60"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-label-md font-bold text-on-primary hover:bg-on-primary-fixed-variant disabled:opacity-60 sm:px-4 sm:py-2"
         >
           <MaterialIcon name="save" className="text-[16px]" />
-          {saving ? "Guardando…" : "Guardar pizarra"}
+          {saving ? "Guardando…" : "Guardar"}
         </button>
       </div>
 
@@ -301,7 +304,7 @@ export function MainStageView() {
         disabled={!room}
       />
 
-      <div className="min-h-0 flex-1">
+      <div className="relative min-h-0 flex-1 overflow-hidden">
         <WhiteboardCanvas
           chunks={chunks}
           tool={settings.tool}

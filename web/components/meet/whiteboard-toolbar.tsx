@@ -50,7 +50,7 @@ export function WhiteboardToolbar({
   const isEraser = settings.tool === "eraser";
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex flex-wrap items-center gap-1.5">
       {/* Herramientas */}
       <div
         role="group"
@@ -106,7 +106,7 @@ export function WhiteboardToolbar({
             step={1}
             value={settings.width}
             onChange={(event) => onChange({ width: Number(event.target.value) })}
-            className="h-1 w-20 cursor-pointer accent-primary"
+            className="h-1 w-14 cursor-pointer accent-primary sm:w-20"
           />
           <span className="w-4 text-right font-numeric text-on-surface">{settings.width}</span>
         </label>
@@ -120,7 +120,7 @@ export function WhiteboardToolbar({
             step={10}
             value={Math.round(settings.opacity * 100)}
             onChange={(event) => onChange({ opacity: Number(event.target.value) / 100 })}
-            className="h-1 w-20 cursor-pointer accent-primary"
+            className="h-1 w-14 cursor-pointer accent-primary sm:w-20"
           />
           <span className="w-8 text-right font-numeric text-on-surface">
             {Math.round(settings.opacity * 100)}%

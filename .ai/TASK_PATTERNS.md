@@ -1042,6 +1042,32 @@ Al añadir detalle al 400 aparecieron **dos** fallos distintos superpuestos:
 - **Aprendido en:** 2026-12-09 (`web/lib/firebase.ts`, `main-stage.tsx`,
   `use-whiteboard.ts`, `whiteboard-canvas.tsx`, v0.37.1).
 
+## GOTCHA-083 — `min-h-dvh` dentro de un iframe de Meet genera scroll
+
+- **Contexto:** add-on de la pizarra. El layout de `/meet` declaraba `min-h-dvh` y el
+  main stage usaba `flex flex-1 flex-col` sin `min-h-0`.
+- **Síntoma:** la pizarra aparecía cortada y con barra de scroll dentro del marco de
+  Meet; el lienzo no cabía en la ventana.
+- **Causa:** cuatro eslabones de la misma cadena.
+  1. `min-h-dvh` **crece** con el contenido: no fija la altura, solo pone un mínimo. El
+     objetivo era «que llene el marco», no «que pueda crecer».
+  2. En flexbox el tamaño mínimo de un hijo es su **contenido** (`min-height: auto`).
+     Sin `min-h-0`, un `flex-1` con un canvas dentro no encoge: empuja.
+  3. Un `<canvas>` es un elemento **inline** y deja un hueco de línea (~4 px) bajo él.
+     Suficiente para desbordar un marco ajustado.
+  4. La barra de herramientas con `flex-wrap` no cedía espacio: en una ventana
+     estrecha ocupaba tres filas y aplastaba el lienzo.
+- **Solución:** `h-dvh overflow-hidden` en el layout; `min-h-0` en cada contenedor flex
+  intermedio; canvas `absolute inset-0 block` dentro de un padre `relative min-h-0
+  flex-1`; barra compacta con `sm:` y enlaces que se ocultan en pantallas pequeñas.
+  El panel lateral mantiene `overflow-y-auto` **interno** para no recortar sesiones.
+- **Regla:** en un iframe, la altura se **fija** (`h-dvh`), no se deja como mínimo.
+  Y todo `flex-1` que deba encoger necesita `min-h-0` en su padre **y** en sí mismo.
+- **Regla:** un canvas dentro de un layout flex va `block` o `absolute inset-0`; nunca
+  inline, porque el hueco de línea rompe el ajuste por unos píxeles que nadie ve.
+- **Aprendido en:** 2026-12-09 (`app/meet/layout.tsx`, `main-stage.tsx`,
+  `whiteboard-canvas.tsx`, `whiteboard-toolbar.tsx`, v0.38.1).
+
 ## GOTCHA-081 — Un canvas incremental no admite goma, deshacer ni resize
 
 - **Contexto:** pizarra de Meet. El lienzo pintaba cada trozo **una sola vez** y lo

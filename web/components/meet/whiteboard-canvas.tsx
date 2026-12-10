@@ -300,7 +300,10 @@ export function WhiteboardCanvas({
       onPointerLeave={finishStroke}
       aria-label="Lienzo colaborativo de la sesión"
       role="img"
-      className={`h-full w-full touch-none rounded-xl border border-outline-variant ${
+      // `absolute inset-0` + `block`: el canvas se ciñe exactamente al contenedor
+      // relativo del main stage. Como elemento inline, además, deja un hueco de
+      // línea (~4 px) debajo que basta para provocar scroll en un marco ajustado.
+      className={`absolute inset-0 block h-full w-full touch-none rounded-xl border border-outline-variant ${
         tool === "eraser" ? "cursor-cell" : "cursor-crosshair"
       }`}
       // Fondo de puntos en CSS: no ensucia el bitmap (que algún día se exportará a

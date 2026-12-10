@@ -13,6 +13,12 @@ import type { ReactNode } from "react";
  *
  * Se marca `noindex` aquí y también en `robots.ts`: el add-on no tiene contenido
  * útil fuera de una reunión y no debe aparecer en buscadores.
+ *
+ * **Altura fija de viewport (`h-dvh`) y `overflow-hidden`.** Un iframe de Meet no
+ * tiene barra de scroll propia: si el contenido crece, el usuario se queda con una
+ * pizarra cortada y sin forma de llegar al resto. Con `min-h-dvh` (lo anterior) el
+ * contenedor crecía con el contenido; ahora mide exactamente lo que mide el marco y
+ * la zona del lienzo se queda con el espacio sobrante.
  */
 export const metadata: Metadata = {
   title: "Pizarra · TutHoras",
@@ -20,5 +26,7 @@ export const metadata: Metadata = {
 };
 
 export default function MeetLayout({ children }: { children: ReactNode }) {
-  return <div className="flex min-h-dvh flex-col bg-surface">{children}</div>;
+  return (
+    <div className="flex h-dvh flex-col overflow-hidden bg-surface">{children}</div>
+  );
 }

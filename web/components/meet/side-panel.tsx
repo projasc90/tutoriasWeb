@@ -338,7 +338,11 @@ export function SidePanelView() {
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex flex-1 flex-col gap-3 p-4">
+    // El layout de `/meet` mide exactamente el viewport (`h-dvh overflow-hidden`),
+    // así que el panel es quien decide si su contenido cabe o necesita scroll
+    // interno. `min-h-0` permite que el `overflow-y-auto` tenga efecto: sin él el
+    // hijo flex se queda con su altura de contenido y desborda el marco.
+    <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
       <header className="flex items-center gap-2">
         <MaterialIcon name="draw" className="text-primary" aria-hidden={false} />
         <h1 className="text-title-md text-on-surface">Pizarra</h1>

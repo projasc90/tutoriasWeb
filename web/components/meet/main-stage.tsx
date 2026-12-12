@@ -19,7 +19,7 @@ import {
 } from "@/components/meet/whiteboard-toolbar";
 import { WhiteboardMathPalette } from "@/components/meet/whiteboard-math-palette";
 import { useWhiteboard } from "@/hooks/use-whiteboard";
-import { buildScene, visibleObjects } from "@/lib/whiteboard-scene";
+import { buildScene, visibleObjects, DEFAULT_FONT_SIZE } from "@/lib/whiteboard-scene";
 import { readSession, saveSession, toSession } from "@/lib/auth";
 import { getMeetAddonProjectNumber, getSiteUrl } from "@/lib/env";
 import {
@@ -71,6 +71,13 @@ export function MainStageView() {
 
   /** Símbolo de la paleta listo para colocarse. `null` = dibujo normal. */
   const [armedSymbol, setArmedSymbol] = useState<string | null>(null);
+
+  /**
+   * Tamaño del texto y de los símbolos que se colocan, como fracción de la altura del
+   * lienzo. Es un estado global (no por sección): en una fórmula se mezclan símbolos de
+   * varias secciones y lo natural es que todos salgan al mismo cuerpo.
+   */
+  const [stampSize, setStampSize] = useState(DEFAULT_FONT_SIZE);
 
   const { chunks, send, clear, collectLog, error } = useWhiteboard(db, room, uid);
 
@@ -402,6 +409,7 @@ export function MainStageView() {
           opacity={settings.opacity}
           readOnly={savedAt !== null}
           armedSymbol={armedSymbol}
+          stampSize={stampSize}
           onChunk={handleChunk}
         />
 
@@ -409,6 +417,8 @@ export function MainStageView() {
           armed={armedSymbol}
           onArm={setArmedSymbol}
           disabled={!room || savedAt !== null}
+          size={stampSize}
+          onSize={setStampSize}
         />
       </div>
 

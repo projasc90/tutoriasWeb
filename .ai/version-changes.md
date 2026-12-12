@@ -10,6 +10,30 @@ maxLines: 90
 Changelog por versión. Clasificación permitida: `feat`, `fix`, `refactor`, `db`, `test`, `docs`.
 > Solo las **4 versiones más recientes**; el histórico (≤ v0.31.0) vive en `.ai/archive/version-changes-historico.md`.
 
+## v0.44.0 — 2026-12-12
+
+- **refactor(pizarra): la paleta de matemáticas pasa a riel + panel (patrón Photoshop).**
+  Antes las cuatro secciones estaban **apiladas** en un panel fijo: con 30+ glifos había
+  que recorrerlo entero y no cabía en el panel lateral de Meet. Ahora un **riel vertical**
+  de cuatro iconos (Operadores `calculate`, Cálculo `functions`, Griegas `π`, Plantillas
+  `superscript`) y **un solo panel abierto** a su derecha con los símbolos de esa sección.
+  Pulsar el icono activo lo cierra; **clic fuera** o `Escape` también, para que el panel
+  no tape el lienzo justo cuando se quiere dibujar.
+- **feat(pizarra): tamaño antes de colocar.** Control **S / M / L** en el panel
+  (`fontSize` = `0.03 / 0.04 / 0.06` de la altura del lienzo) con vista previa del glifo
+  armado a escala real. `stampSize` lo comparten la estampa de la paleta **y** el texto
+  escrito a mano: si solo lo usara uno, escribir `∑` desde la paleta y `x` a mano daría
+  dos tamaños distintos en la misma fórmula.
+- **fix(pizarra):** comentario de `SHAPE_TOOLS` duplicado en `whiteboard-canvas.tsx`
+  (residuo de la edición anterior).
+- **Sin cambios en `api/` ni en las reglas de RTDB**: `fontSize` ya viajaba en el evento
+  y `buildScene` lo lee; los símbolos siguen siendo `kind: "text"`.
+- **Deuda anotada:** redimensionar un objeto **ya colocado** (selección + tirador) exige
+  ocultarlo y reinsertarlo, porque el log es append-only y no hay evento de actualización;
+  el `id` cambiaría y rompería las pilas de deshacer/rehacer. Se decidió ajustar el tamaño
+  **antes** de colocar.
+- Validado: `tsc` limpio · lint 0 errores (8 warnings previos) · `next build` OK.
+
 ## v0.43.0 — 2026-12-12
 
 - **fix(pizarra): el texto no se podía escribir.** La rama `tool === "text"` de

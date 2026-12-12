@@ -1212,3 +1212,25 @@ Al añadir detalle al 400 aparecieron **dos** fallos distintos superpuestos:
   herramientas). TypeScript no avisa cuando la lista es un `Array<T>` y el valor nuevo
   es válido: el `includes` devuelve `false` y el comportamiento cambia en silencio.
 - **Aprendido en:** 2026-12-12 (`whiteboard-canvas.tsx` `SHAPE_TOOLS`, v0.43.0).
+
+## GOTCHA-090 — Un log append-only impide redimensionar lo ya dibujado
+
+- **Contexto:** pizarra de Meet. Se quería «seleccionar un símbolo ya colocado y
+  ajustar su tamaño».
+- **Por qué no se hizo:** el log de eventos es **append-only** y no existe un evento de
+  actualización; solo `stroke` (crea) y `hide`/`show` (oculta/muestra). Para cambiar el
+  `fontSize` de un objeto habría que **ocultarlo y reinsertarlo**, lo que:
+  1. le asigna un **`id` nuevo** (el `strokeId`),
+  2. deja huérfanas las pilas de deshacer/rehacer (que guardan ids),
+  3. duplica el objeto en el log (el oculto sigue ahí, contando para el tope de 20 000
+     eventos).
+- **Solución adoptada:** ajustar el tamaño **antes** de colocar (`stampSize` en la
+  paleta), que cubre el caso real sin tocar el modelo.
+- **Si algún día se necesita de verdad**, la vía limpia es un evento `update` con
+  `targetId` + los campos nuevos, dejando el anterior como base: eso **sí** encaja en un
+  log append-only sin cambiar ids. Cuesta: nueva regla de validación, `buildScene` con
+  reducción por `targetId`, y un `objectId` estable separado del evento.
+- **Regla:** antes de prometer «editar» algo, revisar si el modelo de persistencia es
+  append-only. Editar exige o reescribir (rompe la inmutabilidad) o una operación de
+  actualización explícita.
+- **Aprendido en:** 2026-12-12 (`whiteboard-scene.ts`, v0.44.0).

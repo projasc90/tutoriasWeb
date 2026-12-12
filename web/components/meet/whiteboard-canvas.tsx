@@ -39,9 +39,7 @@ export type WhiteboardTool = ObjectKind | "eraser";
 /** Radio de la goma en píxeles CSS. */
 const ERASER_RADIUS = 14;
 
-/** Herramientas que se dibujan arrastrando un rectángulo imaginario. */
-/**
- * Herramientas que se dibujan arrastrando un rectángulo imaginario.
+/** Herramientas que se dibujan arrastrando un rectángulo imaginario.
  *
  * `sqrt` va aquí y no como texto: se dibuja con trazos (gancho + barra) para que la
  * barra cubra exactamente lo que el tutor quiera encerrar bajo la raíz.
@@ -56,6 +54,7 @@ export function WhiteboardCanvas({
   opacity,
   readOnly = false,
   armedSymbol = null,
+  stampSize = DEFAULT_FONT_SIZE,
   onChunk,
 }: {
   chunks: Chunk[];
@@ -78,6 +77,14 @@ export function WhiteboardCanvas({
    * escribir varias integrales seguidas).
    */
   armedSymbol?: string | null;
+  /**
+   * Tamaño del texto que se coloca, como fracción de la altura del lienzo.
+   *
+   * Lo comparten la estampa de la paleta y el texto escrito a mano: si solo lo usara
+   * uno, escribir `∑` desde la paleta y `x` a mano daría dos tamaños distintos en la
+   * misma fórmula.
+   */
+  stampSize?: number;
   onChunk: (payload: {
     type: "stroke" | "hide";
     strokeId?: string;
@@ -273,9 +280,9 @@ export function WhiteboardCanvas({
       opacity,
       points: [[current.x, current.y]],
       text,
-      fontSize: DEFAULT_FONT_SIZE,
+      fontSize: stampSize,
     });
-  }, [color, draft, onChunk, opacity, width]);
+  }, [color, draft, onChunk, opacity, stampSize, width]);
 
   // ── Captura del puntero ───────────────────────────────────────────
   const handlePointerDown = useCallback(
@@ -304,7 +311,7 @@ export function WhiteboardCanvas({
           opacity,
           points: [point],
           text: armedSymbol,
-          fontSize: DEFAULT_FONT_SIZE,
+          fontSize: stampSize,
         });
         return;
       }
@@ -345,7 +352,7 @@ export function WhiteboardCanvas({
       pendingPoints.current = isShape ? [] : [point];
       paint();
     },
-    [armedSymbol, color, eraseAt, normalizedPoint, opacity, paint, readOnly, tool, width],
+    [armedSymbol, color, eraseAt, normalizedPoint, opacity, paint, readOnly, stampSize, tool, width],
   );
 
   const handlePointerMove = useCallback(

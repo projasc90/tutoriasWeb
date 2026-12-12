@@ -7,7 +7,7 @@ maxLines: 60
 
 # Estado actual — TutHoras
 
-**Fecha:** 2026-12-12 · **web:** 0.43.0 · **app:** 0.1.1 · **api:** .NET 10 (518 tests)
+**Fecha:** 2026-12-12 · **web:** 0.44.0 · **app:** 0.1.1 · **api:** .NET 10 (518 tests)
 
 ## Componentes
 
@@ -19,16 +19,16 @@ maxLines: 60
 | `docs/manual/` | Activo. PDF de 46 páginas; falta captura de `/checkout/<id>`. |
 | `portal/` | Reservado. |
 
-## Último entregado (0.43.0 — 2026-12-12)
+## Último entregado (0.44.0 — 2026-12-12)
+**Paleta de matemáticas con riel vertical y tamaño previo.**
+- **Riel de iconos + un panel a la vez** (antes las cuatro secciones estaban apiladas y
+  no cabían en el panel lateral). Clic fuera o `Escape` cierra.
+- **Tamaño S/M/L antes de colocar**, compartido por la estampa y el texto escrito a mano.
+  Redimensionar lo ya colocado queda fuera: el log es append-only (GOTCHA-090).
 
-**El texto de la pizarra ya se puede escribir; paleta de matemáticas.**
-- **El texto no funcionaba**: la acción por defecto del `pointerdown` movía el foco
-  tras montar el `<input autoFocus>` y `onBlur` confirmaba vacío → `preventDefault()`
-  + guarda contra el doble commit. **GOTCHA-088.**
-- **Paleta flotante a la izquierda** (operadores, cálculo, griegas, plantillas): clic
-  en el símbolo → clic en el lienzo, armado hasta `Escape`.
-- **Raíz cuadrada dibujada** (gancho + barra) como `kind: "sqrt"`, sin cambios en
-  `api/`. **GOTCHA-089** (añadirla también a `SHAPE_TOOLS`).
+## Anterior (0.43.0 — 2026-12-12)
+**Texto escribible** (GOTCHA-088) y **raíz cuadrada dibujada**. Detalle en
+`version-changes.md`.
 
 ## Anterior (0.42.0 — 2026-12-12)
 **El Gestor de Disponibilidad marca los cupos reservados** (ventana de 7 días).

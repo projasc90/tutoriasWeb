@@ -40,7 +40,13 @@ export type WhiteboardTool = ObjectKind | "eraser";
 const ERASER_RADIUS = 14;
 
 /** Herramientas que se dibujan arrastrando un rectángulo imaginario. */
-const SHAPE_TOOLS: WhiteboardTool[] = ["line", "rect", "ellipse", "arrow"];
+/**
+ * Herramientas que se dibujan arrastrando un rectángulo imaginario.
+ *
+ * `sqrt` va aquí y no como texto: se dibuja con trazos (gancho + barra) para que la
+ * barra cubra exactamente lo que el tutor quiera encerrar bajo la raíz.
+ */
+const SHAPE_TOOLS: WhiteboardTool[] = ["line", "rect", "ellipse", "arrow", "sqrt"];
 
 export function WhiteboardCanvas({
   chunks,
@@ -49,6 +55,7 @@ export function WhiteboardCanvas({
   width,
   opacity,
   readOnly = false,
+  armedSymbol = null,
   onChunk,
 }: {
   chunks: Chunk[];
@@ -64,6 +71,13 @@ export function WhiteboardCanvas({
    * `PERMISSION_DENIED` que parece una desconexión.
    */
   readOnly?: boolean;
+  /**
+   * Símbolo elegido en la paleta de matemáticas. Mientras haya uno, el clic coloca
+   * ese texto en vez de dibujar, y la herramienta vuelve a quedar disponible al
+   * soltarlo (la paleta lo mantiene armado hasta `Escape`, que es lo cómodo para
+   * escribir varias integrales seguidas).
+   */
+  armedSymbol?: string | null;
   onChunk: (payload: {
     type: "stroke" | "hide";
     strokeId?: string;
@@ -91,6 +105,12 @@ export function WhiteboardCanvas({
 
   /** Texto que se está escribiendo: posición normalizada y valor. */
   const [draft, setDraft] = useState<{ x: number; y: number; value: string } | null>(null);
+
+  /**
+   * Guarda de idempotencia del texto. Ver `commitDraft`: sin ella, el `blur` que
+   * provoca el desmontaje del `<input>` vuelve a confirmar y el texto se duplica.
+   */
+  const committed = useRef(false);
 
   const scene = useMemo(() => buildScene(chunks), [chunks]);
 
@@ -224,13 +244,24 @@ export function WhiteboardCanvas({
     [onChunk, scene],
   );
 
-  /** Confirma el texto escrito y lo manda como un objeto más. */
+  /**
+   * Confirma el texto escrito y lo manda como un objeto más.
+   *
+   * **Es idempotente a propósito.** Al pulsar Enter se hace `setDraft(null)`, y el
+   * desmontaje del `<input>` dispara `blur` → `onBlur` vuelve a llamar aquí con el
+   * `draft` capturado todavía no nulo, así que el texto se creaba **dos veces**. La
+   * guarda `committed` corta esa segunda llamada.
+   */
   const commitDraft = useCallback(() => {
     const current = draft;
-    if (!current) return;
+    if (!current || committed.current) return;
+
+    // Se marca antes de tocar el estado: `setDraft(null)` es asíncrono y el `blur`
+    // del desmontaje puede entrar antes de que React re-renderice.
+    committed.current = true;
+    setDraft(null);
 
     const text = current.value.trim();
-    setDraft(null);
     if (text.length === 0) return;
 
     onChunk({
@@ -251,7 +282,32 @@ export function WhiteboardCanvas({
     (event: React.PointerEvent<HTMLCanvasElement>) => {
       if (readOnly) return;
 
+      // **Sin esto el texto no se puede escribir.** La acción por defecto del
+      // `pointerdown` sobre el canvas mueve el foco; React monta el `<input>` con
+      // `autoFocus`, el navegador le quita el foco acto seguido y `onBlur` confirma un
+      // texto vacío, así que el campo aparecia y desaparecía sin dejar escribir.
+      // También evita la selección de texto y el arrastre fantasma del canvas.
+      event.preventDefault();
+
       const point = normalizedPoint(event);
+
+      // Símbolo de la paleta: se estampa como texto en el punto pulsado, sin abrir el
+      // campo de escritura. Va antes que cualquier herramienta para que funcione con
+      // el lápiz activo, que es como se está normalmente.
+      if (armedSymbol) {
+        onChunk({
+          type: "stroke",
+          strokeId: crypto.randomUUID(),
+          kind: "text",
+          color,
+          width,
+          opacity,
+          points: [point],
+          text: armedSymbol,
+          fontSize: DEFAULT_FONT_SIZE,
+        });
+        return;
+      }
 
       if (tool === "eraser") {
         event.currentTarget.setPointerCapture(event.pointerId);
@@ -263,6 +319,7 @@ export function WhiteboardCanvas({
 
       if (tool === "text") {
         // Sin captura: el clic solo elige dónde va el texto.
+        committed.current = false;
         setDraft({ x: point[0], y: point[1], value: "" });
         return;
       }
@@ -288,7 +345,7 @@ export function WhiteboardCanvas({
       pendingPoints.current = isShape ? [] : [point];
       paint();
     },
-    [color, eraseAt, normalizedPoint, opacity, paint, readOnly, tool, width],
+    [armedSymbol, color, eraseAt, normalizedPoint, opacity, paint, readOnly, tool, width],
   );
 
   const handlePointerMove = useCallback(
@@ -390,7 +447,13 @@ export function WhiteboardCanvas({
         // relativo del main stage. Como elemento inline, además, deja un hueco de
         // línea (~4 px) debajo que basta para provocar scroll en un marco ajustado.
         className={`absolute inset-0 block h-full w-full touch-none rounded-xl border border-outline-variant ${
-          readOnly ? "cursor-not-allowed" : tool === "eraser" ? "cursor-cell" : "cursor-crosshair"
+          readOnly
+            ? "cursor-not-allowed"
+            : armedSymbol
+              ? "cursor-copy"
+              : tool === "eraser"
+                ? "cursor-cell"
+                : "cursor-crosshair"
         }`}
         // Fondo de puntos en CSS: no ensucia el bitmap (que se exporta a PNG para el
         // historial) y no hay que repintarlo en cada fotograma.
@@ -425,7 +488,9 @@ export function WhiteboardCanvas({
           }}
           aria-label="Texto para el lienzo"
           placeholder="Escribe y pulsa Enter"
-          className="absolute z-10 min-w-40 rounded border border-primary bg-surface-container-lowest px-1.5 py-0.5 text-title-sm text-on-surface shadow-sm outline-none"
+          // `-translate-y-full`: el texto se pinta con la **línea base** en `y`, así
+          // que el campo debe terminar ahí, no empezar.
+          className="absolute z-10 min-w-40 -translate-y-full rounded border border-primary bg-surface-container-lowest px-1.5 py-0.5 text-title-sm text-on-surface shadow-sm outline-none"
           style={{ left: `${draft.x * 100}%`, top: `${draft.y * 100}%` }}
         />
       )}

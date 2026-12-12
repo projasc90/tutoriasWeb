@@ -42,6 +42,7 @@ const TOOLS: { tool: WhiteboardTool; label: string; icon: string }[] = [
   { tool: "arrow", label: "Flecha", icon: "arrow_outward" },
   { tool: "rect", label: "Rectángulo", icon: "crop_square" },
   { tool: "ellipse", label: "Elipse", icon: "circle" },
+  { tool: "sqrt", label: "Raíz cuadrada", icon: "square_foot" },
   { tool: "text", label: "Texto", icon: "title" },
 ];
 

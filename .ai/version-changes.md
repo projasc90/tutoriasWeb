@@ -10,6 +10,37 @@ maxLines: 90
 Changelog por versión. Clasificación permitida: `feat`, `fix`, `refactor`, `db`, `test`, `docs`.
 > Solo las **4 versiones más recientes**; el histórico (≤ v0.31.0) vive en `.ai/archive/version-changes-historico.md`.
 
+## v0.43.0 — 2026-12-12
+
+- **fix(pizarra): el texto no se podía escribir.** La rama `tool === "text"` de
+  `handlePointerDown` no llamaba a `preventDefault()`: React montaba el `<input>` con
+  `autoFocus`, y acto seguido la acción por defecto del `pointerdown` sobre el canvas
+  movía el foco, disparaba `onBlur` → `commitDraft` con el valor vacío → el campo
+  desaparecía sin dejar escribir. Ahora se llama a `preventDefault()` en el
+  `pointerdown` (evita además la selección de texto y el arrastre fantasma).
+- **fix(pizarra): el texto se duplicaba al confirmar con Enter.** `commitDraft()` hacía
+  `setDraft(null)` y el desmontaje del input disparaba `blur`, que llamaba a la misma
+  instancia con el `draft` aún no nulo → segundo evento idéntico. Se añade una guarda
+  `committed` (ref) que se marca **antes** de tocar el estado.
+- **fix(pizarra):** el campo de texto se posicionaba donde va la **línea base**, no
+  donde se ve el texto: se alinea con `-translate-y-full`.
+- **feat(pizarra): paleta de notación matemática.** Panel **flotante a la izquierda**
+  (`whiteboard-math-palette.tsx`), colapsable, con símbolos en filas horizontales:
+  operadores (`+ − × ÷ ± = ≠ ≤ ≥ ≈ ∞`), cálculo (`∑ ∏ ∫ ∂ √ ∛ lim Δ →`), griegas y
+  plantillas (`x² x³ xⁿ a/b f(x) sin cos tan log ln`). Se superpone al canvas, así que
+  no consume alto de layout (GOTCHA-083).
+- **feat(pizarra):** modo **estampa**. Clic en un símbolo → el siguiente clic en el
+  lienzo lo coloca ahí mismo, y la selección se mantiene armada hasta `Escape` (caso
+  típico: varias integrales seguidas). Elegir otra herramienta la suelta, para que el
+  siguiente clic no sorprenda.
+- **feat(pizarra): raíz cuadrada dibujada.** `ObjectKind` += `"sqrt"`: gancho + barra
+  superior sobre el rectángulo que define el arrastre, de modo que la barra cubre
+  exactamente lo que se quiere encerrar (no es el carácter `√`). `outlinePoints` la
+  trata como su caja, así que la goma la borra completa.
+- **Sin cambios en `api/` ni en las reglas de RTDB**: los símbolos viajan como
+  `kind: "text"` y la raíz como `kind: "sqrt"` dentro de `type: "stroke"`.
+- Validado: `tsc` limpio · lint 0 errores (8 warnings previos) · `next build` OK.
+
 ## v0.42.0 — 2026-12-12
 
 - **feat(disponibilidad):** el Gestor de Disponibilidad marca los **cupos ya

@@ -1180,3 +1180,35 @@ Al añadir detalle al 400 aparecieron **dos** fallos distintos superpuestos:
 - **Regla:** cuando el dibujo necesita un `switch` por tipo, la interacción también.
   Unifícalas en una representación común (contorno) antes de duplicar geometría.
 - **Aprendido en:** 2026-12-10 (`whiteboard-scene.ts`, v0.40.0).
+
+## GOTCHA-088 — Un `<input autoFocus>` montado desde `pointerdown` no recibe el foco
+
+- **Contexto:** herramienta de texto del lienzo. `handlePointerDown` hacía
+  `setDraft({x, y, value: ""})` y React montaba un `<input autoFocus>`.
+- **Síntoma:** el campo aparecía y desaparecía al instante; era imposible escribir.
+  Ningún error.
+- **Causa:** el `pointerdown` sobre el canvas tiene una **acción por defecto** que mueve
+  el foco al elemento pulsado. El orden es: handler de React → montaje del input con
+  `autoFocus` (tiene el foco) → acción por defecto del navegador (se lo quita) →
+  `blur` → `onBlur` confirma un texto vacío y cierra el campo.
+- **Solución:** `event.preventDefault()` en el `pointerdown`. De paso evita la selección
+  de texto y el arrastre fantasma de la imagen del canvas.
+- **Regla:** si un `pointerdown` monta un elemento interactivo, hay que cancelar la
+  acción por defecto. No basta `autoFocus`: el foco se pierde después del handler.
+- **Regla:** confirmar en `blur` exige **idempotencia**. `setDraft(null)` desmonta el
+  input, el desmontaje dispara `blur` y `blur` vuelve a confirmar → el objeto se crea
+  dos veces. Guarda con `useRef` marcada **antes** de tocar el estado.
+- **Aprendido en:** 2026-12-12 (`whiteboard-canvas.tsx`, v0.43.0).
+
+## GOTCHA-089 — La herramienta nueva también hay que añadirla a las listas de comportamiento
+
+- **Contexto:** se agregó `sqrt` a `ObjectKind` y al `switch` de dibujo.
+- **Riesgo evitado:** `SHAPE_TOOLS` (y la lista equivalente del canvas) decide si el
+  arrastre define un rectángulo o acumula una polilínea. Sin `sqrt` ahí, la raíz
+  arrancaba con **un solo punto** y `finishStroke` la enviaba por la rama del lápiz: se
+  dibujaba como un punto y la barra nunca aparecía.
+- **Regla:** al añadir un valor a un tipo unión, buscar **todas** las listas y `switch`
+  que discriminan por ese tipo (`grep` del `kind`, del `tool` y de los arrays de
+  herramientas). TypeScript no avisa cuando la lista es un `Array<T>` y el valor nuevo
+  es válido: el `includes` devuelve `false` y el comportamiento cambia en silencio.
+- **Aprendido en:** 2026-12-12 (`whiteboard-canvas.tsx` `SHAPE_TOOLS`, v0.43.0).

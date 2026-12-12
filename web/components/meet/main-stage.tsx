@@ -17,6 +17,7 @@ import {
   WhiteboardToolbar,
   type WhiteboardToolSettings,
 } from "@/components/meet/whiteboard-toolbar";
+import { WhiteboardMathPalette } from "@/components/meet/whiteboard-math-palette";
 import { useWhiteboard } from "@/hooks/use-whiteboard";
 import { buildScene, visibleObjects } from "@/lib/whiteboard-scene";
 import { readSession, saveSession, toSession } from "@/lib/auth";
@@ -68,6 +69,9 @@ export function MainStageView() {
     opacity: 1,
   });
 
+  /** Símbolo de la paleta listo para colocarse. `null` = dibujo normal. */
+  const [armedSymbol, setArmedSymbol] = useState<string | null>(null);
+
   const { chunks, send, clear, collectLog, error } = useWhiteboard(db, room, uid);
 
   const scene = useMemo(() => buildScene(chunks), [chunks]);
@@ -105,8 +109,23 @@ export function MainStageView() {
   const [redoStack, setRedoStack] = useState<string[]>([]);
 
   const handleChange = useCallback((next: Partial<WhiteboardToolSettings>) => {
+    // Elegir pincel o forma suelta la estampa: son dos modos de interacción y mezclar
+    // ambos deja al usuario sin saber qué hará el siguiente clic.
+    if (next.tool) setArmedSymbol(null);
     setSettings((previous) => ({ ...previous, ...next }));
   }, []);
+
+  /** Escape suelta el símbolo armado, igual que en la paleta. */
+  useEffect(() => {
+    if (!armedSymbol) return;
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setArmedSymbol(null);
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [armedSymbol]);
 
   const handleUndo = useCallback(() => {
     // El último trazo propio que sigue visible.
@@ -382,7 +401,14 @@ export function MainStageView() {
           width={settings.width}
           opacity={settings.opacity}
           readOnly={savedAt !== null}
+          armedSymbol={armedSymbol}
           onChunk={handleChunk}
+        />
+
+        <WhiteboardMathPalette
+          armed={armedSymbol}
+          onArm={setArmedSymbol}
+          disabled={!room || savedAt !== null}
         />
       </div>
 

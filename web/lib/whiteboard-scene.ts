@@ -25,7 +25,14 @@
  */
 
 /** Formas que puede dibujar el lienzo. `freehand` es el lápiz de siempre. */
-export type ObjectKind = "freehand" | "line" | "rect" | "ellipse" | "arrow" | "text";
+export type ObjectKind =
+  | "freehand"
+  | "line"
+  | "rect"
+  | "ellipse"
+  | "arrow"
+  | "text"
+  | "sqrt";
 
 /** Evento tal como vive en el nodo `events` (incluye `at`, que el API no guarda). */
 export type Chunk = {
@@ -176,6 +183,10 @@ export function outlinePoints(object: SceneObject): [number, number][] {
     case "text":
       return textBox(object);
 
+    case "sqrt":
+      // El rectángulo de su caja: la goma la borra tocando el gancho o la barra.
+      return [a, [b[0], a[1]], b, [a[0], b[1]], a];
+
     // `line`, `arrow` y `freehand` ya son polilíneas.
     default:
       return object.points;
@@ -294,6 +305,39 @@ export function drawObjects(
         // la caja que calcula `textBox`, así que la goma acierta donde se ve.
         context.textBaseline = "alphabetic";
         context.fillText(object.text ?? "", a[0] * width, a[1] * height);
+        break;
+      }
+
+      case "sqrt": {
+        if (!b) break;
+
+        // Gancho de la raíz + barra superior. Se dibuja con trazos, no con el carácter
+        // `√`, para que la barra cubra exactamente lo que el tutor quiera encerrar bajo
+        // la raíz.
+        const x1 = a[0] * width;
+        const y1 = a[1] * height;
+        const x2 = b[0] * width;
+        const y2 = b[1] * height;
+
+        const top = Math.min(y1, y2);
+        const bottom = Math.max(y1, y2);
+        const left = Math.min(x1, x2);
+        const right = Math.max(x1, x2);
+
+        const height_ = bottom - top;
+        if (height_ < 2 || right - left < 2) break;
+
+        // Proporciones del gancho, relativas a la altura de la caja.
+        const hookEnd = left + Math.min((right - left) * 0.18, height_ * 0.35);
+        const notchY = bottom - height_ * 0.18;
+        const apexY = top + height_ * 0.12;
+
+        context.beginPath();
+        context.moveTo(left, notchY);
+        context.lineTo(left + (hookEnd - left) * 0.45, bottom);
+        context.lineTo(hookEnd, apexY);
+        context.lineTo(right, apexY);
+        context.stroke();
         break;
       }
 

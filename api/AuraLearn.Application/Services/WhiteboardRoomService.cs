@@ -140,7 +140,7 @@ public class WhiteboardRoomService(
     /// </summary>
     public Task<string?> ProbeAsync(CancellationToken ct) => store.ProbeAsync(ct);
 
-    /// <summary>
+    /// <summary> 
     /// ¿Se puede guardar el cierre? Falso cuando falta la migración de
     /// `whiteboard_sessions`. El transporte puede estar perfecto y aun así no
     /// poder cerrar la sesión, y ese caso no lo detecta <see cref="ProbeAsync"/>.

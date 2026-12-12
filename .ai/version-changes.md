@@ -10,6 +10,34 @@ maxLines: 90
 Changelog por versión. Clasificación permitida: `feat`, `fix`, `refactor`, `db`, `test`, `docs`.
 > Solo las **4 versiones más recientes**; el histórico (≤ v0.31.0) vive en `.ai/archive/version-changes-historico.md`.
 
+## v0.42.0 — 2026-12-12
+
+- **feat(disponibilidad):** el Gestor de Disponibilidad marca los **cupos ya
+  reservados**. Antes la grilla decía "N cupos abiertos" con el total teórico y
+  el header mostraba `0%` fijo (`occupiedHours={0}` y `busySlotsByHour={new Map()}`).
+  Ahora cada franja muestra `X de Y libres` + `K ocupados` con hora y alumno, y la
+  cabecera calcula el % real (con clamp a 100).
+- **feat(disponibilidad):** nuevo módulo puro `web/lib/availability-occupancy.ts`
+  que cruza las sesiones de `GET /api/reservations/tutor-sessions` con la matriz
+  **semanal recurrente** usando una ventana móvil de **7 días** (cada `weekday`
+  aparece una sola vez, así los conteos nunca superan la capacidad mostrada).
+  Clave de cupo = `${weekday}|HH:mm` en la zona del tutor (`Intl.formatToParts`,
+  no `America/Costa_Rica` fijo), y los inicios de cupo replican el bucle de
+  `SlotGenerationService` (pasos de 60 min, admite franjas con minutos ≠ 00).
+  **Sin cambios en `api/`.**
+- **fix(disponibilidad):** cuenta como ocupado lo mismo que bloquea el slot en el
+  backend (`PendingPayment` + `Confirmed`), espejo de
+  `ReservationStateMachine.SlotBlockingStates`. `Cancelled`/`Expired`/`Rejected`/
+  `Completed` liberan la hora.
+- **fix(disponibilidad):** avisos no silenciosos: error al cargar sesiones (los
+  cupos podrían verse libres sin estarlo) y contador de reservas activas **fuera de
+  las franjas publicadas** (p. ej. tras borrar una franja), con copy distinto si el
+  horario semanal está desactivado.
+- **refactor(disponibilidad):** `DayColumn` recibe `occupancyByHour` en vez de
+  `slotsOpenByRule` + `busySlotsByHour` (esta última se declaraba `"weekday|hour"`
+  pero se leía con `${weekday}`, y nunca recibía datos). Eliminado `zonaLabel`
+  (código muerto que arrastraba un warning de lint).
+
 ## v0.41.0 — 2026-12-10
 
 - **feat(pizarra):** formas y texto en el lienzo: **línea, flecha, rectángulo, elipse

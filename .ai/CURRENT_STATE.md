@@ -7,7 +7,7 @@ maxLines: 60
 
 # Estado actual — TutHoras
 
-**Fecha:** 2026-12-10 · **web:** 0.41.0 · **app:** 0.1.1 · **api:** .NET 10 (518 tests)
+**Fecha:** 2026-12-12 · **web:** 0.42.0 · **app:** 0.1.1 · **api:** .NET 10 (518 tests)
 
 ## Componentes
 
@@ -19,22 +19,22 @@ maxLines: 60
 | `docs/manual/` | Activo. PDF de 46 páginas; falta captura de `/checkout/<id>`. |
 | `portal/` | Reservado. |
 
-## Último entregado (0.41.0 — 2026-12-10)
+## Último entregado (0.42.0 — 2026-12-12)
 
-- **Formas y texto** (línea, flecha, rectángulo, elipse, texto) sin tocar `api/` ni
-  las reglas: viajan como `type: "stroke"` + `kind`. `outlinePoints` unifica el
-  hit-test de la goma. **GOTCHA-087.**
-- El aviso de guardado pasa a **texto inline** en la cabecera y el botón **alterna**
-  `Guardar` ⇄ `Reabrir pizarra` (antes se deshabilitaba cuando había que reabrir).
-- **`ctx.font` no acepta variables CSS**: la asignación inválida se ignora en
-  silencio y el texto salía a 10 px. **GOTCHA-086.**
+- **El Gestor de Disponibilidad marca los cupos reservados.** Cada franja muestra
+  `X de Y libres` + `K ocupados` (hora y alumno) y la cabecera calcula la ocupación
+  real en vez de `0%` fijo. Dato real, sin endpoint nuevo: cruce en cliente con
+  `GET /api/reservations/tutor-sessions` vía `web/lib/availability-occupancy.ts`.
+- La matriz es **semanal recurrente** y las reservas son fechas concretas, así que
+  se agrega con una **ventana móvil de 7 días** (cada `weekday` una sola vez).
+- Ocupado = `PendingPayment` + `Confirmed` (espejo de `SlotBlockingStates`). Avisos
+  para error de carga y para reservas activas fuera de las franjas publicadas.
 
-## Anterior (0.40.0 — 2026-12-10)
+## Anterior (0.41.0 — 2026-12-10)
 
-**El tutor puede cancelar con justificación** (`tutor-cancel`, reembolso íntegro;
-`reservations.cancellation_reason`). Detalle en `version-changes.md`.
-
-**Anterior:** pizarra guardable y descargable (0.39.0) · add-on en Meet (0.36.x).
+Pizarra completa: lápiz, goma, formas y texto (GOTCHA-086/087). **0.40.0:**
+cancelación del tutor con justificación y reembolso íntegro. **0.39.0:** pizarra
+guardable y descargable. Detalle en `version-changes.md`.
 
 ## Pendientes inmediatos
 

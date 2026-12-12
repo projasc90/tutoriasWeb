@@ -6,6 +6,10 @@
  * tarjeta de zona horaria con sincronización, interruptor maestro del horario
  * semanal, excepciones/feriados y action bar sticky.
  * Guardado = reemplazo completo vía PUT /api/tutors/me/availability.
+ *
+ * Ocupación: las franjas son recurrentes pero las reservas son fechas concretas,
+ * así que se cruzan con una ventana móvil de 7 días (cada día de la semana
+ * aparece una sola vez) usando las sesiones que ya carga /tutor/sesiones.
  */
 
 import { useEffect, useMemo, useState } from "react";
@@ -15,6 +19,12 @@ import { MaterialIcon } from "@/components/material-icon";
 import { useAuth } from "@/hooks/use-auth";
 import { useAvailability } from "@/hooks/use-availability";
 import { useBookingRules } from "@/hooks/use-booking-rules";
+import { useTutorSessions } from "@/hooks/use-tutor-sessions";
+import {
+  buildAvailabilityOccupancy,
+  occupancySummary,
+  OCCUPANCY_WINDOW_DAYS,
+} from "@/lib/availability-occupancy";
 import {
   BOOKING_RULES_DEFAULTS,
   SUPPORTED_TIME_ZONES,
@@ -94,6 +104,8 @@ export default function AvailabilityPage() {
 
   const { state, save } = useAvailability(token);
   const { state: reglasState } = useBookingRules();
+  // Misma fuente que /tutor/sesiones: evita un endpoint nuevo solo para ocupación.
+  const { state: sessionsState } = useTutorSessions(token);
 
   const [filas, setFilas] = useState<Record<number, DayRule[]>>({});
   const [baseline, setBaseline] = useState<Record<number, DayRule[]>>({});
@@ -150,33 +162,19 @@ export default function AvailabilityPage() {
     [filas, baseline, timeZoneId, baselineTimeZone, weeklyEnabled, baselineWeekly, exceptions, baselineExceptions],
   );
 
-  // Métricas: capacidad = suma de horas de franjas (solo si el horario está activo)
-  const { weeklyCapacityHours } = useMemo(() => {
-    let hours = 0;
-    if (weeklyEnabled) {
-      for (const rules of Object.values(filas)) {
-        for (const r of rules) {
-          const [h1] = r.startLocal.split(":").map(Number);
-          const [h2] = r.endLocal.split(":").map(Number);
-          if (Number.isFinite(h1) && Number.isFinite(h2) && h2 > h1) hours += h2 - h1;
-        }
-      }
-    }
-    return { weeklyCapacityHours: hours };
-  }, [filas, weeklyEnabled]);
+  // Ocupación real: reservas activas (PendingPayment/Confirmed) de los próximos
+  // 7 días, cruzadas con las franjas por día de la semana y hora local del tutor.
+  const occupancy = useMemo(() => {
+    const sessions = sessionsState.status === "success" ? sessionsState.data : [];
+    return buildAvailabilityOccupancy(sessions, { timeZoneId });
+  }, [sessionsState, timeZoneId]);
 
-  // Cupos abiertos por franja: horas enteras dentro de [inicio, fin)
-  const slotsOpenByRule = useMemo(() => {
-    const m = new Map<string, number>();
-    for (const rules of Object.values(filas)) {
-      for (const r of rules) {
-        const [h1] = r.startLocal.split(":").map(Number);
-        const [h2] = r.endLocal.split(":").map(Number);
-        m.set(r.localId, Number.isFinite(h1) && Number.isFinite(h2) && h2 > h1 ? h2 - h1 : 0);
-      }
-    }
-    return m;
-  }, [filas]);
+  // Capacidad y ocupación de las franjas visibles (borrador incluido): la grilla
+  // y las métricas tienen que hablar del mismo horario.
+  const summary = useMemo(
+    () => occupancySummary(occupancy, Object.values(filas).flat(), weeklyEnabled),
+    [occupancy, filas, weeklyEnabled],
+  );
 
   // Reglas de reserva de BD: null mientras cargan; en error se muestran los defaults
   const reglas: BookingRules | null =
@@ -335,12 +333,14 @@ export default function AvailabilityPage() {
     setExceptions(baselineExceptions);
   };
 
-  const zonaLabel = SUPPORTED_TIME_ZONES.find((z) => z.id === timeZoneId)?.label ?? timeZoneId;
-
   return (
     <main className="flex-1 bg-background">
       {/* Header estándar full-width (hijo directo de main, como en las otras páginas) */}
-      <AvailabilityHeader weeklyCapacityHours={weeklyCapacityHours} occupiedHours={0} />
+      <AvailabilityHeader
+        weeklyCapacityHours={summary.capacityHours}
+        occupiedHours={summary.occupiedHours}
+        activeSessions={summary.occupiedHours + summary.takenOutsideRules}
+      />
 
       <div className="relative mx-auto w-full max-w-7xl px-6 py-8 lg:px-12">
         {/* Glow decorativo */}
@@ -394,6 +394,28 @@ export default function AvailabilityPage() {
             </div>
           </div>
 
+          {/* Ocupación: un error de carga no puede pasar desapercibido, porque
+              mostraría cupos libres que en realidad están tomados. */}
+          {sessionsState.status === "error" && (
+            <p className="mb-4 rounded-lg bg-error-container px-3 py-2 text-label-md text-on-error-container">
+              No se pudo cargar la ocupación real: {sessionsState.error}. Los cupos
+              podrían aparecer como libres sin estarlo.
+            </p>
+          )}
+          {summary.takenOutsideRules > 0 && (
+            <p className="mb-4 flex items-start gap-2 rounded-lg bg-surface-container-high px-3 py-2 text-label-md text-on-surface-variant">
+              <MaterialIcon name="info" className="text-[16px] text-primary" />
+              <span>
+                {summary.takenOutsideRules === 1
+                  ? "Hay 1 sesión activa que no cae en tus franjas publicadas"
+                  : `Hay ${summary.takenOutsideRules} sesiones activas que no caen en tus franjas publicadas`}
+                {weeklyEnabled
+                  ? ". Revisa el horario guardado o las excepciones antes de guardar."
+                  : ". El horario semanal está desactivado: esas sesiones no se ofrecen a nuevos estudiantes."}
+              </span>
+            </p>
+          )}
+
           <AvailabilityTabs
             excepciones={exceptions.length}
             tab={tab}
@@ -403,6 +425,10 @@ export default function AvailabilityPage() {
           {tab === "semanal" ? (
             /* Matriz semanal: cada franja muestra la opción recurrente (deseleccionable) */
             <div className="mb-8">
+              <p className="mb-3 flex items-center gap-1.5 text-label-sm text-outline">
+                <MaterialIcon name="info" style={{ fontSize: 14 }} />
+                La ocupación cuenta las reservas activas de los próximos {OCCUPANCY_WINDOW_DAYS} días.
+              </p>
               <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-7">
                 {DIAS.map((d) => (
                   <DayColumn
@@ -410,8 +436,7 @@ export default function AvailabilityPage() {
                     name={d.name}
                     weekday={d.weekday}
                     rules={filas[d.weekday] ?? []}
-                    slotsOpenByRule={slotsOpenByRule}
-                    busySlotsByHour={new Map()} // alumnos por franja: módulo de sesiones (posterior)
+                    occupancyByHour={occupancy.byHour}
                     onAdd={onAdd}
                     onRemove={onRemove}
                     onChange={onChange}

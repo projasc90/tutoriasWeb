@@ -11,10 +11,14 @@ import { TutorPageHeader } from "@/components/tutor/tutor-page-header";
 export function AvailabilityHeader(props: {
   weeklyCapacityHours: number;
   occupiedHours: number;
+  /** Reservas activas en la ventana de ocupación (dentro y fuera de las franjas). */
+  activeSessions: number;
 }) {
-  const { weeklyCapacityHours, occupiedHours } = props;
+  const { weeklyCapacityHours, occupiedHours, activeSessions } = props;
+  // Clamp: una reserva puede quedar fuera de las franjas editadas y el % de la
+  // cabecera nunca debe pasar de 100.
   const pct = weeklyCapacityHours > 0
-    ? Math.round((occupiedHours / weeklyCapacityHours) * 1000) / 10
+    ? Math.min(100, Math.round((occupiedHours / weeklyCapacityHours) * 1000) / 10)
     : 0;
 
   return (
@@ -33,6 +37,11 @@ export function AvailabilityHeader(props: {
             <p className="font-numeric text-numeric-table text-primary">
               {pct}% ({occupiedHours}h)
             </p>
+          </div>
+          <div className="h-8 w-px bg-surface-container-high" />
+          <div className="rounded-lg bg-surface-container-low px-3 py-1.5 text-left">
+            <p className="text-label-sm uppercase tracking-wider text-on-surface-variant">Sesiones Activas</p>
+            <p className="font-numeric text-numeric-table text-on-surface">{activeSessions}</p>
           </div>
         </div>
       }

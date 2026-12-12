@@ -2,13 +2,21 @@
 
 /**
  * Columna de un día en la matriz semanal (Stitch 05): head con "cupos libres"
- * + badge Activo/Cerrado, stack de franjas (hora local CR + cupos), y acciones
- * "Añadir franja" / "Copiar a otros días". Día sin franjas = empty state de
- * descanso con "Habilitar día".
+ * + badge Activo/Cerrado, stack de franjas (hora local del tutor + cupos
+ * ocupados) y acciones "Añadir franja" / "Copiar a otros días". Día sin
+ * franjas = empty state de descanso con "Habilitar día".
+ *
+ * Los cupos ocupados llegan ya agregados por día de la semana y hora local
+ * (ver `lib/availability-occupancy.ts`): no se consulta la API aquí.
  */
 
 import { MaterialIcon } from "@/components/material-icon";
 import type { AvailabilityRule } from "@/lib/api";
+import {
+  OCCUPANCY_WINDOW_DAYS,
+  ruleOccupancy,
+  type OccupiedCupo,
+} from "@/lib/availability-occupancy";
 
 export type DayRule = AvailabilityRule & { localId: string };
 
@@ -16,22 +24,24 @@ export function DayColumn(props: {
   name: string;
   weekday: number;
   rules: DayRule[];
-  slotsOpenByRule: Map<string, number>;
-  busySlotsByHour: Map<string, string[]>; // "weekday|hour" → alumnos (decorativo)
+  /** `${weekday}|HH:mm` (hora local del tutor) → reservas que ocupan el cupo. */
+  occupancyByHour: ReadonlyMap<string, OccupiedCupo[]>;
   onAdd: (weekday: number) => void;
   onRemove: (localId: string) => void;
   onChange: (localId: string, field: "startLocal" | "endLocal" | "isRecurring", value: string | boolean) => void;
   onCopyDay: (weekday: number) => void;
 }) {
   const {
-    name, weekday, rules, slotsOpenByRule, busySlotsByHour,
+    name, weekday, rules, occupancyByHour,
     onAdd, onRemove, onChange, onCopyDay,
   } = props;
 
-  const cupsLibres = rules.reduce(
-    (acc, r) => acc + (slotsOpenByRule.get(r.localId) ?? 0),
-    0
-  );
+  const ruleOccupancies = rules.map((rule) => ({
+    rule,
+    occ: ruleOccupancy(rule, occupancyByHour),
+  }));
+  const cupsLibres = ruleOccupancies.reduce((acc, r) => acc + r.occ.freeCount, 0);
+  const cuposTotales = ruleOccupancies.reduce((acc, r) => acc + r.occ.hours.length, 0);
   const activo = rules.length > 0;
 
   return (
@@ -51,8 +61,10 @@ export function DayColumn(props: {
             </span>
           </div>
         </div>
-        {activo && cupsLibres > 0 && (
-          <p className="-mt-2 mb-2 text-label-sm text-primary">{cupsLibres} cupos libres esta semana</p>
+        {activo && cuposTotales > 0 && (
+          <p className="-mt-2 mb-2 text-label-sm text-primary">
+            {cupsLibres} de {cuposTotales} cupos libres (próx. {OCCUPANCY_WINDOW_DAYS} días)
+          </p>
         )}
 
         {!activo ? (
@@ -65,9 +77,10 @@ export function DayColumn(props: {
           </div>
         ) : (
           <div className="mb-4 space-y-2">
-            {rules.map((r) => {
-              const open = slotsOpenByRule.get(r.localId) ?? 0;
-              const busy = busySlotsByHour.get(`${weekday}`) ?? [];
+            {ruleOccupancies.map(({ rule: r, occ }) => {
+              const ocupados = [...occ.occupiedByHour.entries()].flatMap(([hour, cupos]) =>
+                cupos.map((cupo) => ({ hour, cupo })),
+              );
               return (
                 <div key={r.localId} className="group relative rounded-lg bg-surface-container-low p-2.5 pr-6">
                   {/* X de eliminación en la esquina superior derecha de la franja.
@@ -98,8 +111,14 @@ export function DayColumn(props: {
                   <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                     <span className="inline-flex items-center gap-1 whitespace-nowrap rounded bg-surface-variant px-1.5 py-0.5 text-label-sm text-on-primary-fixed-variant">
                       <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />
-                      {open} cupos abiertos
+                      {occ.freeCount} de {occ.hours.length} libres
                     </span>
+                    {occ.occupiedCount > 0 && (
+                      <span className="inline-flex items-center gap-1 whitespace-nowrap rounded bg-primary-container px-1.5 py-0.5 text-label-sm font-semibold text-on-primary-container">
+                        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />
+                        {occ.occupiedCount} {occ.occupiedCount === 1 ? "ocupado" : "ocupados"}
+                      </span>
+                    )}
                     {/* Toggle recurrente: semanal vs solo la próxima ocurrencia */}
                     <label className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap text-label-sm text-on-surface-variant">
                       <input
@@ -111,14 +130,29 @@ export function DayColumn(props: {
                       {r.isRecurring ? "Recurrente" : "Solo próxima vez"}
                     </label>
                   </div>
-                  {busy.length > 0 && (
+                  {ocupados.length > 0 && (
                     <div className="mt-1.5 space-y-1">
-                      {busy.slice(0, 2).map((b) => (
-                        <div key={b} className="flex items-center justify-between rounded bg-primary-container/10 px-1.5 py-0.5 text-label-sm text-primary">
-                          <span className="truncate">{b}</span>
-                          <MaterialIcon name="lock" className="text-[14px]" />
+                      {ocupados.slice(0, 2).map(({ hour, cupo }) => (
+                        <div
+                          key={cupo.reservationId}
+                          className="flex items-center gap-1 rounded bg-surface-container-high px-1.5 py-0.5 text-label-sm"
+                          title={`${cupo.studentName} · ${hour} · ${cupo.status === "Confirmed" ? "Confirmada" : "Pendiente de pago"}`}
+                        >
+                          <MaterialIcon name="lock" className="text-[12px] text-on-surface-variant" />
+                          <span className="shrink-0 font-numeric text-on-surface-variant">{hour}</span>
+                          <span className="min-w-0 flex-1 truncate text-on-surface">{cupo.studentName}</span>
+                          {cupo.status === "PendingPayment" && (
+                            <span className="shrink-0 rounded bg-surface-variant px-1 text-[10px] uppercase tracking-wide text-on-surface-variant">
+                              Pendiente
+                            </span>
+                          )}
                         </div>
                       ))}
+                      {ocupados.length > 2 && (
+                        <p className="px-1 text-label-sm text-outline">
+                          +{ocupados.length - 2} más
+                        </p>
+                      )}
                     </div>
                   )}
                 </div>

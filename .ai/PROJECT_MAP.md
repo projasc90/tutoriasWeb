@@ -118,6 +118,9 @@ tutoriasWeb/  (monorepo raíz)
     │   ├── redirect.ts     # redirect interno seguro post-login (anti open-redirect)
     │   ├── filters.ts      # applySort — orden client-side (el filtrado es server-side)
     │   ├── reviews.ts      # canReview/canEditReview: espejo UX de la ventana de 1 h y 24 h
+    │   ├── availability-occupancy.ts # Ocupación real del gestor de disponibilidad:
+    │   │                   # ventana móvil 7 días + clave `${weekday}|HH:mm` en TZ del
+    │   │                   # tutor (cruce con /api/reservations/tutor-sessions)
     │   ├── sessions.ts     # joinWindow: ventana 15 min antes / 30 min después (solo UX)
     │   ├── payments.ts     # PLATFORM_CURRENCY, ENABLED_PAYMENT_METHODS, crcToUsdReference
     │   ├── types/          # Tipos de dominio (Tutor, FilterState, SortOption, Mentor)

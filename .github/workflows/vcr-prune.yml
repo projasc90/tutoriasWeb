@@ -1,0 +1,142 @@
+name: vcr-prune
+
+# Mantiene acotado el registro de contenedores de Vercel (VCR).
+#
+# Contexto: el proyecto `tutoriasweb-api` despliega con Container Runtime
+# (ADR-009), así que **cada build empuja una imagen nueva** al repositorio
+# `dockerfile`, con el SHA del commit como tag. El plan Hobby limita a **50
+# imágenes por repositorio**; al llegar, el build muere con:
+#
+#   denied: repository has reached the maximum allowed number of images
+#   Error: [BUILD_FAILED] Pushing .../dockerfile:<sha> was denied.
+#
+# Este job conserva las N imágenes más recientes (las del despliegue actual y
+# los rollbacks inmediatos) y borra el resto. Nunca toca las más nuevas, así
+# que no puede romper el despliegue en producción ni el rollback reciente.
+#
+# Secretos requeridos (GitHub → Settings → Secrets and variables → Actions):
+#  - VERCEL_TOKEN            token de cuenta/equipo con acceso al proyecto.
+#  - VERCEL_ORG_ID           id del equipo (`team_...`).
+#  - VERCEL_API_PROJECT_ID   id del proyecto del API (`prj_...`).
+# Sin los tres, el job avisa y termina en verde sin borrar nada: el repo no se
+# rompe si el secreto aún no está configurado.
+
+on:
+  schedule:
+    # Diario a las 05:00 UTC (23:00 CR), fuera de horario de despliegue.
+    - cron: "0 5 * * *"
+  workflow_dispatch:
+    inputs:
+      keep:
+        description: "Imágenes más recientes a conservar"
+        required: false
+        default: "10"
+      dry_run:
+        description: "Solo listar, sin borrar"
+        type: boolean
+        required: false
+        default: false
+
+concurrency:
+  group: vcr-prune
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  prune:
+    name: Conservar las N imágenes más recientes
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_API_PROJECT_ID }}
+      # Nombre del proyecto del API (Root Directory = api, preset Container).
+      API_PROJECT: tutoriasweb-api
+      # El repositorio lo crea el build con el nombre del Dockerfile.
+      REPOSITORY: dockerfile
+      KEEP: ${{ inputs.keep || '10' }}
+      DRY_RUN: ${{ inputs.dry_run || 'false' }}
+
+    steps:
+      - name: Comprobar credenciales y parámetros
+        id: guard
+        run: |
+          set -euo pipefail
+          if [ -z "${VERCEL_TOKEN}" ] || [ -z "${VERCEL_ORG_ID}" ] || [ -z "${VERCEL_PROJECT_ID}" ]; then
+            echo "::warning::Falta VERCEL_TOKEN, VERCEL_ORG_ID o VERCEL_API_PROJECT_ID. Se omite el prune."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if ! printf '%s' "${KEEP}" | grep -Eq '^[0-9]+$' || [ "${KEEP}" -lt 1 ]; then
+            echo "::error::El parametro keep debe ser un entero >= 1 (recibido: '${KEEP}')."
+            exit 1
+          fi
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout
+        if: steps.guard.outputs.ready == 'true'
+        uses: actions/checkout@v4
+
+      - name: Vincular el proyecto del API
+        if: steps.guard.outputs.ready == 'true'
+        run: npx --yes vercel@latest link --yes --project "${API_PROJECT}" >/dev/null
+
+      - name: Listar y borrar imagenes antiguas
+        if: steps.guard.outputs.ready == 'true'
+        run: |
+          set -euo pipefail
+
+          work="$(mktemp)"
+          trap 'rm -f "${work}"' EXIT
+
+          # `vcr image ls` pagina con cursor. El tope del plan son 50 imagenes,
+          # asi que con una pagina de 100 alcanza; se itera hasta agotar el
+          # cursor por si el plan cambia.
+          cursor=""
+          pages=0
+          while :; do
+            args=(vcr image ls "${REPOSITORY}" --project "${API_PROJECT}" --format json --limit 100)
+            if [ -n "${cursor}" ]; then
+              args+=(--next "${cursor}")
+            fi
+            if ! page="$(npx --yes vercel@latest "${args[@]}" 2>/dev/null)"; then
+              echo "::error::No se pudo listar las imagenes de ${REPOSITORY}. Revisa VERCEL_TOKEN y los ids del proyecto."
+              exit 1
+            fi
+            # id, createdAt y tags (separados por coma) en una linea TSV.
+            printf '%s' "${page}" \
+              | jq -r '.images[] | [.id, .createdAt, ((.tags // []) | join(","))] | @tsv' \
+              >> "${work}"
+            cursor="$(printf '%s' "${page}" | jq -r '.pagination.next // empty')"
+            pages=$((pages + 1))
+            if [ -z "${cursor}" ] || [ "${pages}" -ge 10 ]; then
+              break
+            fi
+          done
+
+          total="$(grep -c . "${work}" || true)"
+          echo "Imagenes en '${REPOSITORY}': ${total}. Se conservan las ${KEEP} mas recientes."
+
+          if [ "${total}" -le "${KEEP}" ]; then
+            echo "Nada que borrar."
+            exit 0
+          fi
+
+          # Mas recientes primero: se saltan las N primeras y se borra el resto.
+          sort -k2,2r "${work}" | tail -n "+$((KEEP + 1))" \
+            | while IFS="$(printf '\t')" read -r id created tags; do
+                [ -z "${id}" ] && continue
+                if [ "${DRY_RUN}" = "true" ]; then
+                  echo "[dry-run] borraria ${id} (${created}) tags=[${tags:-sin tag}]"
+                  continue
+                fi
+                echo "Borrando ${id} (${created}) tags=[${tags:-sin tag}]"
+                npx --yes vercel@latest vcr image delete "${REPOSITORY}" "${id}" \
+                  --project "${API_PROJECT}" --yes >/dev/null
+              done
+
+          echo "Listo: quedan las ${KEEP} imagenes mas recientes de '${REPOSITORY}'."

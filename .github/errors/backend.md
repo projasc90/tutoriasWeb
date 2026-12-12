@@ -149,3 +149,36 @@
   - Tests de integración `EfTransactionStrategyTests` contra PostgreSQL real (CI levanta un servicio `postgres` y exporta `AURALEARN_TEST_POSTGRES`); sin servidor se omiten con motivo, no pasan en silencio.
 - **Regla general:** con `EnableRetryOnFailure` **nunca** abrir `BeginTransactionAsync` a mano; usar siempre la estrategia. Y ninguna FK debe depender de un id que aún no existe.
 - **Contexto:** 2026-12-06 — reporte de producción (`traceId f169386831544a1d917582cd6701bd72`); el defecto se introdujo en el commit `2955085`.
+
+## ERR-BE-016 — Build del API bloqueado: «repository has reached the maximum allowed number of images»
+
+- **Nombre:** registro de contenedores de Vercel (VCR) lleno
+- **Síntoma:** el build de `api/` en Vercel falla en el último paso con
+  `writing manifest: uploading manifest … denied: repository has reached the maximum allowed number of images`,
+  seguido de `Error: [BUILD_FAILED] Pushing vcr.vercel.com/<team>/<proyecto>/dockerfile:<sha> was denied.`
+  Todo lo anterior compila bien: el fallo es de **push**, no de código.
+- **Causa:** con Container Runtime (ADR-009) **cada build empuja una imagen nueva**
+  al repositorio `dockerfile`, etiquetada con el SHA del commit. El plan **Hobby
+  permite 50 imágenes por repositorio** (Pro 10.000). Al llegar al tope, ningún
+  despliegue vuelve a subir: el error se repite en cada push aunque el código sea
+  correcto.
+- **Solución:** liberar imágenes viejas con el CLI. `vercel vcr` debe apuntar al
+  proyecto del API (`--project tutoriasweb-api`):
+  ```bash
+  cd api
+  npx vercel@latest vcr image ls dockerfile --project tutoriasweb-api
+  npx vercel@latest vcr image delete dockerfile <image_id> --yes
+  ```
+  La forma JSON es `{ images: [{ id, createdAt, tags[], … }], pagination: { next } }`;
+  `--format json` es lo que usa el prune automático. Alternativa sin CLI: panel del
+  proyecto → **Images** → borrar. Mantenimiento definitivo:
+  `.github/workflows/vcr-prune.yml` conserva las N más recientes (10 por defecto,
+  diario + `workflow_dispatch` con `dry_run`) y borra el resto; requiere
+  `VERCEL_TOKEN`, `VERCEL_ORG_ID` y `VERCEL_API_PROJECT_ID`.
+- **Regla general:** el registro de un proyecto con Container Runtime crece **una
+  imagen por build**. Cualquier plan con tope de imágenes necesita prune
+  programado; y cada build de PR en la API consume una, así que las previews del
+  API conviene limitarlas (`git.deploymentEnabled` en `api/vercel.json`) si el
+  volumen de ramas es alto.
+- **Contexto:** 2026-12-12 — build de producción bloqueado (`dockerfile:289a0ee6dac7`);
+  aplica solo al proyecto del API, `web/` no usa contenedores.

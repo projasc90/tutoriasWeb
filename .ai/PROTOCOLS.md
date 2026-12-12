@@ -81,6 +81,14 @@ Artefactos `YYYY-MM-DD-<tema>-<tipo>.md`:
 
 - Google Fonts (Material Symbols) y `next/font/google` — únicas dependencias de red actuales del frontend.
 - Toda integración nueva (pagos, correo, storage) requiere ADR y se registra en `STACK.md`.
+- **Vercel Container Registry (VCR):** el proyecto del API empuja **una imagen por
+  build** al repositorio `dockerfile`; el plan Hobby tope a **50 imágenes** y al
+  llegar bloquea todos los despliegues (ERR-BE-016). Mantenimiento:
+  `.github/workflows/vcr-prune.yml` conserva las 10 más recientes (diario 05:00 UTC
+  + `workflow_dispatch` con `dry_run`); secretos `VERCEL_TOKEN`, `VERCEL_ORG_ID`,
+  `VERCEL_API_PROJECT_ID`. Cada build de PR/preview de la API consume una imagen:
+  si el volumen de ramas crece, limitar previews con `git.deploymentEnabled` en
+  `api/vercel.json`.
 
 ## 11. ORM / acceso a datos (EF Core)
 

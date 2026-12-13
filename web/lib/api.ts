@@ -2021,8 +2021,16 @@ export async function fetchPlatformRevenue(
     if (res.status === 422) {
       return { ok: false, error: "El rango de fechas no es válido (máximo 3 años)." };
     }
+    if (res.status === 404) {
+      return {
+        ok: false,
+        error:
+          "El servidor del API no reconoce la ruta del informe (404). Revisa que el API " +
+          "desplegado sea la versión más reciente.",
+      };
+    }
     if (!res.ok) {
-      return { ok: false, error: "No se pudo cargar el informe de ingresos." };
+      return { ok: false, error: `No se pudo cargar el informe de ingresos (error ${res.status}).` };
     }
     const data = (await res.json()) as PlatformRevenue;
     return { ok: true, data };
@@ -2314,8 +2322,18 @@ export async function updateBookingRules(
           return { ok: false, error: "Hay valores fuera de los rangos permitidos." };
       }
     }
+    if (res.status === 404) {
+      // Ruta inexistente: casi siempre un API desplegado desactualizado o una
+      // URL base mal configurada, no un problema de los datos enviados.
+      return {
+        ok: false,
+        error:
+          "El servidor del API no reconoce la ruta de las reglas (404). Revisa que el API " +
+          "desplegado sea la versión más reciente y que NEXT_PUBLIC_API_URL apunte a él.",
+      };
+    }
     if (!res.ok) {
-      return { ok: false, error: "No se pudieron guardar las reglas." };
+      return { ok: false, error: `No se pudieron guardar las reglas (error ${res.status}).` };
     }
     const data = (await res.json()) as BookingRules;
     return { ok: true, data };

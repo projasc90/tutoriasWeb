@@ -200,13 +200,15 @@ public class BookingValidationTests
 
     // ── Comprobante del estudiante ──────────────────────────────
 
-    private static Reservation PendingReservation(Guid studentId, Guid slotId, Guid? groupId = null) => new()
+    private static Reservation PendingReservation(
+        Guid studentId, Guid slotId, Guid? groupId = null, int platformFeeCrc = 0) => new()
     {
         Id = Guid.NewGuid(),
         SlotId = slotId,
         StudentId = studentId,
         Status = ReservationStatus.PendingPayment,
         PriceCrc = 14500,
+        PlatformFeeCrc = platformFeeCrc,
         IdempotencyKey = "res-key",
         BookingGroupId = groupId,
         ExpiresAt = DateTime.UtcNow.AddMinutes(60),
@@ -280,6 +282,56 @@ public class BookingValidationTests
         Assert.True(result.IsFound);
         Assert.Equal($"{studentId:N}/comprobante/abc.png", reservation.ComprobanteStoragePath);
         Assert.Equal("image/png", reservation.ComprobanteContentType);
+    }
+
+    [Fact]
+    public async Task Comprobante_con_el_total_incluyendo_el_cargo_fijo_se_acepta()
+    {
+        var studentId = Guid.NewGuid();
+        var slot = MakeSlot(Base);
+        var reservation = PendingReservation(studentId, slot.Id, platformFeeCrc: 500);
+
+        _reservations.GetByIdAsync(reservation.Id, Arg.Any<CancellationToken>()).Returns(reservation);
+        _slots.GetByIdAsync(slot.Id, Arg.Any<CancellationToken>()).Returns(slot);
+        _storage.GetInfoAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(new StoredFileInfo(1024, "image/png"));
+
+        var result = await _sut.SubmitComprobanteAsync(
+            reservation.Id,
+            new SubmitComprobanteRequest(
+                "202612040001", 15000, "88880000",
+                new ComprobanteAttachmentRequest(
+                    $"{studentId:N}/comprobante/fee.png", "fee.png", "image/png", 1024)),
+            default);
+
+        // 14500 de la sesión + 500 de cargo fijo: es el monto que el estudiante
+        // transfirió y el que el Admin debe encontrar en el comprobante.
+        Assert.True(result.IsFound);
+        Assert.Equal(15000, reservation.ComprobanteAmountCrc);
+    }
+
+    [Fact]
+    public async Task Comprobante_sin_el_cargo_fijo_devuelve_Invalid()
+    {
+        var studentId = Guid.NewGuid();
+        var slot = MakeSlot(Base);
+        var reservation = PendingReservation(studentId, slot.Id, platformFeeCrc: 500);
+
+        _reservations.GetByIdAsync(reservation.Id, Arg.Any<CancellationToken>()).Returns(reservation);
+        _slots.GetByIdAsync(slot.Id, Arg.Any<CancellationToken>()).Returns(slot);
+        _storage.GetInfoAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(new StoredFileInfo(1024, "image/png"));
+
+        // Transferir solo el precio del tutor deja el cargo sin cubrir.
+        var result = await _sut.SubmitComprobanteAsync(
+            reservation.Id,
+            new SubmitComprobanteRequest(
+                "202612040002", 14500, "88880000",
+                new ComprobanteAttachmentRequest(
+                    $"{studentId:N}/comprobante/nofee.png", "nofee.png", "image/png", 1024)),
+            default);
+
+        Assert.True(result.IsInvalid);
     }
 
     [Fact]

@@ -733,6 +733,97 @@ public class ReservationServiceTests
         await _reservations.DidNotReceive().UpdateAsync(Arg.Any<Reservation>(), Arg.Any<CancellationToken>());
     }
 
+    // --- Comisión fija de servicio (cargo al estudiante) ---
+
+    [Fact]
+    public async Task Create_con_cargo_fijo_lo_congela_y_lo_suma_al_monto_del_pago()
+    {
+        _bookingRules.GetAsync(Arg.Any<CancellationToken>()).Returns(new BookingRules
+        {
+            PlatformFeeCrc = 500,
+            PlatformFeeDescription = "Comisión de servicio",
+        });
+        var slot = CreateSlot();
+        Reservation? captured = null;
+        await _reservations.AddAsync(Arg.Do<Reservation>(r => captured = r), Arg.Any<CancellationToken>());
+        _reservations.GetByIdempotencyKeyAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns((Reservation?)null);
+        _reservations.GetActiveBySlotAsync(slot.Id, Arg.Any<CancellationToken>()).Returns((Reservation?)null);
+        _slots.GetByIdAsync(slot.Id, Arg.Any<CancellationToken>()).Returns(slot);
+
+        var result = await _service.CreateAsync(
+            Guid.NewGuid(), new CreateReservationRequest(slot.Id, "key-fee", Subject: "Cálculo I"), default);
+
+        Assert.True(result.IsCreated);
+        // Snapshot en la reserva: editar la regla después no cambia este cobro
+        Assert.Equal(500, captured!.PlatformFeeCrc);
+        Assert.Equal(14500, captured.PriceCrc);
+        // El comprobante cubre precio + cargo
+        Assert.Equal(15000, result.Value!.PaymentInfo!.AmountCrc);
+        Assert.Equal(15000, result.Value.TotalCrc);
+    }
+
+    [Fact]
+    public async Task Create_sin_cargo_fijo_no_suma_nada_al_total()
+    {
+        _bookingRules.GetAsync(Arg.Any<CancellationToken>()).Returns(new BookingRules { PaymentWindowMinutes = 60 });
+        var slot = CreateSlot();
+        _reservations.GetByIdempotencyKeyAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns((Reservation?)null);
+        _reservations.GetActiveBySlotAsync(slot.Id, Arg.Any<CancellationToken>()).Returns((Reservation?)null);
+        _slots.GetByIdAsync(slot.Id, Arg.Any<CancellationToken>()).Returns(slot);
+
+        var result = await _service.CreateAsync(
+            Guid.NewGuid(), new CreateReservationRequest(slot.Id, "key-nofee", Subject: "Cálculo I"), default);
+
+        Assert.True(result.IsCreated);
+        Assert.Equal(0, result.Value!.PlatformFeeCrc);
+        Assert.Equal(14500, result.Value.PaymentInfo!.AmountCrc);
+        Assert.Equal(14500, result.Value.TotalCrc);
+    }
+
+    [Fact]
+    public async Task Create_con_cargo_fijo_y_monedero_debita_precio_mas_cargo()
+    {
+        _bookingRules.GetAsync(Arg.Any<CancellationToken>()).Returns(new BookingRules { PlatformFeeCrc = 500 });
+        var slot = CreateSlot();
+        var studentId = Guid.NewGuid();
+
+        _slots.GetByIdAsync(slot.Id, Arg.Any<CancellationToken>()).Returns(slot);
+        _reservations.GetActiveBySlotAsync(slot.Id, Arg.Any<CancellationToken>()).Returns((Reservation?)null);
+        _reservations.GetByIdempotencyKeyAsync("key-fee-wallet", Arg.Any<CancellationToken>()).Returns((Reservation?)null);
+        _wallet.TryDebitAsync(studentId, 15000, Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(true);
+
+        var result = await _service.CreateAsync(
+            studentId,
+            new CreateReservationRequest(slot.Id, "key-fee-wallet", UseWalletBalance: true, Subject: "Cálculo I"),
+            default);
+
+        // El monedero paga el total con cargo; si solo tuviera 14500 caería a SINPE.
+        Assert.True(result.IsCreated);
+        Assert.Equal(ReservationStatus.Confirmed, result.Value!.Status);
+        await _wallet.Received(1).TryDebitAsync(
+            studentId, 15000, Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Cancel_confirmada_reembolsa_solo_el_precio_sin_el_cargo_fijo()
+    {
+        var studentId = Guid.NewGuid();
+        var slot = CreateSlot(DateTime.UtcNow.AddDays(1).AddHours(10));
+        var reservation = CreateReservation(slot.Id, studentId, ReservationStatus.Confirmed);
+        reservation.PlatformFeeCrc = 500;
+
+        _reservations.GetByIdAsync(reservation.Id, Arg.Any<CancellationToken>()).Returns(reservation);
+        _slots.GetByIdAsync(slot.Id, Arg.Any<CancellationToken>()).Returns(slot);
+        _wallet.GetBalanceAsync(studentId, Arg.Any<CancellationToken>()).Returns(0);
+
+        await _service.CancelAsync(reservation.Id, studentId, default);
+
+        // El cargo de servicio no se devuelve: el crédito es el precio del tutor
+        await _wallet.Received(1).AddAsync(
+            Arg.Is<WalletEntry>(w => w.UserId == studentId && w.AmountCrc == 14500),
+            Arg.Any<CancellationToken>());
+    }
+
     // --- GetByStudent: devuelve reservas del estudiante ---
 
     [Fact]

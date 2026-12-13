@@ -46,6 +46,22 @@ public class BookingRules
     /// </summary>
     public int? PlatformCommissionPercent { get; set; }
 
+    /// <summary>
+    /// Comisión fija de servicio que se <b>suma al total</b> que paga el estudiante
+    /// (en colones). Es ingreso de la plataforma, no del tutor: no entra en la
+    /// liquidación ni en el cálculo del neto. Se cobra una sola vez por compra
+    /// (un bloque de N horas la paga una vez) y queda congelada en la reserva.
+    /// null o 0 = sin cargo (el checkout no muestra la fila).
+    /// </summary>
+    public int? PlatformFeeCrc { get; set; }
+
+    /// <summary>
+    /// Descripción corta del cargo que ve el estudiante en el desglose de precio
+    /// (p. ej. «Comisión de servicio»). Obligatoria cuando 
+    /// <see cref="PlatformFeeCrc"/> es mayor que 0.
+    /// </summary>
+    public string? PlatformFeeDescription { get; set; }
+
     /// <summary>Última actualización (UTC).</summary>
     public DateTime UpdatedAt { get; set; }
 

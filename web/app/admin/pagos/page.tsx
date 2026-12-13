@@ -130,6 +130,14 @@ export default function AdminPaymentsPage() {
                           <dt className="text-on-surface-variant">Precio</dt>
                           <dd className="font-semibold text-on-surface">{formatCrc(p.priceCrc)}</dd>
                         </div>
+                        {p.platformFeeCrc > 0 && (
+                          <div>
+                            <dt className="text-on-surface-variant">Cargo de servicio</dt>
+                            <dd className="font-semibold text-on-surface">
+                              {formatCrc(p.platformFeeCrc)}
+                            </dd>
+                          </div>
+                        )}
                         <div>
                           <dt className="text-on-surface-variant">Nº confirmación</dt>
                           <dd className="font-mono text-on-surface">{p.confirmationNumber}</dd>

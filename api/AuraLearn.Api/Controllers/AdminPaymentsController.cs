@@ -33,7 +33,10 @@ public class AdminPaymentsController(
             r.ConfirmationNumber!,
             r.ComprobanteAmountCrc,
             r.ComprobantePhone,
-            r.ComprobanteSubmittedAt!.Value)).ToList();
+            r.ComprobanteSubmittedAt!.Value)
+        {
+            PlatformFeeCrc = r.PlatformFeeCrc,
+        }).ToList();
 
         return Ok(dtos);
     }

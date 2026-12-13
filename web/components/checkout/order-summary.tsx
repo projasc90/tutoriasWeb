@@ -21,7 +21,12 @@ export function OrderSummary(props: {
   tutorPhotoUrl: string | null;
   tutorRating: number;
   tutorReviews: number;
+  /** Subtotal de las sesiones, sin el cargo de servicio. */
   priceCrc: number;
+  /** Nº de sesiones del bloque (1 = reserva suelta). */
+  sessionCount: number;
+  /** Cargo fijo de servicio definido por el Admin (0 = sin cargo). */
+  platformFeeCrc: number;
   /** Segundos restantes de la ventana de pago (0 = vencida). */
   secondsLeft: number;
   submitState: SubmitStateLite;
@@ -30,7 +35,7 @@ export function OrderSummary(props: {
 }) {
   const {
     tutorName, tutorCredentials, tutorPhotoUrl, tutorRating, tutorReviews,
-    priceCrc, secondsLeft, submitState, submitLabel, onSubmit,
+    priceCrc, sessionCount, platformFeeCrc, secondsLeft, submitState, submitLabel, onSubmit,
   } = props;
 
   // Anticipación mínima de cancelación definida por el Admin (default 12 h)
@@ -39,6 +44,13 @@ export function OrderSummary(props: {
     reglasState.status === "success"
       ? (reglasState.data.cancellationNoticeHours ?? BOOKING_RULES_DEFAULTS.cancellationNoticeHours)
       : BOOKING_RULES_DEFAULTS.cancellationNoticeHours;
+
+  // Texto del cargo: el Admin lo define con el monto; si falta, un genérico.
+  const feeLabel =
+    reglasState.status === "success" && reglasState.data.platformFeeDescription
+      ? reglasState.data.platformFeeDescription
+      : "Comisión de servicio";
+  const totalCrc = priceCrc + platformFeeCrc;
 
   return (
     <div className="space-y-4 lg:sticky lg:top-28">
@@ -87,16 +99,18 @@ export function OrderSummary(props: {
         <h3 className="text-headline-sm text-on-surface">Resumen de Orden</h3>
         <div className="space-y-2 text-body-md text-on-surface-variant">
           <div className="flex items-center justify-between">
-            <span>Sesión Magistral (1 hora)</span>
+            <span>{sessionCount > 1 ? `Sesiones magistrales (${sessionCount} h)` : "Sesión Magistral (1 hora)"}</span>
             <span className="font-bold text-on-surface">{formatCrc(priceCrc)}</span>
           </div>
-          <div className="flex items-center justify-between">
-            <span className="flex items-center gap-1">
-              Tarifa de servicio y plataforma
-              <MaterialIcon name="info" className="text-[16px] text-outline" aria-label="Cero comisiones" />
-            </span>
-            <span className="rounded bg-surface-container px-2 py-0.5 text-label-sm font-bold text-secondary">GRATIS</span>
-          </div>
+          {platformFeeCrc > 0 && (
+            <div className="flex items-center justify-between">
+              <span className="flex items-center gap-1">
+                {feeLabel}
+                <MaterialIcon name="percent" className="text-[16px] text-outline" aria-label="Cargo de servicio" />
+              </span>
+              <span className="font-bold text-on-surface">{formatCrc(platformFeeCrc)}</span>
+            </div>
+          )}
           <div className="flex items-center justify-between">
             <span>Videollamada y enlace de la sesión</span>
             <span className="rounded bg-surface-container px-2 py-0.5 text-label-sm font-bold text-secondary">INCLUIDO</span>
@@ -108,7 +122,7 @@ export function OrderSummary(props: {
             <span className="block text-label-sm font-bold uppercase tracking-wider text-secondary">Total a Pagar</span>
           </div>
           <div className="text-right">
-            <span className="font-numeric text-headline-lg font-extrabold tracking-tight text-primary">{formatCrc(priceCrc)}</span>
+            <span className="font-numeric text-headline-lg font-extrabold tracking-tight text-primary">{formatCrc(totalCrc)}</span>
             <span className="ml-1 font-semibold text-on-surface">CRC</span>
           </div>
         </div>

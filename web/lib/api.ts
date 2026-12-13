@@ -106,6 +106,13 @@ export type Reservation = {
   endAt: string;
   status: ReservationStatus;
   priceCrc: number;
+  /**
+   * Comisión fija de servicio congelada al reservar (CRC). 0 = sin cargo: el
+   * checkout no muestra la fila y `totalCrc` iguala `priceCrc`.
+   */
+  platformFeeCrc: number;
+  /** Monto que debe cubrir el comprobante: `priceCrc` + `platformFeeCrc`. */
+  totalCrc: number;
   /** ISO 8601 UTC. */
   expiresAt: string;
   confirmationNumber: string | null;
@@ -145,6 +152,8 @@ export type AdminPayment = {
   tutorName: string;
   startAt: string;
   priceCrc: number;
+  /** Comisión fija de servicio incluida en el comprobante (0 = sin cargo). */
+  platformFeeCrc: number;
   confirmationNumber: string;
   comprobanteAmountCrc: number | null;
   comprobantePhone: string | null;
@@ -1571,6 +1580,13 @@ export type BookingGroup = {
   endAt: string;
   sessionCount: number;
   totalCrc: number;
+  /**
+   * Comisión fija de servicio incluida en `totalCrc`. Se cobra una sola vez por
+   * compra, aunque el bloque tenga varias sesiones.
+   */
+  platformFeeCrc: number;
+  /** Precio de las sesiones sin el cargo de servicio (`totalCrc - platformFeeCrc`). */
+  subtotalCrc: number;
 };
 
 export type CreateBookingBlockPayload = {
@@ -1920,6 +1936,101 @@ export async function fetchAdminPayments(token: string): Promise<ApiResult<Admin
   }
 }
 
+// ── Ingresos de la plataforma (espejo de AdminRevenueController) ──
+
+/** Origen de un ingreso: cargo fijo cobrado al estudiante o comisión al tutor. */
+export type PlatformRevenueKind = "fee" | "commission";
+
+/** Un movimiento de ingreso de la plataforma (una fila por reserva y origen). */
+export type PlatformRevenueMovement = {
+  reservationId: string;
+  kind: PlatformRevenueKind;
+  /** ISO UTC: cobro del pago (fee) o cierre de la sesión (commission). */
+  occurredAt: string;
+  tutorId: string;
+  tutorName: string;
+  studentName: string;
+  /** Precio del tutor en esa sesión (sin el cargo fijo). */
+  sessionPriceCrc: number;
+  /** Monto que se queda la plataforma. */
+  amountCrc: number;
+};
+
+/** Ingresos agrupados por mes (`yyyy-MM`, hora de Costa Rica). */
+export type PlatformRevenueMonth = {
+  month: string;
+  feeCrc: number;
+  commissionCrc: number;
+  totalCrc: number;
+};
+
+/** Ingresos agrupados por tutor. */
+export type PlatformRevenueTutor = {
+  tutorId: string;
+  tutorName: string;
+  feeCrc: number;
+  commissionCrc: number;
+  movementCount: number;
+  totalCrc: number;
+};
+
+/** Informe de ingresos (solo Admin). Montos en colones. */
+export type PlatformRevenue = {
+  /** `yyyy-MM-dd` del primer día consultado. */
+  from: string;
+  /** `yyyy-MM-dd` del último día consultado (inclusivo). */
+  to: string;
+  feeRevenueCrc: number;
+  commissionRevenueCrc: number;
+  /** Precio de las sesiones que originaron esos ingresos (cada reserva una vez). */
+  tutorSalesCrc: number;
+  totalRevenueCrc: number;
+  page: number;
+  pageSize: number;
+  totalCount: number;
+  items: PlatformRevenueMovement[];
+  months: PlatformRevenueMonth[];
+  tutors: PlatformRevenueTutor[];
+};
+
+/**
+ * GET /api/admin/revenue — cargos fijos y comisiones del rango (solo Admin).
+ * Sin fechas el backend devuelve los últimos 6 meses; el rango máximo es de 3 años.
+ */
+export async function fetchPlatformRevenue(
+  token: string,
+  params: { from?: string; to?: string; page?: number; pageSize?: number } = {},
+): Promise<ApiResult<PlatformRevenue>> {
+  const search = new URLSearchParams();
+  if (params.from) search.set("from", params.from);
+  if (params.to) search.set("to", params.to);
+  if (params.page !== undefined) search.set("page", String(params.page));
+  if (params.pageSize !== undefined) search.set("pageSize", String(params.pageSize));
+  const qs = search.toString();
+
+  try {
+    const res = await fetch(`${BASE_URL}/api/admin/revenue${qs ? `?${qs}` : ""}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (res.status === 401) {
+      return { ok: false, error: "Tu sesión expiró. Vuelve a iniciar sesión." };
+    }
+    if (res.status === 403) {
+      return { ok: false, error: "No tienes permisos de administrador." };
+    }
+    if (res.status === 422) {
+      return { ok: false, error: "El rango de fechas no es válido (máximo 3 años)." };
+    }
+    if (!res.ok) {
+      return { ok: false, error: "No se pudo cargar el informe de ingresos." };
+    }
+    const data = (await res.json()) as PlatformRevenue;
+    return { ok: true, data };
+  } catch {
+    return { ok: false, error: "No se pudo conectar con el servidor" };
+  }
+}
+
 /** PATCH /api/admin/payments/{reservationId} — aprueba o rechaza un comprobante. */
 export async function decidePayment(
   token: string,
@@ -2110,6 +2221,13 @@ export type BookingRules = {
   bookingHorizonDays: number | null;
   /** Comisión de la plataforma en % (default 10). No se aplica retroactivamente. */
   platformCommissionPercent: number | null;
+  /**
+   * Comisión fija de servicio que se suma al total del estudiante (CRC).
+   * `null` = sin cargo (no se muestra en la reserva ni en el checkout).
+   */
+  platformFeeCrc: number | null;
+  /** Descripción del cargo fijo que ve el estudiante (obligatoria si hay monto). */
+  platformFeeDescription: string | null;
   /** Última actualización (ISO UTC). */
   updatedAt: string;
 };
@@ -2122,6 +2240,8 @@ export type BookingRulesInput = Pick<
   | "slotDurationMinutes"
   | "bookingHorizonDays"
   | "platformCommissionPercent"
+  | "platformFeeCrc"
+  | "platformFeeDescription"
 >;
 
 /** Defaults de plataforma cuando una regla quedó sin definir (espejo del backend). */
@@ -2131,6 +2251,12 @@ export const BOOKING_RULES_DEFAULTS = {
   slotDurationMinutes: 60,
   bookingHorizonDays: 14,
   platformCommissionPercent: 10,
+  platformFeeCrc: null,
+  platformFeeDescription: null,
+  /** Monto máximo del cargo fijo (espejo de BookingRulesDefaults). */
+  maxPlatformFeeCrc: 100_000,
+  /** Longitud máxima de la descripción del cargo (espejo de la columna). */
+  maxPlatformFeeDescriptionLength: 120,
 } as const;
 
 /** GET /api/booking-rules — reglas vigentes (endpoint público, sin PII). */
@@ -2180,6 +2306,10 @@ export async function updateBookingRules(
           return { ok: false, error: "La ventana máxima de reserva debe estar entre 1 y 56 días." };
         case "BOOKING_RULES_INVALID_COMMISSION":
           return { ok: false, error: "La comisión debe estar entre 0 y 50 %." };
+        case "BOOKING_RULES_INVALID_FEE":
+          return { ok: false, error: "El cargo de servicio debe estar entre 0 y ₡100 000." };
+        case "BOOKING_RULES_INVALID_FEE_DESCRIPTION":
+          return { ok: false, error: "Escribe una descripción para el cargo de servicio." };
         default:
           return { ok: false, error: "Hay valores fuera de los rangos permitidos." };
       }

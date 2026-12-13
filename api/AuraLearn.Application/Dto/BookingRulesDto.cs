@@ -17,6 +17,16 @@ public record BookingRulesDto(
     /// Va como propiedad para no romper las construcciones posicionales existentes.
     /// </summary>
     public int? PlatformCommissionPercent { get; init; }
+
+    /// <summary>
+    /// Comisión fija de servicio (CRC) que se suma al total del estudiante; null = sin
+    /// cargo (el checkout no muestra la fila). Es ingreso de la plataforma: no afecta
+    /// la liquidación del tutor.
+    /// </summary>
+    public int? PlatformFeeCrc { get; init; }
+
+    /// <summary>Descripción del cargo fijo que ve el estudiante (obligatoria si hay monto).</summary>
+    public string? PlatformFeeDescription { get; init; }
 }
 
 /// <summary>Solicitud del Admin para definir las reglas (null = dejar sin definir).</summary>
@@ -28,6 +38,15 @@ public record UpdateBookingRulesRequest(
 {
     /// <summary>Comisión de la plataforma en porcentaje entero (0-50); null = sin definir.</summary>
     public int? PlatformCommissionPercent { get; init; }
+
+    /// <summary>Comisión fija de servicio en colones (0-100000); null = sin cargo.</summary>
+    public int? PlatformFeeCrc { get; init; }
+
+    /// <summary>
+    /// Descripción del cargo fijo (≤120). Obligatoria cuando <see cref="PlatformFeeCrc"/> es
+    /// mayor que 0; vacía/null se ignora si no hay monto.
+    /// </summary>
+    public string? PlatformFeeDescription { get; init; }
 }
 
 /// <summary>
@@ -42,6 +61,18 @@ public static class BookingRulesDefaults
     public const int SlotDurationMinutes = 60;
     public const int BookingHorizonDays = 14;
     public const int PlatformCommissionPercent = 10;
+
+    /// <summary>
+    /// Texto por defecto del cargo fijo cuando el monto tiene descripción guardada
+    /// en blanco (reservas y reglas anteriores al campo). Solo para presentación.
+    /// </summary>
+    public const string PlatformFeeDescription = "Comisión de servicio de la plataforma";
+
+    /// <summary>Monto máximo de la comisión fija (₡100 000): corta errores de tipeo.</summary>
+    public const int MaxPlatformFeeCrc = 100_000;
+
+    /// <summary>Longitud máxima de la descripción del cargo fijo (columna varchar(120)).</summary>
+    public const int MaxPlatformFeeDescriptionLength = 120;
 }
 
 /// <summary>Códigos de error de las reglas de reserva.</summary>
@@ -53,4 +84,6 @@ public static class BookingRulesErrors
     public const string InvalidSlotDuration = "BOOKING_RULES_INVALID_SLOT_DURATION";
     public const string InvalidHorizon = "BOOKING_RULES_INVALID_HORIZON";
     public const string InvalidCommission = "BOOKING_RULES_INVALID_COMMISSION";
+    public const string InvalidFee = "BOOKING_RULES_INVALID_FEE";
+    public const string InvalidFeeDescription = "BOOKING_RULES_INVALID_FEE_DESCRIPTION";
 }

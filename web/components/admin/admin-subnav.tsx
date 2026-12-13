@@ -12,6 +12,7 @@ import { MaterialIcon } from "@/components/material-icon";
  */
 const LINKS = [
   { href: "/admin/pagos", label: "Pagos", icon: "payments" },
+  { href: "/admin/ingresos", label: "Ingresos", icon: "percent" },
   { href: "/admin/tutores", label: "Tutores", icon: "verified" },
   { href: "/admin/usuarios", label: "Usuarios", icon: "groups" },
   { href: "/admin/liquidaciones", label: "Liquidaciones", icon: "account_balance_wallet" },

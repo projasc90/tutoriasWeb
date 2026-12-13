@@ -55,6 +55,7 @@ export const LANDING_ICON_OPTIONS: LandingIconOption[] = [
 
   // Pago / agenda / acción
   { value: "payments", label: "Pagos" },
+  { value: "percent", label: "Porcentaje" },
   { value: "receipt_long", label: "Recibo" },
   { value: "credit_card", label: "Tarjeta" },
   { value: "calendar_month", label: "Calendario" },

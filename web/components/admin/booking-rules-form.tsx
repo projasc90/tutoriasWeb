@@ -5,13 +5,24 @@
  * Cada regla es opcional: input vacío = "sin definir" (null) — esa regla no se
  * muestra al tutor y la lógica del backend usa su default. Validación inline
  * con los mismos rangos que el backend (espejo de UpdateBookingRulesValidator).
+ *
+ * El cargo de servicio es el único con un texto asociado: con monto definido la
+ * descripción es obligatoria, porque es lo que el estudiante lee en el desglose
+ * de precio del checkout.
  */
 
 import { useState } from "react";
 import { MaterialIcon } from "@/components/material-icon";
-import type { BookingRules, BookingRulesInput } from "@/lib/api";
+import { BOOKING_RULES_DEFAULTS, type BookingRules, type BookingRulesInput } from "@/lib/api";
 
-type RuleFieldKey = keyof BookingRulesInput;
+/** Reglas numéricas del formulario (la descripción del cargo va aparte, es texto). */
+type RuleFieldKey =
+  | "cancellationNoticeHours"
+  | "paymentWindowMinutes"
+  | "slotDurationMinutes"
+  | "bookingHorizonDays"
+  | "platformCommissionPercent"
+  | "platformFeeCrc";
 
 type Campo = {
   key: RuleFieldKey;
@@ -76,6 +87,16 @@ const CAMPOS: Campo[] = [
     def: 10,
     icon: "percent",
   },
+  {
+    key: "platformFeeCrc",
+    label: "Cargo de servicio al estudiante",
+    desc: "Monto fijo en colones que se suma al total que paga el estudiante. Es ingreso de la plataforma y no afecta lo que recibe el tutor. Se cobra una sola vez por compra, aunque el estudiante reserve varias horas seguidas. Vacío = no se muestra en la reserva ni en el checkout.",
+    min: 0,
+    max: 100_000,
+    unidad: "₡",
+    def: 0,
+    icon: "percent",
+  },
 ];
 
 export function BookingRulesForm(props: {
@@ -91,6 +112,8 @@ export function BookingRulesForm(props: {
     slotDurationMinutes: props.initial.slotDurationMinutes,
     bookingHorizonDays: props.initial.bookingHorizonDays,
     platformCommissionPercent: props.initial.platformCommissionPercent,
+    platformFeeCrc: props.initial.platformFeeCrc,
+    platformFeeDescription: props.initial.platformFeeDescription,
   });
   const [localError, setLocalError] = useState<string | null>(null);
 
@@ -99,12 +122,21 @@ export function BookingRulesForm(props: {
     setForm((prev) => ({ ...prev, [key]: value }));
   };
 
+  const setFeeDescription = (raw: string) => {
+    setForm((prev) => ({ ...prev, platformFeeDescription: raw === "" ? null : raw }));
+  };
+
   const validar = (): string | null => {
     for (const c of CAMPOS) {
       const v = form[c.key];
       if (v != null && (Number.isNaN(v) || v < c.min || v > c.max)) {
         return `${c.label}: debe estar entre ${c.min} y ${c.max} ${c.unidad}.`;
       }
+    }
+    // Con monto hay cargo: el estudiante necesita leer qué está pagando
+    if (form.platformFeeCrc != null && form.platformFeeCrc > 0
+        && !(form.platformFeeDescription ?? "").trim()) {
+      return "Escribe una descripción para el cargo de servicio (la ve el estudiante).";
     }
     return null;
   };
@@ -123,6 +155,8 @@ export function BookingRulesForm(props: {
       slotDurationMinutes: form.slotDurationMinutes,
       bookingHorizonDays: form.bookingHorizonDays,
       platformCommissionPercent: form.platformCommissionPercent,
+      platformFeeCrc: form.platformFeeCrc,
+      platformFeeDescription: form.platformFeeDescription?.trim() || null,
     });
   };
 
@@ -194,6 +228,36 @@ export function BookingRulesForm(props: {
           </div>
         );
       })}
+
+      {/* La descripción solo tiene sentido con monto: el estudiante la lee en el
+          desglose del checkout, así que se pide junto al cargo, no aparte. */}
+      {form.platformFeeCrc != null && form.platformFeeCrc > 0 && (
+        <div className="rounded-xl bg-surface-container-lowest p-5 shadow-sm">
+          <div className="flex flex-wrap items-start gap-4">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+              <MaterialIcon name="description" className="text-[22px]" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <label htmlFor="regla-cargo-descripcion" className="text-title-md font-bold text-on-surface">
+                Descripción del cargo
+              </label>
+              <p className="mt-1 text-body-md text-on-surface-variant">
+                Texto que verá el estudiante en la reserva y en el checkout, junto al monto
+                (por ejemplo «Comisión de servicio»). Es obligatorio mientras haya un monto.
+              </p>
+              <input
+                id="regla-cargo-descripcion"
+                type="text"
+                maxLength={BOOKING_RULES_DEFAULTS.maxPlatformFeeDescriptionLength}
+                value={form.platformFeeDescription ?? ""}
+                onChange={(e) => setFeeDescription(e.target.value)}
+                placeholder="Comisión de servicio de la plataforma"
+                className="mt-3 w-full max-w-md rounded-lg border border-outline bg-surface-container-lowest px-3 py-2 text-body-md text-on-surface focus-visible:ring-2 focus-visible:ring-primary focus:outline-none"
+              />
+            </div>
+          </div>
+        </div>
+      )}
 
       {error && (
         <p role="alert" className="rounded-lg bg-error-container p-3 text-label-md text-on-error-container">

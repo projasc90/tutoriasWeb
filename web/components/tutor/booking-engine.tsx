@@ -17,6 +17,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { MaterialIcon } from "@/components/material-icon";
+import { useBookingRules } from "@/hooks/use-booking-rules";
 import { formatCrc, formatHourEsCr } from "@/lib/time";
 import type { Slot } from "@/lib/api";
 
@@ -87,7 +88,19 @@ export function BookingEngine(props: {
     .filter((s) => selectedSlotIds.includes(s.id))
     .sort((a, b) => a.startAt.localeCompare(b.startAt));
   const sessionCount = selectedSlots.length;
-  const total = priceCrc * Math.max(sessionCount, 1);
+  const subtotal = priceCrc * Math.max(sessionCount, 1);
+
+  // Cargo de servicio definido por el Admin: se suma UNA vez por compra (igual que
+  // el backend, que lo guarda en la primera reserva del bloque). Si no hay monto,
+  // platformFee vale 0 y la fila no se muestra.
+  const { state: reglasState } = useBookingRules();
+  const platformFee =
+    reglasState.status === "success" ? (reglasState.data.platformFeeCrc ?? 0) : 0;
+  const feeLabel =
+    reglasState.status === "success" && reglasState.data.platformFeeDescription
+      ? reglasState.data.platformFeeDescription
+      : "Comisión de servicio";
+  const total = subtotal + platformFee;
   const walletOk = wallet !== null && wallet >= total;
 
   const first = selectedSlots[0] ?? null;
@@ -281,8 +294,23 @@ export function BookingEngine(props: {
             <span className="text-body-md text-on-surface-variant">
               {sessionCount > 1 ? `Subtotal (${sessionCount} sesiones):` : "Subtotal de la sesión:"}
             </span>
-            <span className="text-headline-md font-extrabold text-on-surface">{formatCrc(total)}</span>
+            <span className="text-headline-md font-extrabold text-on-surface">{formatCrc(subtotal)}</span>
           </div>
+          {platformFee > 0 && (
+            <>
+              <div className="flex items-baseline justify-between">
+                <span className="flex items-center gap-1 text-body-md text-on-surface-variant">
+                  <MaterialIcon name="percent" className="text-[16px]" />
+                  {feeLabel}
+                </span>
+                <span className="text-body-md font-bold text-on-surface">{formatCrc(platformFee)}</span>
+              </div>
+              <div className="flex items-baseline justify-between border-t border-outline-variant/60 pt-2">
+                <span className="text-body-md font-semibold text-on-surface">Total a pagar</span>
+                <span className="text-headline-md font-extrabold text-primary">{formatCrc(total)}</span>
+              </div>
+            </>
+          )}
           {sessionCount > 1 && (
             <p className="text-label-sm text-on-surface-variant">
               Se pagan juntas: un solo comprobante SINPE para las {sessionCount} sesiones.

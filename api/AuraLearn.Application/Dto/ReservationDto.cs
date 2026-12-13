@@ -39,6 +39,19 @@ public record ReservationDto(
     public PaymentInfoDto? PaymentInfo { get; init; }
 
     /// <summary>
+    /// Comisión fija de servicio de la plataforma congelada al reservar (CRC). 0 = sin
+    /// cargo: el checkout no muestra la fila y <see cref="TotalCrc"/> iguala
+    /// <see cref="PriceCrc"/>.
+    /// </summary>
+    public int PlatformFeeCrc { get; init; }
+
+    /// <summary>
+    /// Monto total que debe cubrir el comprobante: precio del tutor + comisión fija.
+    /// Derivado, no se guarda: nunca puede quedar inconsistente con sus sumandos.
+    /// </summary>
+    public int TotalCrc => PriceCrc + PlatformFeeCrc;
+
+    /// <summary>
     /// Último error del proveedor de videollamada (diagnóstico del reintento).
     /// Solo se rellena para Admin y tutor dueño; el estudiante no lo necesita.
     /// </summary>
@@ -86,7 +99,17 @@ public record BookingGroupDto(
     DateTime StartAt,
     DateTime EndAt,
     int SessionCount,
-    int TotalCrc);
+    int TotalCrc)
+{
+    /// <summary>
+    /// Comisión fija de servicio incluida en <see cref="TotalCrc"/>. Se cobra una sola
+    /// vez por compra, aunque el bloque tenga varias sesiones.
+    /// </summary>
+    public int PlatformFeeCrc { get; init; }
+
+    /// <summary>Precio de las sesiones sin el cargo de servicio (<see cref="TotalCrc"/> menos la comisión).</summary>
+    public int SubtotalCrc => TotalCrc - PlatformFeeCrc;
+}
 
 /// <summary>
 /// Solicitud de creación de reserva (idempotente por clave).
@@ -217,7 +240,14 @@ public record AdminPaymentDto(
     string ConfirmationNumber,
     int? ComprobanteAmountCrc,
     string? ComprobantePhone,
-    DateTime SubmittedAt);
+    DateTime SubmittedAt)
+{
+    /// <summary>
+    /// Comisión fija de servicio incluida en el comprobante (CRC). 0 = sin cargo.
+    /// Si está pendiente de aprobación, este monto ya es ingreso de la plataforma.
+    /// </summary>
+    public int PlatformFeeCrc { get; init; }
+}
 
 /// <summary>Saldo del monedero del estudiante.</summary>
 public record WalletBalanceDto(int BalanceCrc);

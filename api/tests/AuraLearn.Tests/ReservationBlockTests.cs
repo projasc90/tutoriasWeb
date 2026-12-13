@@ -25,6 +25,7 @@ public class ReservationBlockTests
     private readonly IReservationRepository _reservations = Substitute.For<IReservationRepository>();
     private readonly ISlotRepository _slots = Substitute.For<ISlotRepository>();
     private readonly IWalletRepository _wallet = Substitute.For<IWalletRepository>();
+    private readonly IBookingRulesRepository _bookingRules = Substitute.For<IBookingRulesRepository>();
     private readonly ReservationService _sut;
 
     private static readonly Guid TutorId = Guid.NewGuid();
@@ -40,7 +41,7 @@ public class ReservationBlockTests
             _wallet,
             new SinpeConfig("88888888"),
             new SinpeComprobanteValidator(),
-            Substitute.For<IBookingRulesRepository>(),
+            _bookingRules,
             TestMeetCoordinator.Disabled(_reservations),
             Substitute.For<IFileStorage>(),
             TestSinpeAccounts.Empty());
@@ -295,5 +296,45 @@ public class ReservationBlockTests
         Assert.True(result.IsCreated);
         Assert.Equal(1, result.Value!.Group!.SessionCount);
         Assert.Equal(14500, result.Value.Group.TotalCrc);
+    }
+
+    [Fact]
+    public async Task El_cargo_fijo_se_cobra_una_sola_vez_por_bloque()
+    {
+        _bookingRules.GetAsync(Arg.Any<CancellationToken>()).Returns(new BookingRules
+        {
+            PlatformFeeCrc = 500,
+            PlatformFeeDescription = "Comisión de servicio",
+        });
+
+        var (_, s1) = MakeSlot(Base);
+        var (_, s2) = MakeSlot(Base.AddHours(1));
+        StubSlots(s1, s2);
+
+        IReadOnlyList<Reservation>? persisted = null;
+        _reservations.TryAddBlockAsync(
+                Arg.Any<IReadOnlyList<Reservation>>(),
+                Arg.Any<CancellationToken>(),
+                Arg.Any<Func<CancellationToken, Task<bool>>?>())
+            .Returns(call =>
+            {
+                persisted = call.ArgAt<IReadOnlyList<Reservation>>(0);
+                return Task.FromResult(true);
+            });
+
+        var result = await _sut.CreateBlockAsync(
+            Guid.NewGuid(),
+            new CreateBookingBlockRequest([s1.Id, s2.Id], "key-fee", Subject: "Cálculo I"),
+            default);
+
+        Assert.True(result.IsCreated);
+        // El cargo va solo en la primera reserva del grupo: sumar filas nunca lo duplica
+        Assert.Equal(500, persisted![0].PlatformFeeCrc);
+        Assert.Equal(0, persisted[1].PlatformFeeCrc);
+        // El total del comprobante es 2 × 14500 + 500
+        Assert.Equal(29500, result.Value!.PaymentInfo!.AmountCrc);
+        Assert.Equal(29500, result.Value.Group!.TotalCrc);
+        Assert.Equal(500, result.Value.Group.PlatformFeeCrc);
+        Assert.Equal(29000, result.Value.Group.SubtotalCrc);
     }
 }

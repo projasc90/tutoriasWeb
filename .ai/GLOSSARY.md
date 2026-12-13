@@ -25,6 +25,8 @@ maxLines: 100
 | **Motivo del SINPE** | Texto que el estudiante debe escribir en la descripción del pase (por defecto `AURALEARN-TUTORIA`). Se configura junto con la cuenta. |
 | **Teléfono emisor** | Número de 8 dígitos desde el que el estudiante ejecutó el pase; es opcional y queda en `reservations.comprobante_phone` para auditoría. |
 | **Comprobante SINPE** | Notificación/receipt de la transferencia; el backend valida su firma digital. |
+| **Comisión de plataforma** | Porcentaje (0-50 %, default 10) que se **retiene al tutor** al completar la sesión (`booking_rules.platform_commission_percent`). Vive en el ledger como diferencia entre `PriceCrc` y el neto acreditado; nunca se recalcula. |
+| **Cargo de servicio** | Monto **fijo en colones** que se **suma al total del estudiante** (`booking_rules.platform_fee_crc` + `platform_fee_description`). Es ingreso de la plataforma, no del tutor; se cobra **una vez por compra** y queda congelado en `reservations.platform_fee_crc`. Sin monto, ni la página de reserva ni el checkout lo muestran. |
 | **Firma digital** | Validación criptográfica/administrativa del comprobante SINPE para acreditar el pago. |
 | **Slot** | Espacio horario reservable en la agenda del tutor; motor de reservas garantiza exclusividad. |
 | **Reserva** | Operación que bloquea un slot, valida pago y confirma la sesión. |

@@ -31,6 +31,7 @@ public static class LandingContentOptions
         "computer", "biotech", "rocket_launch", "workspace_premium", "support_agent",
         "savings", "account_balance", "auto_stories", "quiz", "lightbulb",
         "forum", "tips_and_updates", "menu_book", "category", "insights",
+        "percent",
     };
 
     /// <summary>Claves de tono con par de clases ya definido en <c>web/lib/landing/tones.ts</c>.</summary>

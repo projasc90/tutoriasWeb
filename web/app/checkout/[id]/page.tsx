@@ -138,8 +138,9 @@ export default function CheckoutPage() {
 
         const result = await reservationApi.submitComprobante(token, reservation.id, {
           confirmationNumber,
-          // El comprobante es único para todo el bloque: se declara el monto total.
-          amountCrc: reservation.paymentInfo?.amountCrc ?? reservation.group?.totalCrc ?? reservation.priceCrc,
+          // El comprobante es único para todo el bloque: se declara el monto total
+          // (precio de las sesiones + cargo de servicio).
+          amountCrc: reservation.paymentInfo?.amountCrc ?? reservation.group?.totalCrc ?? reservation.totalCrc,
           phone: phone || null,
           comprobante: uploaded.data,
         });
@@ -227,7 +228,12 @@ function CheckoutForm(props: CheckoutFormProps) {
   // En un bloque, el comprobante cubre la suma de todas las sesiones (PaymentInfo
   // ya trae ese total en la respuesta de creación; Group lo repite al recargar).
   const group = reservation.group ?? null;
-  const expectedAmount = payment?.amountCrc ?? group?.totalCrc ?? reservation.priceCrc;
+  // El comprobante debe cubrir el total (precio + cargo fijo). `totalCrc` y
+  // `group.totalCrc` ya lo incluyen; el cargo se muestra aparte en el resumen.
+  const platformFeeCrc = group?.platformFeeCrc ?? reservation.platformFeeCrc;
+  const expectedAmount = payment?.amountCrc ?? group?.totalCrc ?? reservation.totalCrc;
+  const subtotalCrc = Math.max(0, expectedAmount - platformFeeCrc);
+  const sessionCount = group?.sessionCount ?? 1;
   const expiresAt = payment?.expiresAt ?? reservation.expiresAt;
   const submitted = !!reservation.confirmationNumber;
   // Segundos reales restantes (el banner los pinta como mm:ss).
@@ -313,7 +319,9 @@ function CheckoutForm(props: CheckoutFormProps) {
                 tutorPhotoUrl={tutor?.photoUrl ? tutorPhotoUrl(tutor.id) : null}
                 tutorRating={tutor?.rating ?? 0}
                 tutorReviews={tutor?.reviews ?? 0}
-                priceCrc={expectedAmount}
+                priceCrc={subtotalCrc}
+                sessionCount={sessionCount}
+                platformFeeCrc={platformFeeCrc}
                 secondsLeft={secondsLeft}
                 submitState={submitState}
                 submitLabel={submitLabel}

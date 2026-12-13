@@ -21,6 +21,15 @@ public class Reservation
     /// <summary>Precio CRC congelado al momento de reservar (snapshot del tutor).</summary>
     public int PriceCrc { get; set; }
 
+    /// <summary>
+    /// Comisión fija de servicio de la plataforma (CRC) congelada al reservar, si el
+    /// Admin la tenía definida. Se suma a <see cref="PriceCrc"/> para obtener el monto
+    /// que cubre el comprobante; es ingreso de la plataforma y no afecta la
+    /// liquidación del tutor. En un bloque de sesiones continuas el cargo va <b>una
+    /// sola vez</b>, en la primera reserva del grupo (las demás quedan en 0).
+    /// </summary>
+    public int PlatformFeeCrc { get; set; }
+
     /// <summary>Clave de idempotencia del request de creación (reintentos del cliente).</summary>
     public string IdempotencyKey { get; set; } = string.Empty;
 

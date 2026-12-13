@@ -10,7 +10,41 @@ maxLines: 120
 > Máximo 5 entradas. La más reciente arriba con detalle; las anteriores en tabla
 > compacta.
 
-## Sprint actual — Cancelación del tutor y cola de pagos (0.40.0)
+## Sprint actual — Cargo de servicio de la plataforma (0.45.0)
+
+**Periodo:** 2026-12-12 · plan `docs/plans/2026-12-12-platform-service-fee/`
+
+### Qué motivó el cambio
+El usuario pidió «una comisión de la plataforma» en las reglas de reserva que **se sume al
+pago final** del estudiante. Ojo con el nombre: la **comisión %** que ya existía
+(`platform_commission_percent`) hace lo contrario —se le **retiene al tutor**— y no se tocó.
+
+### Decisiones cerradas (no reabrir)
+- **Cargo fijo, una vez por compra.** En un bloque se guarda **solo en la primera reserva**
+  del grupo (`groupReservations[0].PlatformFeeCrc`) y todos los totales usan
+  `Sum(PriceCrc + PlatformFeeCrc)`: así el código que suma filas no necesita casos especiales.
+- **Snapshot obligatorio** (`reservations.platform_fee_crc`): sin él, editar la regla
+  reescribiría comprobantes pendientes del pasado.
+- **Descripción obligatoria con monto** (422 `BOOKING_RULES_INVALID_FEE_DESCRIPTION`) y
+  monto `0` normalizado a `null`: «₡0» y «sin definir» son el mismo estado.
+- **El cargo no se devuelve** en ninguna cancelación, y **no entra** en `CalculateNetPayout`.
+- **Flutter queda desalineado a propósito** (pedido del usuario): `checkout_screen.dart`
+  cobra bien (`paymentInfo.amountCrc`), `booking_sheet.dart` aún muestra solo el precio.
+
+### Trampas encontradas
+- El scaffolder de EF vuelve a meter los **13 `UpdateData` de `tutors`** (drift ADR-012);
+  se descartaron igual que en las dos migraciones anteriores.
+- El build web exige URL **no localhost**: validar con
+  `NEXT_PUBLIC_API_URL=https://api.tuthoras.test npx next build --webpack`.
+- `RuleFieldKey = keyof BookingRulesInput` deja de compilar al añadir un campo **de texto**:
+  hay que listar solo las reglas numéricas.
+
+### Siguiente
+1. Llevar el desglose a Flutter (`booking_sheet.dart` + `checkout_screen.dart`).
+2. Probar en local el flujo completo con cargo: reserva suelta, bloque de 2 h y pago con
+   monedero (el saldo debe cubrir precio + cargo).
+
+## Sprint anterior — Cancelación del tutor y cola de pagos (0.40.0)
 
 **Periodo:** 2026-12-10 · plan `docs/plans/2026-12-10-tutor-cancel-payment-actions/`
 

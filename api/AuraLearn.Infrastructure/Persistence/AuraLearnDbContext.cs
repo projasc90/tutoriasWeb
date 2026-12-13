@@ -154,6 +154,13 @@ public class AuraLearnDbContext(DbContextOptions<AuraLearnDbContext> options) : 
             entity.Property(r => r.StudentId).HasColumnName("student_id");
             entity.Property(r => r.Status).HasColumnName("status");
             entity.Property(r => r.PriceCrc).HasColumnName("price_crc");
+
+            // Comisión fija de servicio congelada al reservar (0 = sin cargo).
+            // NOT NULL con default 0: las reservas previas al cargo no lo pagaron.
+            entity.Property(r => r.PlatformFeeCrc)
+                .HasColumnName("platform_fee_crc")
+                .HasDefaultValue(0);
+
             entity.Property(r => r.IdempotencyKey).HasColumnName("idempotency_key").HasMaxLength(100).IsRequired();
             entity.Property(r => r.ExpiresAt).HasColumnName("expires_at");
             entity.Property(r => r.ConfirmationNumber).HasColumnName("confirmation_number").HasMaxLength(100);
@@ -491,6 +498,9 @@ public class AuraLearnDbContext(DbContextOptions<AuraLearnDbContext> options) : 
             entity.Property(r => r.SlotDurationMinutes).HasColumnName("slot_duration_minutes");
             entity.Property(r => r.BookingHorizonDays).HasColumnName("booking_horizon_days");
             entity.Property(r => r.PlatformCommissionPercent).HasColumnName("platform_commission_percent");
+            entity.Property(r => r.PlatformFeeCrc).HasColumnName("platform_fee_crc");
+            entity.Property(r => r.PlatformFeeDescription)
+                .HasColumnName("platform_fee_description").HasMaxLength(120);
             entity.Property(r => r.UpdatedAt).HasColumnName("updated_at");
             entity.Property(r => r.UpdatedByUserId).HasColumnName("updated_by_user_id");
 
@@ -508,6 +518,10 @@ public class AuraLearnDbContext(DbContextOptions<AuraLearnDbContext> options) : 
                 SlotDurationMinutes = 60,
                 BookingHorizonDays = 14,
                 PlatformCommissionPercent = 10,
+                // Sin cargo fijo: el checkout del estudiante no muestra la fila
+                // hasta que el Admin defina un monto y su descripción.
+                PlatformFeeCrc = null,
+                PlatformFeeDescription = null,
                 UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
                 UpdatedByUserId = null,
             });

@@ -10,6 +10,29 @@ maxLines: 90
 Changelog por versión. Clasificación permitida: `feat`, `fix`, `refactor`, `db`, `test`, `docs`.
 > Solo las **4 versiones más recientes**; el histórico (≤ v0.31.0) vive en `.ai/archive/version-changes-historico.md`.
 
+## v0.45.0 — 2026-12-12
+
+- **feat(reglas): comisión fija de servicio que se suma al total del estudiante.**
+  `booking_rules.platform_fee_crc` + `platform_fee_description` (₡0–100 000, texto ≤120,
+  obligatorio con monto). Vacío ⇒ el checkout no muestra la fila y nada cambia. La web
+  (`booking-engine`, `OrderSummary`, checkout) muestra **Subtotal + cargo = Total**.
+- **db(reservas): `reservations.platform_fee_crc`** — **snapshot** del cargo al reservar
+  (NOT NULL default 0). En un bloque se guarda **solo en la primera reserva del grupo**,
+  así `Sum(PriceCrc + PlatformFeeCrc)` nunca lo multiplica. `ReservationDto.TotalCrc` y
+  `BookingGroupDto.{PlatformFeeCrc, SubtotalCrc}` lo exponen derivado.
+  Migración `20261213014922_AddPlatformServiceFee` (+ `// ROLLBACK MANUAL`).
+- **feat(admin): `/admin/ingresos`** con `GET /api/admin/revenue?from=&to=&page=&pageSize=`:
+  totales de cargo y comisión, movimientos paginados, serie mensual (hora CR) y totales por
+  tutor. Rango por defecto 6 meses; máximo 36 (422 `REVENUE_INVALID_RANGE`).
+  La comisión % se lee del **ledger** (`PriceCrc - neto`), no se recalcula.
+- **feat(cms): icono `percent`** en `LANDING_ICON_OPTIONS` y en `LandingContentOptions.Icons`
+  (espejo manual: si falta en C#, el `PUT` del contenido da `LANDING_CONTENT_INVALID_ICON`).
+- **fix(admin/pagos):** la tarjeta del comprobante muestra el cargo de servicio cuando > 0.
+- **Sin cambios** en la liquidación del tutor ni en las cancelaciones: la comisión % sigue
+  mirando solo `PriceCrc` y el crédito por cancelación no incluye el cargo.
+- Tests backend **549** (8 omitidos sin `AURALEARN_TEST_POSTGRES`). Gate web: tsc limpio,
+  lint 0 errores (8 warnings previos), build 39 rutas.
+
 ## v0.44.0 — 2026-12-12
 
 - **refactor(pizarra): la paleta de matemáticas pasa a riel + panel (patrón Photoshop).**

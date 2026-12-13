@@ -46,6 +46,15 @@ namespace AuraLearn.Infrastructure.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("platform_commission_percent");
 
+                    b.Property<int?>("PlatformFeeCrc")
+                        .HasColumnType("integer")
+                        .HasColumnName("platform_fee_crc");
+
+                    b.Property<string>("PlatformFeeDescription")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("platform_fee_description");
+
                     b.Property<int?>("SlotDurationMinutes")
                         .HasColumnType("integer")
                         .HasColumnName("slot_duration_minutes");
@@ -223,6 +232,12 @@ namespace AuraLearn.Infrastructure.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
                         .HasColumnName("meet_sync_error");
+
+                    b.Property<int>("PlatformFeeCrc")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("platform_fee_crc");
 
                     b.Property<int>("PriceCrc")
                         .HasColumnType("integer")

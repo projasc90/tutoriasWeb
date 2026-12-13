@@ -60,10 +60,11 @@ public class ReservationService(
         if (existing is not null)
             return ReservationResult<ReservationDto>.Found(ToDto(existing, "", DateTime.MinValue, DateTime.MinValue));
 
-        // Ventana de pago SINPE definida por el Admin (default 60 min)
+        // Ventana de pago SINPE y comisión fija definidas por el Admin (default 60 min / sin cargo)
+        var rules = await bookingRules.GetAsync(ct);
         var paymentWindow = TimeSpan.FromMinutes(
-            (await bookingRules.GetAsync(ct))?.PaymentWindowMinutes
-                ?? BookingRulesDefaults.PaymentWindowMinutes);
+            rules?.PaymentWindowMinutes ?? BookingRulesDefaults.PaymentWindowMinutes);
+        var platformFee = rules?.PlatformFeeCrc ?? 0;
 
         // 2. El slot debe existir (incluye el Tutor para el precio)
         var slot = await slots.GetByIdAsync(request.SlotId, ct);
@@ -104,6 +105,7 @@ public class ReservationService(
             StudentId = studentId,
             Status = ReservationStatus.PendingPayment,
             PriceCrc = slot.Tutor.PriceCrc,
+            PlatformFeeCrc = platformFee,
             IdempotencyKey = request.IdempotencyKey,
             Subject = subject,
             ExpiresAt = DateTime.UtcNow.Add(paymentWindow),
@@ -115,7 +117,8 @@ public class ReservationService(
         await reservations.AddAsync(reservation, ct);
 
         if (request.UseWalletBalance &&
-            await wallet.TryDebitAsync(studentId, reservation.PriceCrc, reservation.Id, ct))
+            await wallet.TryDebitAsync(
+                studentId, reservation.PriceCrc + reservation.PlatformFeeCrc, reservation.Id, ct))
         {
             reservation.Status = ReservationStatus.Confirmed;
             reservation.ConfirmedAt = DateTime.UtcNow;
@@ -136,7 +139,7 @@ public class ReservationService(
         var account = await ResolveSinpeAsync(ct);
         var paymentInfo = new PaymentInfoDto(
             ReceptorPhone: account.Phone,
-            AmountCrc: reservation.PriceCrc,
+            AmountCrc: reservation.PriceCrc + reservation.PlatformFeeCrc,
             Currency: "CRC",
             ExpiresAt: reservation.ExpiresAt)
         {
@@ -233,9 +236,10 @@ public class ReservationService(
                 return ReservationResult<ReservationDto>.Conflict();
         }
 
+        var rules = await bookingRules.GetAsync(ct);
         var paymentWindow = TimeSpan.FromMinutes(
-            (await bookingRules.GetAsync(ct))?.PaymentWindowMinutes
-                ?? BookingRulesDefaults.PaymentWindowMinutes);
+            rules?.PaymentWindowMinutes ?? BookingRulesDefaults.PaymentWindowMinutes);
+        var platformFee = rules?.PlatformFeeCrc ?? 0;
 
         var groupId = Guid.NewGuid();
         var groupReservations = ordered.Select(slot => new Reservation
@@ -252,7 +256,12 @@ public class ReservationService(
             CreatedAt = now,
         }).ToList();
 
-        var total = groupReservations.Sum(r => r.PriceCrc);
+        // El cargo fijo es por compra, no por sesión: va en la primera reserva del
+        // grupo (las demás en 0) y los totales suman ambos campos, así el resto del
+        // código sigue sumando filas sin casos especiales.
+        groupReservations[0].PlatformFeeCrc = platformFee;
+
+        var total = groupReservations.Sum(r => r.PriceCrc + r.PlatformFeeCrc);
 
         // 7 + 8. Persistencia atómica con cobro opcional: el índice único parcial
         // decide si hay conflicto y el débito ocurre con el reservation_id ya insertado
@@ -307,7 +316,10 @@ public class ReservationService(
             first.StartAt,
             ordered[^1].EndAt,
             ordered.Count,
-            total);
+            total)
+        {
+            PlatformFeeCrc = platformFee,
+        };
 
         if (paidWithWallet)
         {
@@ -355,8 +367,8 @@ public class ReservationService(
             ? await reservations.GetByBookingGroupAsync(gid, ct)
             : null;
         var expectedAmount = groupSessions is { Count: > 0 }
-            ? groupSessions.Sum(r => r.PriceCrc)
-            : reservation.PriceCrc;
+            ? groupSessions.Sum(r => r.PriceCrc + r.PlatformFeeCrc)
+            : reservation.PriceCrc + reservation.PlatformFeeCrc;
 
         // ¿Comprobante ya usado en otro pago? (idempotencia del nº de confirmación)
         //
@@ -818,7 +830,10 @@ public class ReservationService(
                         group[0].Slot.StartAt,
                         group[^1].Slot.EndAt,
                         group.Count,
-                        group.Sum(g => g.PriceCrc)),
+                        group.Sum(g => g.PriceCrc + g.PlatformFeeCrc))
+                    {
+                        PlatformFeeCrc = group.Sum(g => g.PlatformFeeCrc),
+                    },
                 };
             }
         }
@@ -985,6 +1000,7 @@ public class ReservationService(
             r.DecisionReason, r.CreatedAt, r.MeetLink)
         {
             PaymentInfo = paymentInfo,
+            PlatformFeeCrc = r.PlatformFeeCrc,
             MeetSyncError = r.MeetSyncError,
             BookingGroupId = r.BookingGroupId,
             Subject = r.Subject,

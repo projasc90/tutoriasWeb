@@ -92,7 +92,10 @@ public class TutorPayoutService(
         return rows
             .Select(r => new PendingTutorPayoutDto(
                 r.ReservationId, r.TutorId, r.TutorUserId, r.TutorName,
-                r.StudentId, r.StudentName, r.StartAt, r.EndAt, r.AmountCrc))
+                r.StudentId, r.StudentName, r.StartAt, r.EndAt, r.AmountCrc)
+            {
+                TutorPhone = r.TutorPhone,
+            })
             .ToList();
     }
 

@@ -30,6 +30,13 @@ public record TutorProfileResponse(
 
     /// <summary>Oculta la sección de reseñas en el perfil público.</summary>
     public bool ReviewsHidden { get; init; }
+
+    /// <summary>
+    /// Teléfono de contacto/SINPE del tutor (8 dígitos). El Admin lo usa para el giro
+    /// de liquidaciones y el estudiante lo ve en sus sesiones pagadas. null en los
+    /// perfiles creados antes de existir el campo.
+    /// </summary>
+    public string? Phone { get; init; }
 }
 
 /// <summary>
@@ -56,6 +63,12 @@ public record UpdateTutorProfileRequest(
 
     /// <summary>Oculta la sección de reseñas en el perfil público.</summary>
     public bool ReviewsHidden { get; init; }
+
+    /// <summary>
+    /// Teléfono de contacto/SINPE. Obligatorio (8 dígitos); se normaliza en el
+    /// servicio antes de persistirlo.
+    /// </summary>
+    public string? Phone { get; init; }
 }
 
 /// <summary>Códigos de error del perfil del tutor.</summary>

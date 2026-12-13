@@ -15,7 +15,15 @@ public record SubmitTutorApplicationRequest(
     string Bio,
     IReadOnlyList<string> Subjects,
     int PriceCrc,
-    int PriceUsd);
+    int PriceUsd)
+{
+    /// <summary>
+    /// Teléfono de contacto y de cobro (SINPE Móvil). Obligatorio y de 8 dígitos;
+    /// se normaliza descartando guiones, espacios y el prefijo +506.
+    /// Va como propiedad para no romper las construcciones posicionales existentes.
+    /// </summary>
+    public string? Phone { get; init; }
+}
 
 /// <summary>Respuesta al enviar una postulación (202).</summary>
 public record TutorApplicationResponse(Guid Id, string Status);
@@ -41,7 +49,11 @@ public record AdminTutorApplicationDto(
     int PriceUsd,
     string Status,
     DateTime SubmittedAt,
-    IReadOnlyList<TutorDocumentItemDto> Documents);
+    IReadOnlyList<TutorDocumentItemDto> Documents)
+{
+    /// <summary>Teléfono de contacto/SINPE declarado en la postulación (8 dígitos).</summary>
+    public string? Phone { get; init; }
+}
 
 /// <summary>Decisión del administrador sobre una postulación.</summary>
 public record VerifyTutorApplicationRequest(string Decision, string? Reason);

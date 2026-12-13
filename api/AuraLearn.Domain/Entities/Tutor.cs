@@ -50,6 +50,14 @@ public class Tutor
     public string? RejectionReason { get; set; }
 
     /// <summary>
+    /// Teléfono de contacto y de cobro (SINPE Móvil), 8 dígitos sin separadores.
+    /// Lo registra el tutor en su alta y lo edita en su perfil; el Admin lo usa para
+    /// el giro de liquidaciones y el estudiante lo ve cuando su sesión está pagada.
+    /// Null = perfil creado antes de existir el campo (el alta actual lo exige).
+    /// </summary>
+    public string? Phone { get; set; }
+
+    /// <summary>
     /// Ruta de storage relativa de la foto de perfil (pública, no es documento
     /// de verificación). Null = sin foto (el frontend muestra iniciales).
     /// </summary>

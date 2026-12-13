@@ -189,6 +189,17 @@ export default function StudentReservasPage() {
                         <p className="font-numeric text-label-md text-on-surface-variant">
                           Reserva #{r.id.slice(0, 8)} · <span className="text-numeric-table">{formatCrc(r.priceCrc)}</span>
                         </p>
+                        {/* Contacto del tutor solo en sesiones pagadas: el API no lo
+                            envía en PendingPayment, así que aquí basta con el estado. */}
+                        {(r.status === "Confirmed" || r.status === "Completed") && r.tutorPhone && (
+                          <a
+                            href={`tel:${r.tutorPhone}`}
+                            className="mt-2 inline-flex w-fit items-center gap-1.5 rounded-lg bg-surface-container-low px-2.5 py-1 text-label-md font-semibold text-on-surface transition-colors hover:bg-surface-container"
+                          >
+                            <MaterialIcon name="smartphone" className="text-[16px]" />
+                            Contacto del tutor: {r.tutorPhone}
+                          </a>
+                        )}
                         {r.status === "Rejected" && r.decisionReason && (
                           <p className="mt-2 text-label-md text-error">Motivo: {r.decisionReason}</p>
                         )}

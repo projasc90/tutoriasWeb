@@ -10,6 +10,19 @@ maxLines: 90
 Changelog por versión. Clasificación permitida: `feat`, `fix`, `refactor`, `db`, `test`, `docs`.
 > Solo las **4 versiones más recientes**; el histórico (≤ v0.31.0) vive en `.ai/archive/version-changes-historico.md`.
 
+## v0.47.0 — 2026-12-13
+
+- **feat(tutores): teléfono de contacto/SINPE** (`tutors.phone`). Se pide en el paso
+  **Documentos** del alta (obligatorio, 8 dígitos, normalizado por `TutorPhone`), se edita en
+  `/tutor/perfil`, el Admin lo ve en `/admin/liquidaciones` y el diálogo de giro lo **precarga**, y
+  el estudiante lo ve en sus reservas `Confirmed`/`Completed`.
+- **seguridad:** `ReservationDto.TutorPhone` se anula en el servidor salvo que la reserva esté
+  pagada, y el catálogo público (`/api/tutors`) **no** expone el número.
+- **db:** migración `20261213082202_AddTutorPhone` (`phone varchar(20)`, nullable) + rollback manual.
+- **ui(reserva/checkout):** la fila del cargo de servicio pasa a `text-label-sm` (mismo tamaño que
+  el texto de ayuda de la tarjeta) e icono de 14 px.
+- Tests backend **589** (10 omitidos); 22 casos nuevos, incluido `TutorPhoneTests`.
+
 ## v0.46.0 — 2026-12-13
 
 - **feat(cms): términos, privacidad y ayuda editables desde `/admin/landing`.** El texto que

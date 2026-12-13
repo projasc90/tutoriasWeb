@@ -47,7 +47,10 @@ public class TutorProfileServiceTests
         Bio: "10 años de experiencia en tutoría universitaria.",
         Subjects: ["Cálculo I", "Estadística"],
         PriceCrc: 15000,
-        PriceUsd: 29);
+        PriceUsd: 29)
+    {
+        Phone = "88881234",
+    };
 
     // ── GetProfileForCurrentUserAsync ──────────────────────────────
 
@@ -127,6 +130,55 @@ public class TutorProfileServiceTests
 
         Assert.True(result.IsUpdated);
         Assert.Equal(["Cálculo I", "Estadística y Probabilidad", "TOEFL"], tutor.Subjects);
+    }
+
+    [Fact]
+    public async Task UpdateProfile_normaliza_y_guarda_el_telefono()
+    {
+        var tutor = CreateTutor();
+        _tutors.GetByUserIdAsync(tutor.UserId!.Value, Arg.Any<CancellationToken>())
+            .Returns(tutor);
+
+        var service = CreateService();
+        var request = CreateValidRequest() with { Phone = "8888 4321" };
+        var result = await service.UpdateProfileForCurrentUserAsync(
+            tutor.UserId!.Value, request, CancellationToken.None);
+
+        Assert.True(result.IsUpdated);
+        Assert.Equal("88884321", tutor.Phone);
+        Assert.Equal("88884321", result.Value!.Phone);
+    }
+
+    [Fact]
+    public async Task UpdateProfile_sin_telefono_es_invalido()
+    {
+        var tutor = CreateTutor();
+        _tutors.GetByUserIdAsync(tutor.UserId!.Value, Arg.Any<CancellationToken>())
+            .Returns(tutor);
+
+        var service = CreateService();
+        var request = CreateValidRequest() with { Phone = null };
+        var result = await service.UpdateProfileForCurrentUserAsync(
+            tutor.UserId!.Value, request, CancellationToken.None);
+
+        Assert.True(result.IsInvalid);
+        await _tutors.DidNotReceive().UpdateAsync(Arg.Any<Tutor>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task UpdateProfile_con_telefono_invalido_es_invalido()
+    {
+        var tutor = CreateTutor();
+        _tutors.GetByUserIdAsync(tutor.UserId!.Value, Arg.Any<CancellationToken>())
+            .Returns(tutor);
+
+        var service = CreateService();
+        var request = CreateValidRequest() with { Phone = "123" };
+        var result = await service.UpdateProfileForCurrentUserAsync(
+            tutor.UserId!.Value, request, CancellationToken.None);
+
+        Assert.True(result.IsInvalid);
+        await _tutors.DidNotReceive().UpdateAsync(Arg.Any<Tutor>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]

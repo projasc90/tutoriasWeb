@@ -85,6 +85,7 @@ public class AuraLearnDbContext(DbContextOptions<AuraLearnDbContext> options) : 
             entity.Property(t => t.Featured).HasColumnName("featured");
             entity.Property(t => t.VerificationStatus).HasColumnName("verification_status");
             entity.Property(t => t.RejectionReason).HasColumnName("rejection_reason").HasMaxLength(500);
+            entity.Property(t => t.Phone).HasColumnName("phone").HasMaxLength(20);
             entity.Property(t => t.PhotoPath).HasColumnName("photo_path").HasMaxLength(500);
             entity.Property(t => t.TimeZoneId).HasColumnName("timezone_id").HasMaxLength(64).IsRequired();
             entity.Property(t => t.ApproachTitle).HasColumnName("approach_title").HasMaxLength(120);

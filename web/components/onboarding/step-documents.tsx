@@ -28,9 +28,24 @@ export type DocumentsData = {
   identificacion: File | null;
   /** Documentos ya subidos al servidor (re-postulación): cuentan para el gate. */
   existing: TutorDocumentItem[];
+  /**
+   * Teléfono de contacto y de cobro por SINPE Móvil (8 dígitos). Se pide aquí
+   * —junto a la identidad— porque es el número al que se le gira la liquidación.
+   */
+  phone: string;
 };
 
 const MAX_PER_ACCUMULATED_KIND = 5;
+
+/**
+ * Espejo de `TutorPhone.IsValid` del backend: 8 dígitos, admitiendo guiones,
+ * espacios y el prefijo +506. Se valida aquí para no enviar una postulación que
+ * el API rechazaría con un 422 genérico.
+ */
+function isValidPhone(value: string): boolean {
+  const digits = value.replace(/[^0-9]/g, "");
+  return digits.length === 8 || (digits.length === 11 && digits.startsWith("506"));
+}
 
 export function StepDocuments({
   defaultValues,
@@ -45,10 +60,12 @@ export function StepDocuments({
   const [certificaciones, setCertificaciones] = useState<File[]>(defaultValues.certificaciones);
   const [identificacion, setIdentificacion] = useState<File | null>(defaultValues.identificacion);
   const [existing, setExisting] = useState<TutorDocumentItem[]>(defaultValues.existing);
+  const [phone, setPhone] = useState(defaultValues.phone);
   const [errors, setErrors] = useState<{
     titulos?: string;
     certificaciones?: string;
     identificacion?: string;
+    phone?: string;
   }>({});
 
   // Precarga de documentos ya subidos (re-postulación tras rechazo).
@@ -86,6 +103,9 @@ export function StepDocuments({
     if (!identificacion && !existingIdentificacion) {
       next.identificacion = "Sube tu identificación (cédula o pasaporte).";
     }
+    if (!isValidPhone(phone)) {
+      next.phone = "Escribe tu número de SINPE Móvil: 8 dígitos (ej. 8888-1234).";
+    }
 
     setErrors(next);
     return Object.keys(next).length === 0;
@@ -94,7 +114,7 @@ export function StepDocuments({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (validate()) {
-      onSubmit({ titulos, certificaciones, identificacion, existing });
+      onSubmit({ titulos, certificaciones, identificacion, existing, phone });
     }
   };
 
@@ -107,6 +127,35 @@ export function StepDocuments({
           Formatos PDF/JPEG/PNG, hasta 5 MB por archivo.
         </p>
       </header>
+
+      {/* Teléfono: es el número al que se gira la liquidación por SINPE, así que se
+          pide junto a la identidad. Podrá cambiarlo en su perfil. */}
+      <label htmlFor="onboarding-phone" className="flex flex-col gap-1.5">
+        <span className="text-label-md font-semibold text-on-surface">
+          Teléfono de contacto (SINPE Móvil)
+        </span>
+        <div className="flex items-center gap-2">
+          <MaterialIcon name="smartphone" className="text-[20px] text-on-surface-variant" />
+          <input
+            id="onboarding-phone"
+            type="tel"
+            inputMode="numeric"
+            autoComplete="tel-national"
+            value={phone}
+            onChange={(e) => {
+              setPhone(e.target.value);
+              setErrors((prev) => ({ ...prev, phone: undefined }));
+            }}
+            placeholder="8888-1234"
+            aria-invalid={errors.phone ? true : undefined}
+            className="w-full max-w-xs rounded-lg border border-outline bg-surface-container-lowest px-3 py-2 text-body-md text-on-surface focus-visible:ring-2 focus-visible:ring-primary focus:outline-none"
+          />
+        </div>
+        <span className="text-label-sm text-on-surface-variant">
+          Es el número que usamos para pagarte cada liquidación. Puedes cambiarlo después en tu perfil.
+        </span>
+        {errors.phone && <span className="text-label-md text-error">{errors.phone}</span>}
+      </label>
 
       <DocumentCard
         icon="school"

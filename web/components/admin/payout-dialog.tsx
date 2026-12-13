@@ -25,6 +25,7 @@ export function PayoutDialog({
   onCreated,
 }: {
   token: string;
+  /** Nombre del tutor destino (todas las filas son del mismo tutor). */
   tutorName: string;
   rows: PendingTutorPayout[];
   onClose: () => void;
@@ -34,7 +35,9 @@ export function PayoutDialog({
 
   const [confirmationNumber, setConfirmationNumber] = useState("");
   const [amount, setAmount] = useState(String(total));
-  const [phone, setPhone] = useState("");
+  // El teléfono del tutor viene del perfil: el Admin lo corrige solo si hace falta
+  // (por ejemplo si el número del pase viene con otro formato).
+  const [phone, setPhone] = useState(rows[0]?.tutorPhone ?? "");
   const [notes, setNotes] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);

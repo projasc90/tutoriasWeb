@@ -103,12 +103,14 @@ export function OrderSummary(props: {
             <span className="font-bold text-on-surface">{formatCrc(priceCrc)}</span>
           </div>
           {platformFeeCrc > 0 && (
-            <div className="flex items-center justify-between">
+            // Mismo tratamiento que en el motor de reserva: datos secundarios
+            // en `text-label-sm`, no compiten con el subtotal ni con el total.
+            <div className="flex items-center justify-between text-label-sm">
               <span className="flex items-center gap-1">
                 {feeLabel}
-                <MaterialIcon name="percent" className="text-[16px] text-outline" aria-label="Cargo de servicio" />
+                <MaterialIcon name="percent" className="text-[14px] text-outline" aria-label="Cargo de servicio" />
               </span>
-              <span className="font-bold text-on-surface">{formatCrc(platformFeeCrc)}</span>
+              <span className="font-semibold">{formatCrc(platformFeeCrc)}</span>
             </div>
           )}
           <div className="flex items-center justify-between">

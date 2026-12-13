@@ -298,12 +298,16 @@ export function BookingEngine(props: {
           </div>
           {platformFee > 0 && (
             <>
+              {/* Cargo de servicio: texto secundario (`text-label-sm`, el mismo de
+                  «Puedes marcar horas seguidas…»). Es un dato de desglose, no un
+                  precio principal: si va a `text-body-md` compite con el subtotal
+                  y el total. */}
               <div className="flex items-baseline justify-between">
-                <span className="flex items-center gap-1 text-body-md text-on-surface-variant">
-                  <MaterialIcon name="percent" className="text-[16px]" />
+                <span className="flex items-center gap-1 text-label-sm text-on-surface-variant">
+                  <MaterialIcon name="percent" className="text-[14px]" />
                   {feeLabel}
                 </span>
-                <span className="text-body-md font-bold text-on-surface">{formatCrc(platformFee)}</span>
+                <span className="text-label-sm font-semibold text-on-surface-variant">{formatCrc(platformFee)}</span>
               </div>
               <div className="flex items-baseline justify-between border-t border-outline-variant/60 pt-2">
                 <span className="text-body-md font-semibold text-on-surface">Total a pagar</span>

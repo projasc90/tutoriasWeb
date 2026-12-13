@@ -23,6 +23,14 @@ public class UpdateTutorProfileValidator : AbstractValidator<UpdateTutorProfileR
         RuleFor(r => r.PriceCrc).InclusiveBetween(1000, 50000);
         RuleFor(r => r.PriceUsd).InclusiveBetween(1, 100);
 
+        // Misma regla que el alta: el número se usa para girar la liquidación, así
+        // que un perfil no se guarda sin él. Los tutores anteriores al campo deben
+        // añadirlo la próxima vez que editen su perfil.
+        RuleFor(r => r.Phone).NotEmpty()
+            .WithMessage("Escribe tu número de teléfono para SINPE Móvil.")
+            .Must(TutorPhone.IsValid)
+            .WithMessage("El teléfono debe tener 8 dígitos (por ejemplo 8888-1234).");
+
         // Metodología: título y hasta 3 pasos. El detalle de cada paso se valida
         // en `ValidateApproach` porque FluentValidation no desciende a colecciones
         // de records sin reglas propias.
@@ -79,6 +87,7 @@ public class TutorProfileService(
         tutor.Subjects = [.. request.Subjects.Select(SubjectNormalizer.Normalize)];
         tutor.PriceCrc = request.PriceCrc;
         tutor.PriceUsd = request.PriceUsd;
+        tutor.Phone = TutorPhone.Normalize(request.Phone);
         tutor.ApproachTitle = string.IsNullOrWhiteSpace(request.ApproachTitle)
             ? null
             : request.ApproachTitle.Trim();
@@ -116,5 +125,6 @@ public class TutorProfileService(
             ApproachItems = ApproachItemsCodec.Decode(t.ApproachItems),
             ApproachHidden = t.ApproachHidden,
             ReviewsHidden = t.ReviewsHidden,
+            Phone = t.Phone,
         };
 }

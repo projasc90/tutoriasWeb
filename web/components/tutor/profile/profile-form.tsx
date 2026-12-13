@@ -40,6 +40,8 @@ type FormState = {
   bio: string;
   subjects: string[];
   priceCrc: string;
+  /** Teléfono de contacto/SINPE (se envía tal cual lo escriba el tutor). */
+  phone: string;
   approachTitle: string;
   /** Siempre 3 filas: las vacías no se envían. */
   approachItems: TutorApproachItem[];
@@ -54,6 +56,7 @@ const toForm = (p: TutorProfile): FormState => ({
   bio: p.bio,
   subjects: p.subjects,
   priceCrc: String(p.priceCrc),
+  phone: p.phone ?? "",
   approachTitle: p.approachTitle ?? "",
   approachItems: withEmptyApproachRows(p.approachItems ?? []),
   approachHidden: p.approachHidden,
@@ -119,6 +122,11 @@ export function ProfileForm({
     if (!priceNumber || priceNumber < 1000) next.priceCrc = "Ingresa una tarifa válida (mínimo ₡1.000).";
     if (priceNumber > 50000) next.priceCrc = "La tarifa máxima es ₡50.000 por hora.";
     if (form.bio.trim().length < 40) next.bio = "Cuéntanos un poco más (mínimo 40 caracteres).";
+    // El número se usa para girar la liquidación: 8 dígitos, con o sin guiones.
+    const phoneDigits = form.phone.replace(/[^0-9]/g, "");
+    if (phoneDigits.length !== 8 && !(phoneDigits.length === 11 && phoneDigits.startsWith("506"))) {
+      next.phone = "Escribe tu número de SINPE Móvil: 8 dígitos (ej. 8888-1234).";
+    }
     // Metodología: el mismo límite que el backend para no perder texto al guardar.
     const longStep = form.approachItems.find(
       (item) =>
@@ -152,6 +160,7 @@ export function ProfileForm({
       subjects: form.subjects,
       priceCrc: priceNumber,
       priceUsd: usdReference,
+      phone: form.phone.trim(),
       approachTitle: form.approachTitle.trim() || null,
       approachItems,
       approachHidden: form.approachHidden,
@@ -216,6 +225,31 @@ export function ProfileForm({
           aria-invalid={!!errors.specialization}
           className={inputClass}
         />
+      </Field>
+
+      {/* Teléfono de contacto/SINPE: no se publica en el catálogo, pero el Admin
+          lo usa para el giro y el estudiante lo ve en su sesión confirmada. */}
+      <Field
+        label="Teléfono de contacto (SINPE Móvil)"
+        htmlFor="profile-phone"
+        error={errors.phone}
+        hint="8 dígitos. Es el número al que se te transfiere cada liquidación."
+      >
+        <div className="flex items-center gap-2">
+          <MaterialIcon name="smartphone" className="text-[20px] text-on-surface-variant" />
+          <input
+            id="profile-phone"
+            type="tel"
+            inputMode="numeric"
+            autoComplete="tel-national"
+            placeholder="8888-1234"
+            maxLength={20}
+            value={form.phone}
+            onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
+            aria-invalid={!!errors.phone}
+            className={inputClass}
+          />
+        </div>
       </Field>
 
       <Field label="Institución de procedencia" htmlFor="profile-institution" error={errors.institution}>

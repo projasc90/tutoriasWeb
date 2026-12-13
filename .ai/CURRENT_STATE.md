@@ -7,28 +7,27 @@ maxLines: 60
 
 # Estado actual — TutHoras
 
-**Fecha:** 2026-12-13 · **web:** 0.46.0 · **app:** 0.1.1 · **api:** .NET 10 (557 tests)
+**Fecha:** 2026-12-13 · **web:** 0.47.0 · **app:** 0.1.1 · **api:** .NET 10 (589 tests)
 
 ## Componentes
 
 | Componente | Estado |
 |------------|--------|
-| `api/` | Activo. 557 tests (10 omitidos sin `AURALEARN_TEST_POSTGRES`). Legal y ayuda servidos desde `landing_settings`. |
-| `web/` | Activo. 39 rutas. Tres páginas editables desde `/admin/landing`; logout siempre a `/`. |
+| `api/` | Activo. 589 tests (10 omitidos sin `AURALEARN_TEST_POSTGRES`). Teléfono SINPE del tutor en alta, perfil, liquidación y reserva. |
+| `web/` | Activo. 39 rutas. Fila del cargo de servicio a `text-label-sm`. |
 | `app/` | Activo. 49 tests. **Desalineada**: no muestra el cargo de servicio (el checkout sí cobra el monto correcto). |
 | `docs/manual/` | Activo. PDF de 46 páginas; falta captura de `/checkout/<id>`. |
 | `portal/` | Reservado. |
 
-## Último entregado (0.46.0 — 2026-12-13)
-**Términos, privacidad y ayuda editables + logout a la portada + iconos de contacto.**
-- Los tres textos dejaron el JSX: viven en `legal.{terms,privacy}` y `help` del documento del CMS
-  (seed con el texto anterior, `WithBlanks` para documentos viejos).
-- La fecha legal la sella el servidor **solo cuando esa página cambia**.
-- `logout` cierra Firebase (tope 1,2 s) y hace `location.replace("/")` sin pasar por `anonymous`.
+## Último entregado (0.47.0 — 2026-12-13)
+**Teléfono de contacto/SINPE del tutor + fila del cargo más pequeña.**
+- `tutors.phone` obligatorio (8 dígitos, normalizado) en el alta (paso Documentos) y en el perfil.
+- El Admin lo ve y lo precarga al girar; el estudiante lo ve solo en reservas pagadas
+  (el API lo anula en `PendingPayment`).
+- El catálogo público **no** expone el número.
 
-## Anterior (0.45.1 — 2026-12-13)
-**El cargo de servicio no se persistía** (ERR-BE-017): `CurrentValues.SetValues` en los upserts
- de fila única.
+## Anterior (0.46.0 — 2026-12-13)
+**Términos, privacidad y ayuda editables**, logout a la portada e iconos de contacto.
 
 ## Anterior (0.45.0 — 2026-12-12)
 **Cargo de servicio de la plataforma + icono `percent` + `/admin/ingresos`.**

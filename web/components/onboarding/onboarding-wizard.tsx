@@ -30,6 +30,7 @@ const EMPTY_DOCUMENTS: DocumentsData = {
   certificaciones: [],
   identificacion: null,
   existing: [],
+  phone: "",
 };
 
 /** Archivos locales elegidos en el paso de documentos (los ya subidos no se re-envían). */
@@ -114,6 +115,9 @@ export function OnboardingWizard() {
         subjects: subjects.subjects,
         priceCrc: subjects.priceCrc,
         priceUsd: crcToUsdReference(subjects.priceCrc, catalogsState.data.crcPerUsd),
+        // El teléfono se pide en el paso de documentos, pero viaja en la misma
+        // postulación: el API lo guarda al crear la fila del tutor.
+        phone: documents.phone,
       },
       session.token,
     );

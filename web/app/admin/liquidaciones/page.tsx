@@ -200,6 +200,13 @@ export default function AdminLiquidacionesPage() {
                             {formatCrc(group.rows.reduce((s, r) => s + r.amountCrc, 0))}
                           </strong>
                         </p>
+                        {/* Teléfono de cobro del tutor: sin él no se puede hacer el pase SINPE. */}
+                        <p className="mt-1 flex items-center gap-1 text-label-sm text-on-surface-variant">
+                          <MaterialIcon name="smartphone" className="text-[14px]" />
+                          {group.rows[0]?.tutorPhone
+                            ? `SINPE: ${group.rows[0].tutorPhone}`
+                            : "Sin teléfono registrado"}
+                        </p>
                       </header>
 
                       <ul className="flex flex-col divide-y divide-outline-variant/50">

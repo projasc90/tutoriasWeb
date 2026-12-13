@@ -52,6 +52,14 @@ public record ReservationDto(
     public int TotalCrc => PriceCrc + PlatformFeeCrc;
 
     /// <summary>
+    /// Teléfono de contacto/SINPE del tutor. Solo se rellena cuando la sesión está
+    /// <c>Confirmed</c> o <c>Completed</c>: es un dato personal y no debe viajar en
+    /// una reserva que aún no se ha pagado (ni quedar en la caché del navegador de
+    /// un estudiante que nunca completó el pago).
+    /// </summary>
+    public string? TutorPhone { get; init; }
+
+    /// <summary>
     /// Último error del proveedor de videollamada (diagnóstico del reintento).
     /// Solo se rellena para Admin y tutor dueño; el estudiante no lo necesita.
     /// </summary>

@@ -15,6 +15,8 @@ export type TutorApplicationPayload = {
   subjects: string[];
   priceCrc: number;
   priceUsd: number;
+  /** Teléfono de contacto y de cobro (SINPE), 8 dígitos. Obligatorio. */
+  phone: string;
 };
 
 export type TutorApplicationResponse = {

@@ -113,6 +113,11 @@ export type Reservation = {
   platformFeeCrc: number;
   /** Monto que debe cubrir el comprobante: `priceCrc` + `platformFeeCrc`. */
   totalCrc: number;
+  /**
+   * Teléfono de contacto/SINPE del tutor. Solo llega con la reserva
+   * `Confirmed` o `Completed`: en `PendingPayment` el API lo omite.
+   */
+  tutorPhone?: string | null;
   /** ISO 8601 UTC. */
   expiresAt: string;
   confirmationNumber: string | null;
@@ -832,6 +837,8 @@ export type PendingTutorPayout = {
   endAt: string;
   /** Neto devengado (ya con comisión aplicada). */
   amountCrc: number;
+  /** Teléfono de contacto/SINPE del tutor (null si no lo registró). */
+  tutorPhone: string | null;
 };
 
 /** Giro registrado. */

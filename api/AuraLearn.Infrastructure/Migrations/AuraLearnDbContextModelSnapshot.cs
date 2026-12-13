@@ -471,6 +471,11 @@ namespace AuraLearn.Infrastructure.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("name");
 
+                    b.Property<string>("Phone")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("phone");
+
                     b.Property<string>("PhotoPath")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")

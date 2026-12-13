@@ -1001,6 +1001,11 @@ public class ReservationService(
         {
             PaymentInfo = paymentInfo,
             PlatformFeeCrc = r.PlatformFeeCrc,
+            // El contacto del tutor solo viaja en sesiones ya pagadas: así una reserva
+            // pendiente (o expirada) nunca expone el número en el navegador.
+            TutorPhone = r.Status is ReservationStatus.Confirmed or ReservationStatus.Completed
+                ? r.Slot?.Tutor?.Phone
+                : null,
             MeetSyncError = r.MeetSyncError,
             BookingGroupId = r.BookingGroupId,
             Subject = r.Subject,

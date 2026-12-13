@@ -47,7 +47,10 @@ public class TutorPayoutRepository(AuraLearnDbContext db) : ITutorPayoutReposito
                 x.student.FullName,
                 x.s.StartAt,
                 x.s.EndAt,
-                x.w.AmountCrc))
+                x.w.AmountCrc)
+            {
+                TutorPhone = x.t.Phone,
+            })
             .ToListAsync(ct);
     }
 

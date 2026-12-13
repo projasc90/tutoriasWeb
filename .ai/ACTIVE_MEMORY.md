@@ -10,7 +10,36 @@ maxLines: 120
 > Máximo 5 entradas. La más reciente arriba con detalle; las anteriores en tabla
 > compacta.
 
-## Sprint actual — Contenido legal editable y logout a la portada (0.46.0)
+## Sprint actual — Teléfono SINPE del tutor (0.47.0)
+
+**Periodo:** 2026-12-13 · plan `docs/plans/2026-12-13-tutor-contact-phone/`
+
+### Qué motivó el cambio
+El giro de la liquidación se hacía copiando el número a mano en cada pago, y el estudiante no
+tenía forma de contactar al docente de una sesión pagada.
+
+### Decisiones cerradas (no reabrir)
+- **Obligatorio** en el alta y en el guardado del perfil; **8 dígitos CR** normalizados por
+  `TutorPhone` (acepta guiones, espacios y `+506`).
+- **Una sola implementación** de la regla: `TutorPhone.Normalize`/`IsValid` la usan los dos
+  validadores y los servicios.
+- **El filtrado por estado va en el servidor**: `ToDto` anula `TutorPhone` salvo que la reserva
+  esté `Confirmed`/`Completed`; el catálogo público no lo expone en absoluto.
+- `tutor_payout_batches.phone` mantiene su significado (comprobante del giro); ahora solo se
+  **precarga** desde el perfil.
+
+### Trampas encontradas
+- `multi_replace_string_in_file` con un `oldString` que terminaba en `>` de una etiqueta JSX
+  abierta borró el `<div className="relative">` de `profile-form.tsx`: el `tsc` **sí** lo detecta
+  (JSX mal cerrado), así que basta con correr el gate antes de seguir.
+- Los `PUT` inválidos de estos controllers responden **400**, no 422: al probar con `curl` no
+  confundirlo con un fallo de ruta.
+
+### Siguiente
+Avisar a los tutores existentes (su perfil pedirá el número la próxima vez que guarden) y valorar
+si el Admin debe poder corregirlo desde `/admin/tutores`.
+
+## Sprint anterior — Contenido legal editable y logout a la portada (0.46.0)
 
 **Periodo:** 2026-12-13 · plan `docs/plans/2026-12-13-contenido-editable/`
 

@@ -23,6 +23,13 @@ public class SubmitTutorApplicationValidator : AbstractValidator<SubmitTutorAppl
             .WithMessage("Se permiten entre 1 y 8 materias");
         RuleFor(r => r.PriceCrc).InclusiveBetween(1000, 50000);
         RuleFor(r => r.PriceUsd).InclusiveBetween(1, 100);
+
+        // Teléfono de contacto/SINPE: obligatorio porque el giro de la liquidación se
+        // hace a ese número. Se admite con guiones o espacios y con «+506».
+        RuleFor(r => r.Phone).NotEmpty()
+            .WithMessage("Escribe tu número de teléfono para SINPE Móvil.")
+            .Must(TutorPhone.IsValid)
+            .WithMessage("El teléfono debe tener 8 dígitos (por ejemplo 8888-1234).");
     }
 }
 
@@ -67,6 +74,7 @@ public class TutorApplicationService(
             existing.Subjects = [.. request.Subjects.Select(SubjectNormalizer.Normalize)];
             existing.PriceCrc = request.PriceCrc;
             existing.PriceUsd = request.PriceUsd;
+            existing.Phone = TutorPhone.Normalize(request.Phone);
             existing.VerificationStatus = VerificationStatus.PendingReview;
             existing.RejectionReason = null;
 
@@ -87,6 +95,7 @@ public class TutorApplicationService(
             Subjects = [.. request.Subjects.Select(SubjectNormalizer.Normalize)],
             PriceCrc = request.PriceCrc,
             PriceUsd = request.PriceUsd,
+            Phone = TutorPhone.Normalize(request.Phone),
             Rating = 0m,
             Reviews = 0,
             Featured = false,
@@ -181,7 +190,10 @@ public class TutorApplicationService(
         new(
             t.Id, t.UserId ?? Guid.Empty, t.Name, t.Credentials, t.Specialization, t.Institution, t.Bio,
             t.Subjects, t.PriceCrc, t.PriceUsd, t.VerificationStatus.ToString(), t.CreatedAt,
-            [.. docs.Select(d => new TutorDocumentItemDto(d.Id, d.Kind, d.FileName, d.ContentType, d.SizeBytes, d.UploadedAt))]);
+            [.. docs.Select(d => new TutorDocumentItemDto(d.Id, d.Kind, d.FileName, d.ContentType, d.SizeBytes, d.UploadedAt))])
+        {
+            Phone = t.Phone,
+        };
 
     /// <summary>Etiqueta en español del tipo de documento (para el detalle del 409).</summary>
     private static string KindLabel(TutorDocumentKind kind) => kind switch

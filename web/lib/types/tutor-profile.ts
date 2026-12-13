@@ -36,6 +36,11 @@ export type TutorProfile = {
   approachHidden: boolean;
   /** Oculta la sección de reseñas en el perfil público. */
   reviewsHidden: boolean;
+  /**
+   * Teléfono de contacto/SINPE (8 dígitos). El Admin lo usa para el giro y el
+   * estudiante lo ve en sus sesiones pagadas. null en perfiles antiguos.
+   */
+  phone: string | null;
 };
 
 /** Cuerpo del PUT /api/tutors/me/profile (solo campos editables por el tutor). */
@@ -51,4 +56,6 @@ export type UpdateTutorProfilePayload = {
   approachItems: TutorApproachItem[];
   approachHidden: boolean;
   reviewsHidden: boolean;
+  /** Teléfono de contacto/SINPE: obligatorio, 8 dígitos (se normaliza en el API). */
+  phone: string;
 };

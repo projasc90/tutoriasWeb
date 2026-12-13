@@ -48,6 +48,7 @@ export function StepReview({
           <Row label="Especialización" value={profile.specialization} />
         ) : null}
         <Row label="Institución" value={profile.institution} />
+        <Row label="Teléfono (SINPE)" value={documents.phone || "—"} />
         <div className="flex flex-col gap-1">
           <dt className="text-label-sm font-semibold uppercase tracking-wider text-on-surface-variant">
             Materias

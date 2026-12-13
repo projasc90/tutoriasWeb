@@ -73,7 +73,11 @@ public record PendingPayoutRow(
     string StudentName,
     DateTime StartAt,
     DateTime EndAt,
-    int AmountCrc);
+    int AmountCrc)
+{
+    /// <summary>Teléfono de contacto/SINPE del tutor (null si no lo registró).</summary>
+    public string? TutorPhone { get; init; }
+}
 
 /// <summary>Fila del historial de giros.</summary>
 public record TutorPayoutBatchSummary(

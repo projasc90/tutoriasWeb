@@ -44,7 +44,14 @@ public record PendingTutorPayoutDto(
     string StudentName,
     DateTime StartAt,
     DateTime EndAt,
-    int AmountCrc);
+    int AmountCrc)
+{
+    /// <summary>
+    /// Teléfono de contacto/SINPE del tutor, para que el Admin lo tenga a mano al
+    /// registrar el giro. null en perfiles anteriores al campo.
+    /// </summary>
+    public string? TutorPhone { get; init; }
+}
 
 /// <summary>Giro registrado (historial del panel y del portal del tutor).</summary>
 public record TutorPayoutBatchDto(

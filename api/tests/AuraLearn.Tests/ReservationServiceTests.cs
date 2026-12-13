@@ -852,4 +852,63 @@ public class ReservationServiceTests
         Assert.All(result, r => Assert.Equal(_tutor.Id, r.TutorId)); // TutorId real, no el StudentId
         Assert.All(result, r => Assert.Equal("Smoke Estudiante", r.StudentName));
     }
+
+    // --- Contacto del tutor: solo en sesiones pagadas ---
+
+    private Reservation ReservationWithPhone(
+        Guid studentId, ReservationStatus status)
+    {
+        var slot = CreateSlot();
+        slot.Tutor.Phone = "88884321";
+
+        var reservation = CreateReservation(slot.Id, studentId, status);
+        reservation.Slot = slot;
+        reservation.Student = new User
+        {
+            Id = studentId,
+            Email = "smoke@test.dev",
+            FullName = "Smoke Estudiante",
+            Role = Role.Estudiante,
+            PasswordHash = "x",
+            CreatedAt = DateTime.UtcNow,
+        };
+
+        return reservation;
+    }
+
+    [Theory]
+    [InlineData(ReservationStatus.Confirmed)]
+    [InlineData(ReservationStatus.Completed)]
+    public async Task GetByStudent_expone_el_telefono_del_tutor_si_la_sesion_esta_pagada(
+        ReservationStatus status)
+    {
+        var studentId = Guid.NewGuid();
+        var reservation = ReservationWithPhone(studentId, status);
+
+        _reservations.GetByStudentAsync(studentId, Arg.Any<CancellationToken>())
+            .Returns(new List<Reservation> { reservation });
+
+        var result = await _service.GetByStudentAsync(studentId, default);
+
+        Assert.Equal("88884321", Assert.Single(result).TutorPhone);
+    }
+
+    [Theory]
+    [InlineData(ReservationStatus.PendingPayment)]
+    [InlineData(ReservationStatus.Cancelled)]
+    [InlineData(ReservationStatus.Expired)]
+    public async Task GetByStudent_oculta_el_telefono_si_la_sesion_no_esta_pagada(
+        ReservationStatus status)
+    {
+        var studentId = Guid.NewGuid();
+        var reservation = ReservationWithPhone(studentId, status);
+
+        _reservations.GetByStudentAsync(studentId, Arg.Any<CancellationToken>())
+            .Returns(new List<Reservation> { reservation });
+
+        var result = await _service.GetByStudentAsync(studentId, default);
+
+        // El número no debe llegar al navegador de una reserva sin pagar.
+        Assert.Null(Assert.Single(result).TutorPhone);
+    }
 }

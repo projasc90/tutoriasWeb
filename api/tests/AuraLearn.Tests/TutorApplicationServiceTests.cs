@@ -43,7 +43,10 @@ public class TutorApplicationServiceTests
         Bio: "10 años de experiencia en tutoría universitaria.",
         Subjects: ["Cálculo I", "Álgebra Lineal"],
         PriceCrc: 14000,
-        PriceUsd: 27);
+        PriceUsd: 27)
+    {
+        Phone = "8888-1234",
+    };
 
     // ── SubmitAsync ────────────────────────────────────────────────
 
@@ -71,6 +74,51 @@ public class TutorApplicationServiceTests
                 t.VerificationStatus == VerificationStatus.PendingReview &&
                 t.Rating == 0m && t.Reviews == 0 && !t.Featured),
             Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Submit_guarda_el_telefono_normalizado()
+    {
+        var user = CreateUser();
+        _users.GetByIdAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
+        _tutors.GetByUserIdAsync(user.Id, Arg.Any<CancellationToken>()).Returns((Tutor?)null);
+
+        var service = CreateService();
+        var result = await service.SubmitAsync(
+            user.Id, CreateValidRequest() with { Phone = "+506 8888-1234" }, CancellationToken.None);
+
+        Assert.True(result.IsCreated);
+        await _tutors.Received(1).AddAsync(
+            Arg.Is<Tutor>(t => t.Phone == "88881234"),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Submit_sin_telefono_es_invalido()
+    {
+        var user = CreateUser();
+        _users.GetByIdAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
+
+        var service = CreateService();
+        var result = await service.SubmitAsync(
+            user.Id, CreateValidRequest() with { Phone = null }, CancellationToken.None);
+
+        Assert.True(result.IsInvalid);
+        await _tutors.DidNotReceive().AddAsync(Arg.Any<Tutor>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Submit_con_telefono_de_menos_de_ocho_digitos_es_invalido()
+    {
+        var user = CreateUser();
+        _users.GetByIdAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
+
+        var service = CreateService();
+        var result = await service.SubmitAsync(
+            user.Id, CreateValidRequest() with { Phone = "8888-123" }, CancellationToken.None);
+
+        Assert.True(result.IsInvalid);
+        await _tutors.DidNotReceive().AddAsync(Arg.Any<Tutor>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]

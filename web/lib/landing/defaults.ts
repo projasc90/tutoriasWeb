@@ -23,10 +23,11 @@ export function cloneLandingDefaults(): LandingContent {
 
 /**
  * Completa un documento venido del API con los campos que se añadieron después
- * de su último guardado (`postular` y los interruptores del recuadro del hero).
- * Sin esto, un documento antiguo en BD llegaría con `undefined` al editor y al
- * render público. La normalización definitiva la hace el backend; esto evita
- * además parpadeos mientras se despliega.
+ * de su último guardado (`postular`, las páginas legales, la ayuda y los
+ * interruptores del recuadro del hero). Sin esto, un documento antiguo en BD
+ * llegaría con `undefined` al editor y al render público. La normalización
+ * definitiva la hace el backend; esto evita además parpadeos mientras se
+ * despliega.
  */
 export function normalizeLandingContent(content: LandingContent): LandingContent {
   const showcase = content.hero?.showcase;
@@ -35,6 +36,8 @@ export function normalizeLandingContent(content: LandingContent): LandingContent
     ...LANDING_DEFAULTS,
     ...content,
     postular: content.postular ?? LANDING_DEFAULTS.postular,
+    legal: content.legal ?? LANDING_DEFAULTS.legal,
+    help: content.help ?? LANDING_DEFAULTS.help,
     hero: content.hero
       ? {
           ...content.hero,

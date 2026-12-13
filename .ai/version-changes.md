@@ -10,6 +10,43 @@ maxLines: 90
 Changelog por versión. Clasificación permitida: `feat`, `fix`, `refactor`, `db`, `test`, `docs`.
 > Solo las **4 versiones más recientes**; el histórico (≤ v0.31.0) vive en `.ai/archive/version-changes-historico.md`.
 
+## v0.46.0 — 2026-12-13
+
+- **feat(cms): términos, privacidad y ayuda editables desde `/admin/landing`.** El texto que
+  estaba en JSX pasa al seed (`landing-defaults.json`) y se sirve desde el documento único; se
+  persiste en `landing_settings` al primer guardado. Nodos nuevos `legal.{terms,privacy}` y
+  `help` como propiedades `init` del DTO (GOTCHA-038), rellenados en `WithBlanks` para
+  documentos antiguos.
+- **feat(cms): fecha legal por página.** El servidor sella `updatedAt` y solo la avanza si el
+  contenido de **esa** página cambió (comparación del JSON sin `updatedAt`); editar el hero no
+  reescribe la fecha de los términos.
+- **feat(cms): iconos `mail`, `call` y `smartphone`** en el catálogo (TS + whitelist C#) y
+  «Centro de Ayuda» del pie enlazado a `/ayuda`.
+- **fix(auth): el logout siempre vuelve a la portada.** Antes solo limpiaba el storage: sin
+  navegación, las 10 guardas de rol mandaban a `/login`. Ahora cierra Firebase con tope de 1,2 s
+  y hace `location.replace("/")` sin emitir `anonymous` (evita la carrera con las guardas y
+  el «atrás» no recupera la vista autenticada).
+- **perf(web):** `/terminos`, `/privacidad` y `/ayuda` pasan de `revalidate 3600` a **60 s**.
+- Validación: `MaxLegalParagraph = 2000`; cada sección exige al menos un párrafo **o** una
+  viñeta (hay secciones solo con lista). Tests backend **557** (10 omitidos).
+
+## v0.45.1 — 2026-12-13
+
+- **fix(reglas): el cargo de servicio se guardaba solo en memoria.** El `PUT` respondía 200
+  con `platformFeeCrc`/`platformFeeDescription`, pero el `GET` siguiente los devolvía `null`
+  y la fila en BD no cambiaba. Causa: `BookingRulesRepository.UpsertAsync` copiaba los campos
+  **uno a uno** sobre la entidad rastreada y la lista no incluía los nuevos. Ahora usa
+  `Entry(existing).CurrentValues.SetValues(...)` (ERR-BE-017). Mismo arreglo aplicado a
+  `SinpeAccountRepository`, `CatalogsRepository` y `LandingContentRepository`, que tenían el
+  mismo patrón y habrían fallado con el próximo campo.
+- **test(reglas):** `BookingRulesRepositoryTests` (Postgres real, `AURALEARN_TEST_POSTGRES`)
+  cubre el ida y vuelta y el borrado del cargo; comparte colección con
+  `EfTransactionStrategyTests` para no recrear el esquema en paralelo.
+- **fix(web):** los errores de `PUT /api/admin/booking-rules` y del informe ya no son
+  genéricos: `404` explica que el API desplegado no reconoce la ruta y el resto muestra el
+  código HTTP.
+- Verificado end-to-end: `PUT` → 200, `GET` → 750, `SELECT` en Postgres → `750|Cargo de prueba`.
+
 ## v0.45.0 — 2026-12-12
 
 - **feat(reglas): comisión fija de servicio que se suma al total del estudiante.**

@@ -82,3 +82,18 @@
 - **Contexto:** 2026-12-06 — primer build de release de `app/` (ADR-023). Los tests
   unitarios y el analizador no detectan este tipo de incompatibilidad: solo el build
   de Gradle.
+
+## ERR-FE-00X — Una fecha de solo día (`2026-12-06T00:00:00Z`) se muestra un día antes
+
+- **Mensaje observable:** el documento dice «última actualización: 6 de diciembre» y la página
+  renderiza «5 de diciembre de 2026». Ningún error, ningún aviso.
+- **Causa:** `Intl.DateTimeFormat` con `timeZone: "America/Costa_Rica"` convierte el instante
+  `00:00Z` a las 18:00 del día anterior en CR (UTC−6). Un valor guardado como **fecha de
+  calendario** (no como instante) no debe formatearse en otra zona.
+- **Solución:** si el valor es una fecha escrita a mano (seed, contenido legal), guardarla como
+  **medianoche local**: `2026-12-06T06:00:00Z`. Los instantes reales (sellos del servidor con
+  `DateTime.UtcNow`) siguen formateándose en hora CR, que es lo correcto.
+- **Regla general:** distinguir siempre «fecha de calendario» de «instante». Para la primera,
+  guardar medianoche local o formatear con `timeZone: "UTC"`; nunca dejar que un `00:00Z` se
+  convierta a otra zona.
+- **Contexto:** 2026-12-13 — páginas legales editables (`web/lib/landing/legal.ts`).

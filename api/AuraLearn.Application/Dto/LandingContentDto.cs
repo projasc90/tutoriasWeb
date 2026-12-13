@@ -26,7 +26,21 @@ public record LandingContentDto(
     LandingFaqDto Faq,
     LandingFinalCtaDto FinalCta,
     LandingPostularDto Postular,
-    DateTime UpdatedAt);
+    DateTime UpdatedAt)
+{
+    /// <summary>
+    /// Páginas legales (<c>/terminos</c> y <c>/privacidad</c>). Va como propiedad
+    /// para no romper las construcciones posicionales existentes (GOTCHA-038).
+    /// null en documentos guardados antes de existir → el servicio rellena el default.
+    /// </summary>
+    public LandingLegalDto? Legal { get; init; }
+
+    /// <summary>
+    /// Página de ayuda (<c>/ayuda</c>): introducción, preguntas frecuentes y bloque
+    /// de contacto. null en documentos antiguos → el servicio rellena el default.
+    /// </summary>
+    public LandingHelpDto? Help { get; init; }
+}
 
 /// <summary>Una sección de la landing con su visibilidad (el orden es el índice).</summary>
 /// <param name="Key">Clave estable de sección (ver <see cref="LandingSectionKeys"/>).</param>
@@ -252,6 +266,50 @@ public record LandingPostularDto(
 
 /// <summary>Ventaja de la postulación: icono Material de la lista permitida + texto.</summary>
 public record LandingPostularPerkDto(string Icon, string Text);
+
+/// <summary>
+/// Las dos páginas legales. Se guardan en el mismo documento que la portada para
+/// reutilizar endpoint, validador y auditoría, aunque se renderizan en rutas
+/// distintas (mismo precedente que <see cref="LandingPostularDto"/>).
+/// </summary>
+public record LandingLegalDto(LandingLegalPageDto Terms, LandingLegalPageDto Privacy);
+
+/// <summary>
+/// Una página legal: titular, secciones numeradas en el render y la fecha de su
+/// última modificación real. La fecha la sella el servidor y solo cambia cuando
+/// el contenido de <b>esta</b> página cambia (editar la portada no la mueve).
+/// </summary>
+/// <param name="UpdatedAt">UTC; <see cref="DateTime.MinValue"/> = nunca editada (usa el seed).</param>
+public record LandingLegalPageDto(
+    string Title,
+    IReadOnlyList<LandingLegalSectionDto> Sections,
+    DateTime UpdatedAt);
+
+/// <summary>
+/// Sección de una página legal. El número («1.», «2.»…) lo pone el render, así
+/// que reordenar o insertar secciones no obliga a renumerar los encabezados.
+/// </summary>
+/// <param name="Paragraphs">Párrafos en orden; al menos uno.</param>
+/// <param name="Bullets">Viñetas con etiqueta en negrita; null o vacío = no hay lista.</param>
+public record LandingLegalSectionDto(
+    string Heading,
+    IReadOnlyList<string> Paragraphs,
+    IReadOnlyList<LandingLegalBulletDto>? Bullets = null);
+
+/// <summary>Viñeta «<b>Etiqueta:</b> texto» de una sección legal.</summary>
+public record LandingLegalBulletDto(string Label, string Text);
+
+/// <summary>
+/// Página pública <c>/ayuda</c>. Las preguntas reutilizan
+/// <see cref="LandingFaqItemDto"/> (pregunta + respuesta), el mismo par que el
+/// acordeón de la portada.
+/// </summary>
+public record LandingHelpDto(
+    string Title,
+    string Intro,
+    IReadOnlyList<LandingFaqItemDto> Items,
+    string ContactTitle,
+    string ContactDescription);
 
 /// <summary>
 /// Referencia a una imagen de la landing ya subida directamente al store

@@ -7,19 +7,30 @@ maxLines: 60
 
 # Estado actual — TutHoras
 
-**Fecha:** 2026-12-12 · **web:** 0.45.0 · **app:** 0.1.1 · **api:** .NET 10 (549 tests)
+**Fecha:** 2026-12-13 · **web:** 0.46.0 · **app:** 0.1.1 · **api:** .NET 10 (557 tests)
 
 ## Componentes
 
 | Componente | Estado |
 |------------|--------|
-| `api/` | Activo. 549 tests (8 omitidos sin `AURALEARN_TEST_POSTGRES`). Cargo de servicio e informe de ingresos completos. |
-| `web/` | Activo. 39 rutas. `/admin/ingresos` nueva; checkout con desglose de cargo. |
+| `api/` | Activo. 557 tests (10 omitidos sin `AURALEARN_TEST_POSTGRES`). Legal y ayuda servidos desde `landing_settings`. |
+| `web/` | Activo. 39 rutas. Tres páginas editables desde `/admin/landing`; logout siempre a `/`. |
 | `app/` | Activo. 49 tests. **Desalineada**: no muestra el cargo de servicio (el checkout sí cobra el monto correcto). |
 | `docs/manual/` | Activo. PDF de 46 páginas; falta captura de `/checkout/<id>`. |
 | `portal/` | Reservado. |
 
-## Último entregado (0.45.0 — 2026-12-12)
+## Último entregado (0.46.0 — 2026-12-13)
+**Términos, privacidad y ayuda editables + logout a la portada + iconos de contacto.**
+- Los tres textos dejaron el JSX: viven en `legal.{terms,privacy}` y `help` del documento del CMS
+  (seed con el texto anterior, `WithBlanks` para documentos viejos).
+- La fecha legal la sella el servidor **solo cuando esa página cambia**.
+- `logout` cierra Firebase (tope 1,2 s) y hace `location.replace("/")` sin pasar por `anonymous`.
+
+## Anterior (0.45.1 — 2026-12-13)
+**El cargo de servicio no se persistía** (ERR-BE-017): `CurrentValues.SetValues` en los upserts
+ de fila única.
+
+## Anterior (0.45.0 — 2026-12-12)
 **Cargo de servicio de la plataforma + icono `percent` + `/admin/ingresos`.**
 - Regla nueva (monto ₡ + descripción) que se **suma al total del estudiante**, una vez por
   compra; vacía ⇒ no aparece en la reserva ni en el checkout. Snapshot en

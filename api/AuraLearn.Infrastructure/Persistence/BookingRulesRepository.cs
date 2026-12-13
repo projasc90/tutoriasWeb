@@ -28,14 +28,15 @@ public class BookingRulesRepository(AuraLearnDbContext db) : IBookingRulesReposi
         }
         else
         {
-            // Copia sobre la entidad tracked para evitar conflicto de tracking
-            existing.CancellationNoticeHours = rules.CancellationNoticeHours;
-            existing.PaymentWindowMinutes = rules.PaymentWindowMinutes;
-            existing.SlotDurationMinutes = rules.SlotDurationMinutes;
-            existing.BookingHorizonDays = rules.BookingHorizonDays;
-            existing.PlatformCommissionPercent = rules.PlatformCommissionPercent;
-            existing.UpdatedAt = rules.UpdatedAt;
-            existing.UpdatedByUserId = rules.UpdatedByUserId;
+            // Copia sobre la entidad tracked para evitar conflicto de tracking.
+            //
+            // `SetValues` copia **todas** las propiedades escalares por nombre, en
+            // vez de una lista escrita a mano: con la lista manual, añadir un campo
+            // a la entidad no lo guardaba y el PUT respondía 200 con el valor
+            // mientras el GET siguiente lo devolvía null (pasó con
+            // `platform_fee_crc`/`platform_fee_description` en 0.45.0). No volver a
+            // enumerar propiedades aquí.
+            db.Entry(existing).CurrentValues.SetValues(rules);
         }
 
         await db.SaveChangesAsync(ct);

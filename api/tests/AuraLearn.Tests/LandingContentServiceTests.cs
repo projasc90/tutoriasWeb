@@ -329,6 +329,155 @@ public class LandingContentServiceTests
         Assert.Equal(LandingContentErrors.InvalidIcon, result.ErrorCode);
     }
 
+    // ── Páginas legales y ayuda (nodos añadidos en 0.46.0) ───────────
+
+    [Fact]
+    public void Los_defaults_del_seed_incluyen_las_paginas_legales_y_la_ayuda()
+    {
+        var content = LandingContentJson.Defaults(DateTime.MinValue);
+
+        Assert.Equal(10, content.Legal!.Terms.Sections.Count);
+        Assert.Equal(7, content.Legal.Privacy.Sections.Count);
+        // La sección «Qué datos tratamos» es solo lista, sin párrafos.
+        var datos = content.Legal.Privacy.Sections[0];
+        Assert.Empty(datos.Paragraphs);
+        Assert.Equal(5, datos.Bullets!.Count);
+
+        Assert.Equal(8, content.Help!.Items.Count);
+        Assert.False(string.IsNullOrWhiteSpace(content.Help.ContactTitle));
+    }
+
+    [Fact]
+    public async Task Get_con_documento_guardado_sin_legal_ni_help_hereda_los_defaults()
+    {
+        // Documento anterior a 0.46.0: sin `legal` ni `help`.
+        var legacy = LandingContentJson.Defaults(DateTime.MinValue) with { Legal = null, Help = null };
+        _repository.GetAsync(Arg.Any<CancellationToken>()).Returns(new LandingSettings
+        {
+            Content = LandingContentJson.Serialize(legacy),
+            UpdatedAt = new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc),
+        });
+
+        var content = await _service.GetAsync(default);
+
+        Assert.NotEmpty(content.Legal!.Terms.Sections);
+        Assert.NotEmpty(content.Help!.Items);
+    }
+
+    [Fact]
+    public async Task Update_conserva_la_fecha_legal_si_solo_cambio_la_portada()
+    {
+        var stored = LandingContentJson.Defaults(DateTime.MinValue);
+        _repository.GetAsync(Arg.Any<CancellationToken>()).Returns(new LandingSettings
+        {
+            Content = LandingContentJson.Serialize(stored),
+            UpdatedAt = new DateTime(2026, 12, 10, 0, 0, 0, DateTimeKind.Utc),
+        });
+
+        // Se edita el hero y se envía el documento completo (como hace el editor).
+        var edited = stored with
+        {
+            Hero = stored.Hero with { TitleLead = "Nuevo titular" },
+        };
+
+        var result = await _service.UpdateAsync(edited, Guid.NewGuid(), default);
+
+        Assert.False(result.IsInvalid);
+        // El seed marca el 6 de diciembre (06:00Z = medianoche en Costa Rica):
+        // editar la portada no reescribe esa fecha.
+        var seedDate = new DateTime(2026, 12, 6, 6, 0, 0, DateTimeKind.Utc);
+        Assert.Equal(seedDate, result.Value!.Legal!.Terms.UpdatedAt);
+        Assert.Equal(seedDate, result.Value.Legal.Privacy.UpdatedAt);
+    }
+
+    [Fact]
+    public async Task Update_avanza_la_fecha_solo_de_la_pagina_legal_editada()
+    {
+        var stored = LandingContentJson.Defaults(DateTime.MinValue);
+        _repository.GetAsync(Arg.Any<CancellationToken>()).Returns(new LandingSettings
+        {
+            Content = LandingContentJson.Serialize(stored),
+            UpdatedAt = new DateTime(2026, 12, 10, 0, 0, 0, DateTimeKind.Utc),
+        });
+
+        var terms = stored.Legal!.Terms;
+        var edited = stored with
+        {
+            Legal = stored.Legal with
+            {
+                Terms = terms with
+                {
+                    Sections =
+                    [
+                        .. terms.Sections.Take(terms.Sections.Count - 1),
+                        terms.Sections[^1] with { Paragraphs = ["Texto nuevo de contacto."] },
+                    ],
+                },
+            },
+        };
+
+        var before = DateTime.UtcNow;
+        var result = await _service.UpdateAsync(edited, Guid.NewGuid(), default);
+
+        Assert.False(result.IsInvalid);
+        Assert.True(result.Value!.Legal!.Terms.UpdatedAt >= before);
+        // Privacidad no cambió: mantiene la fecha del seed.
+        Assert.Equal(new DateTime(2026, 12, 6, 6, 0, 0, DateTimeKind.Utc),
+            result.Value.Legal.Privacy.UpdatedAt);
+    }
+
+    [Fact]
+    public async Task Update_con_parrafo_legal_de_mas_de_2000_caracteres_es_invalido()
+    {
+        var content = LandingContentJson.Defaults(DateTime.MinValue);
+        var terms = content.Legal!.Terms;
+        var huge = content with
+        {
+            Legal = content.Legal with
+            {
+                Terms = terms with
+                {
+                    Sections =
+                    [
+                        .. terms.Sections.Take(terms.Sections.Count - 1),
+                        terms.Sections[^1] with { Paragraphs = [new string('a', 2001)] },
+                    ],
+                },
+            },
+        };
+
+        var result = await _service.UpdateAsync(huge, Guid.NewGuid(), default);
+
+        Assert.True(result.IsInvalid);
+        Assert.Equal(LandingContentErrors.InvalidLength, result.ErrorCode);
+    }
+
+    [Fact]
+    public async Task Update_con_seccion_legal_sin_parrafos_ni_vinetas_es_invalido()
+    {
+        var content = LandingContentJson.Defaults(DateTime.MinValue);
+        var terms = content.Legal!.Terms;
+        var empty = content with
+        {
+            Legal = content.Legal with
+            {
+                Terms = terms with
+                {
+                    Sections =
+                    [
+                        .. terms.Sections.Take(terms.Sections.Count - 1),
+                        terms.Sections[^1] with { Paragraphs = [], Bullets = null },
+                    ],
+                },
+            },
+        };
+
+        var result = await _service.UpdateAsync(empty, Guid.NewGuid(), default);
+
+        Assert.True(result.IsInvalid);
+        Assert.Equal(LandingContentErrors.InvalidCount, result.ErrorCode);
+    }
+
     // ── Navegación: visibilidad por enlace y URLs externas ───────────
 
     [Fact]

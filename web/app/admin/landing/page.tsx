@@ -19,6 +19,8 @@ import { useCallback, useEffect, useState } from "react";
 import { MaterialIcon } from "@/components/material-icon";
 import { ChromeEditor } from "@/components/admin/landing/chrome-editor";
 import { ContentSidebar } from "@/components/admin/landing/content-sidebar";
+import { HelpEditor } from "@/components/admin/landing/help-editor";
+import { LegalPageEditor } from "@/components/admin/landing/legal-page-editor";
 import { PostularEditor } from "@/components/admin/landing/postular-editor";
 import {
   HeroEditor,
@@ -135,8 +137,9 @@ export default function AdminLandingPage() {
             Contenido del sitio
           </h1>
           <p className="text-body-md text-on-surface-variant">
-            Edita la portada, la página de postulación y el menú con el pie de página. Los
-            cambios se publican al guardar y se ven tras ~60 segundos.
+            Edita la portada, la página de postulación, los textos legales, las preguntas
+            frecuentes y el menú con el pie de página. Los cambios se publican al guardar y se ven
+            tras ~60 segundos.
           </p>
         </header>
 
@@ -360,6 +363,41 @@ function SectionEditor({
         <PostularEditor
           postular={content.postular}
           onChange={(postular) => onChange((previous) => ({ ...previous, postular }))}
+        />
+      );
+    case "terms":
+      return (
+        <LegalPageEditor
+          title="Términos y condiciones (/terminos)"
+          description="Texto público de los términos. El número de cada sección lo genera el render."
+          page={content.legal.terms}
+          onChange={(terms) =>
+            onChange((previous) => ({
+              ...previous,
+              legal: { ...previous.legal, terms },
+            }))
+          }
+        />
+      );
+    case "privacy":
+      return (
+        <LegalPageEditor
+          title="Política de privacidad (/privacidad)"
+          description="Texto público de la política de privacidad. El número de cada sección lo genera el render."
+          page={content.legal.privacy}
+          onChange={(privacy) =>
+            onChange((previous) => ({
+              ...previous,
+              legal: { ...previous.legal, privacy },
+            }))
+          }
+        />
+      );
+    case "help":
+      return (
+        <HelpEditor
+          help={content.help}
+          onChange={(help) => onChange((previous) => ({ ...previous, help }))}
         />
       );
     case "chrome":

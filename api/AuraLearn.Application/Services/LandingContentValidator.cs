@@ -18,6 +18,14 @@ public class LandingContentValidator : AbstractValidator<LandingContentDto>
     private const int MaxUrl = 300;
     private const int MaxInitials = 4;
 
+    /// <summary>
+    /// Cláusula de un documento legal. Más largo que un párrafo de landing
+    /// (900) porque una cláusula completa —requisitos, plazos, excepciones— no
+    /// cabe en una tarjeta; más corto que nada razonable para evitar que el
+    /// documento único crezca sin control (el PUT reemplaza todo el JSON).
+    /// </summary>
+    private const int MaxLegalParagraph = 2000;
+
     public LandingContentValidator()
     {
         RuleFor(x => x.Sections).Custom(ValidateSections);
@@ -33,6 +41,8 @@ public class LandingContentValidator : AbstractValidator<LandingContentDto>
         RuleFor(x => x.Faq).Custom(ValidateFaq);
         RuleFor(x => x.FinalCta).Custom(ValidateFinalCta);
         RuleFor(x => x.Postular).Custom(ValidatePostular);
+        RuleFor(x => x.Legal).Custom(ValidateLegal);
+        RuleFor(x => x.Help).Custom(ValidateHelp);
         RuleFor(x => x).Custom(ValidateIcons);
         RuleFor(x => x).Custom(ValidateTones);
         RuleFor(x => x).Custom(ValidateTexts);
@@ -298,6 +308,70 @@ public class LandingContentValidator : AbstractValidator<LandingContentDto>
             FailCount(ctx, "postular.perks", "La página de postulación admite entre 1 y 6 ventajas.");
     }
 
+    // ── Páginas legales (/terminos y /privacidad) ──────────────────
+
+    private static void ValidateLegal(LandingLegalDto? legal, ValidationContext<LandingContentDto> ctx)
+    {
+        if (legal is null)
+        {
+            Fail(ctx, "legal", LandingContentErrors.Invalid, "Falta el contenido de las páginas legales.");
+            return;
+        }
+
+        ValidateLegalPage("legal.terms", legal.Terms, ctx);
+        ValidateLegalPage("legal.privacy", legal.Privacy, ctx);
+    }
+
+    /// <summary>
+    /// Una página legal necesita titular y entre 2 y 20 secciones; cada sección,
+    /// un encabezado y al menos un párrafo (una sección vacía se renderiza como
+    /// un título huérfano).
+    /// </summary>
+    private static void ValidateLegalPage(
+        string path, LandingLegalPageDto? page, ValidationContext<LandingContentDto> ctx)
+    {
+        if (page is null)
+        {
+            Fail(ctx, path, LandingContentErrors.Invalid, "Falta una de las páginas legales.");
+            return;
+        }
+
+        if (!InRange(page.Sections?.Count, 2, 20))
+            FailCount(ctx, $"{path}.sections", "La página admite entre 2 y 20 secciones.");
+
+        foreach (var (section, i) in (page.Sections ?? []).Select((x, i) => (x, i)))
+        {
+            if (!InRange(section.Paragraphs?.Count, 0, 8))
+                FailCount(ctx, $"{path}.sections[{i}].paragraphs",
+                    "Cada sección admite hasta 8 párrafos.");
+
+            if (section.Bullets is { Count: > 10 })
+                FailCount(ctx, $"{path}.sections[{i}].bullets",
+                    "Cada sección admite hasta 10 viñetas.");
+
+            // Una sección solo con encabezado se renderiza como un título huérfano.
+            // Hay secciones legítimas con solo lista (p. ej. «Qué datos tratamos»),
+            // por eso se exige párrafo **o** viñetas, no ambas.
+            if ((section.Paragraphs?.Count ?? 0) == 0 && (section.Bullets?.Count ?? 0) == 0)
+                FailCount(ctx, $"{path}.sections[{i}]",
+                    "Cada sección necesita al menos un párrafo o una viñeta.");
+        }
+    }
+
+    // ── Página de ayuda (/ayuda) ────────────────────────────────────
+
+    private static void ValidateHelp(LandingHelpDto? help, ValidationContext<LandingContentDto> ctx)
+    {
+        if (help is null)
+        {
+            Fail(ctx, "help", LandingContentErrors.Invalid, "Falta el contenido de la página de ayuda.");
+            return;
+        }
+
+        if (!InRange(help.Items?.Count, 1, 30))
+            FailCount(ctx, "help.items", "La página de ayuda admite entre 1 y 30 preguntas.");
+    }
+
     // ── Iconos y tonos ───────────────────────────────────────────────
 
     private static void ValidateIcons(LandingContentDto content, ValidationContext<LandingContentDto> ctx)
@@ -545,6 +619,41 @@ public class LandingContentValidator : AbstractValidator<LandingContentDto>
         yield return ("postular.description", postular?.Description, MaxLong, true);
         foreach (var (perk, i) in (postular?.Perks ?? []).Select((x, i) => (x, i)))
             yield return ($"postular.perks[{i}].text", perk.Text, MaxShort, true);
+
+        foreach (var tuple in PageTexts("legal.terms", content.Legal?.Terms)) yield return tuple;
+        foreach (var tuple in PageTexts("legal.privacy", content.Legal?.Privacy)) yield return tuple;
+
+        var help = content.Help;
+        yield return ("help.title", help?.Title, MaxTitle, true);
+        yield return ("help.intro", help?.Intro, MaxLong, true);
+        yield return ("help.contactTitle", help?.ContactTitle, MaxTitle, true);
+        yield return ("help.contactDescription", help?.ContactDescription, MaxLong, true);
+        foreach (var (item, i) in (help?.Items ?? []).Select((x, i) => (x, i)))
+        {
+            yield return ($"help.items[{i}].question", item.Question, MaxTitle, true);
+            yield return ($"help.items[{i}].answer", item.Answer, MaxLong, true);
+        }
+    }
+
+    /// <summary>Textos de una página legal, con la ruta del campo como prefijo.</summary>
+    private static IEnumerable<(string Path, string? Text, int Max, bool Required)> PageTexts(
+        string prefix, LandingLegalPageDto? page)
+    {
+        yield return ($"{prefix}.title", page?.Title, MaxTitle, true);
+
+        foreach (var (section, i) in (page?.Sections ?? []).Select((x, i) => (x, i)))
+        {
+            yield return ($"{prefix}.sections[{i}].heading", section.Heading, MaxTitle, true);
+
+            foreach (var (paragraph, j) in (section.Paragraphs ?? []).Select((x, j) => (x, j)))
+                yield return ($"{prefix}.sections[{i}].paragraphs[{j}]", paragraph, MaxLegalParagraph, true);
+
+            foreach (var (bullet, j) in (section.Bullets ?? []).Select((x, j) => (x, j)))
+            {
+                yield return ($"{prefix}.sections[{i}].bullets[{j}].label", bullet.Label, MaxShort, true);
+                yield return ($"{prefix}.sections[{i}].bullets[{j}].text", bullet.Text, MaxLegalParagraph, true);
+            }
+        }
     }
 
     // ── Helpers ──────────────────────────────────────────────────────

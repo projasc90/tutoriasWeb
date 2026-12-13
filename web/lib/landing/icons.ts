@@ -76,6 +76,11 @@ export const LANDING_ICON_OPTIONS: LandingIconOption[] = [
   { value: "forum", label: "Foro" },
   { value: "tips_and_updates", label: "Consejos" },
   { value: "location_on", label: "Ubicación" },
+
+  // Contacto
+  { value: "mail", label: "Correo" },
+  { value: "call", label: "Teléfono" },
+  { value: "smartphone", label: "Celular" },
 ];
 
 /** Todos los valores permitidos (espejo de la whitelist del backend). */

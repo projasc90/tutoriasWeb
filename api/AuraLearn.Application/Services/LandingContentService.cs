@@ -1,6 +1,7 @@
 using AuraLearn.Application.Dto;
 using AuraLearn.Application.Interfaces;
 using AuraLearn.Domain.Entities;
+using System.Text.Json;
 
 namespace AuraLearn.Application.Services;
 
@@ -37,7 +38,9 @@ public class LandingContentService(
     public async Task<LandingContentResult> UpdateAsync(
         LandingContentDto request, Guid adminUserId, CancellationToken ct)
     {
-        var validation = validator.Validate(WithBlanks(request));
+        var normalized = WithBlanks(request);
+
+        var validation = validator.Validate(normalized);
         if (!validation.IsValid)
         {
             return LandingContentResult.Invalid(validation.Errors
@@ -49,7 +52,22 @@ public class LandingContentService(
         }
 
         var now = DateTime.UtcNow;
-        var content = WithBlanks(request) with { UpdatedAt = now };
+
+        // La fecha de cada página legal la sella el servidor y solo avanza cuando
+        // ESA página cambia: guardar el hero no debe reescribir la fecha de los
+        // términos (un documento legal con fecha de hoy sin cambios reales es una
+        // afirmación falsa). El cliente nunca decide la fecha.
+        var previous = await repository.GetAsync(ct);
+        var baseline = previous is null
+            ? LandingContentJson.Defaults(DateTime.MinValue)
+            : WithBlanks(LandingContentJson.TryDeserialize(previous.Content)
+                ?? LandingContentJson.Defaults(DateTime.MinValue));
+
+        var content = normalized with
+        {
+            UpdatedAt = now,
+            Legal = StampLegal(normalized.Legal!, baseline.Legal, now),
+        };
 
         await repository.UpsertAsync(
             new LandingSettings
@@ -63,6 +81,29 @@ public class LandingContentService(
 
         return LandingContentResult.Ok(content);
     }
+
+    /// <summary>Conserva la fecha si la página no cambió; la avanza si cambió.</summary>
+    private static LandingLegalDto StampLegal(
+        LandingLegalDto legal, LandingLegalDto? baseline, DateTime now) =>
+        new(
+            StampPage(legal.Terms, baseline?.Terms, now),
+            StampPage(legal.Privacy, baseline?.Privacy, now));
+
+    private static LandingLegalPageDto StampPage(
+        LandingLegalPageDto page, LandingLegalPageDto? baseline, DateTime now)
+    {
+        var unchanged = baseline is not null && SamePageContent(page, baseline);
+        return page with { UpdatedAt = unchanged ? baseline!.UpdatedAt : now };
+    }
+
+    /// <summary>
+    /// Compara dos páginas ignorando <c>UpdatedAt</c> (que es justo lo que se
+    /// decide con el resultado). Se serializa con las mismas opciones que se
+    /// persiste, para que la comparación y el almacenamiento no puedan divergir.
+    /// </summary>
+    private static bool SamePageContent(LandingLegalPageDto a, LandingLegalPageDto b) =>
+        JsonSerializer.Serialize(a with { UpdatedAt = default }, LandingContentJson.Options)
+        == JsonSerializer.Serialize(b with { UpdatedAt = default }, LandingContentJson.Options);
 
     /// <summary>
     /// Rellena los campos añadidos después del primer guardado, para que un
@@ -83,7 +124,13 @@ public class LandingContentService(
         var chrome = NormalizeChrome(content.Chrome ?? defaults.Chrome);
         var hero = NormalizeHero(content.Hero ?? defaults.Hero, defaults.Hero);
 
-        return content with { Postular = postular, Chrome = chrome, Hero = hero };
+        // Páginas legales y ayuda: mismo criterio que Postular (precedente exacto).
+        // El texto vigente está en el seed, así que un documento guardado antes de
+        // que existieran estos nodos los hereda sin migración de datos.
+        var legal = content.Legal ?? defaults.Legal;
+        var help = content.Help ?? defaults.Help;
+
+        return content with { Postular = postular, Chrome = chrome, Hero = hero, Legal = legal, Help = help };
     }
 
     /// <summary>Resuelve <c>Hidden</c> a <c>false</c> en menú y columnas del pie.</summary>

@@ -182,3 +182,25 @@
   volumen de ramas es alto.
 - **Contexto:** 2026-12-12 — build de producción bloqueado (`dockerfile:289a0ee6dac7`);
   aplica solo al proyecto del API, `web/` no usa contenedores.
+
+## ERR-BE-017 — El `PUT` de una fila singleton responde 200 pero el `GET` siguiente devuelve el campo en `null`
+
+- **Mensaje observable:** al guardar las reglas de reserva, la petición lleva el valor
+  (`platformFeeCrc: 750`) y la respuesta lo devuelve, pero la recarga posterior
+  (`GET /api/booking-rules`) lo trae en `null`. Ningún error en consola ni en logs.
+- **Causa:** los repositorios de fila única (`BookingRulesRepository`, y el mismo patrón en
+  `SinpeAccountRepository` / `CatalogsRepository` / `LandingContentRepository`) hacen el
+  upsert copiando campo por campo sobre la entidad **rastreada** para evitar el conflicto de
+  tracking. Al añadir `platform_fee_crc`/`platform_fee_description` (0.45.0) la lista no se
+  actualizó: EF nunca marcó esas columnas como modificadas. El DTO de respuesta se construye
+  con el objeto **en memoria**, que sí tenía los valores → 200 con datos correctos y base de
+  datos intacta. Los tests del servicio no lo ven porque mockean `IBookingRulesRepository`.
+- **Solución:** `db.Entry(existing).CurrentValues.SetValues(rules)` en lugar de enumerar
+  propiedades: copia todas las escalares por nombre, así que un campo nuevo entra solo.
+  Regresión cubierta por `BookingRulesRepositoryTests` (Postgres real, `AURALEARN_TEST_POSTGRES`;
+  el CI usa `auralearn_ci`).
+- **Regla general:** un "upsert" que enumera campos es una lista que se desactualiza en
+  silencio. Si hay entidad rastreada, `SetValues`; si no, `ExecuteUpdate`/`SET` explícito.
+  Y todo campo nuevo de una fila singleton necesita su test de ida y vuelta contra EF real.
+- **Contexto:** 2026-12-13 — reportado como «primero va la info en el request y después
+  aparece con esos campos nulos».

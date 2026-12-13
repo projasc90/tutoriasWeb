@@ -19,6 +19,7 @@ namespace AuraLearn.Tests;
 /// apuntar a una base descartable).
 /// </summary>
 [Trait("Category", "RequiresPostgres")]
+[Collection("postgres-integration")]
 public class EfTransactionStrategyTests : IAsyncLifetime
 {
     private const string EnvVar = "AURALEARN_TEST_POSTGRES";

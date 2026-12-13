@@ -10,7 +10,39 @@ maxLines: 120
 > Máximo 5 entradas. La más reciente arriba con detalle; las anteriores en tabla
 > compacta.
 
-## Sprint actual — Cargo de servicio de la plataforma (0.45.0)
+## Sprint actual — Contenido legal editable y logout a la portada (0.46.0)
+
+**Periodo:** 2026-12-13 · plan `docs/plans/2026-12-13-contenido-editable/`
+
+### Qué motivó el cambio
+Tres peticiones: iconos de contacto en el CMS, que el logout lleve siempre a la portada, y que
+términos/privacidad/ayuda se administren desde el panel en lugar de vivir en el JSX.
+
+### Decisiones cerradas (no reabrir)
+- **Sin tabla nueva**: `legal.{terms,privacy}` y `help` son nodos del documento de landing
+  (mismo precedente que `postular`), con `WithBlanks` como compatibilidad hacia atrás.
+- **Fecha legal por página**: el servidor la sella y solo la avanza si el JSON de esa página
+  cambió; el cliente nunca la envía. Editar el hero no mueve la fecha de los términos.
+- **Logout sin pasar por `anonymous`**: `location.replace("/")` evita la carrera con las 10
+  guardas de rol que redirigen a `/login`. Las guardas se quedan (cubren sesión expirada).
+- **Una sección legal puede ser solo lista** (p. ej. «Qué datos tratamos»): se exige párrafo
+  **o** viñetas, no ambas.
+
+### Trampas encontradas
+- `dotnet run --no-build` sirve el binario viejo si solo se recompiló el proyecto de tests: el
+  `GET /api/landing` devolvía `legal: null` hasta recompilar la solución. Y un `next dev` ya
+  escuchando hace que el nuevo **no arranque**: el HTML sale del caché ISR viejo y la medición
+  miente. Antes de medir, comprobar los puertos.
+- **Fecha de solo-día en `00:00Z` retrocede un día** al formatearla en hora CR («5 de
+  diciembre»). Las fechas escritas a mano en el seed van a `06:00Z` (medianoche CR).
+- El `StringListField` no admitía `multiline`/`maxLength`: se extendió para párrafos legales.
+- `ItemList<T>` no sirve para listas de `string` (`Partial<string>` no es un `string`).
+
+### Siguiente
+Verificar el logout desde las otras dos rutas de rol y aplicar los iconos de contacto en la
+portada real.
+
+## Sprint anterior — Cargo de servicio de la plataforma (0.45.0)
 
 **Periodo:** 2026-12-12 · plan `docs/plans/2026-12-12-platform-service-fee/`
 
@@ -32,6 +64,9 @@ pago final** del estudiante. Ojo con el nombre: la **comisión %** que ya exist�
   cobra bien (`paymentInfo.amountCrc`), `booking_sheet.dart` aún muestra solo el precio.
 
 ### Trampas encontradas
+- **ERR-BE-017:** el upsert de fila única enumeraba campos y el `PUT` respondía 200 con
+  valores que nunca llegaron a la BD. `CurrentValues.SetValues` elimina la lista; cualquier
+  campo nuevo de una fila singleton necesita test de ida y vuelta contra EF real.
 - El scaffolder de EF vuelve a meter los **13 `UpdateData` de `tutors`** (drift ADR-012);
   se descartaron igual que en las dos migraciones anteriores.
 - El build web exige URL **no localhost**: validar con

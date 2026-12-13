@@ -274,6 +274,42 @@ export type LandingPostular = {
   perks: LandingPostularPerk[];
 };
 
+/** Viñeta «Etiqueta: texto» de una sección legal. */
+export type LandingLegalBullet = { label: string; text: string };
+
+/**
+ * Sección de una página legal. El número lo genera el render, así que reordenar
+ * o insertar secciones no obliga a renumerar los encabezados.
+ */
+export type LandingLegalSection = {
+  heading: string;
+  paragraphs: string[];
+  /** Lista con etiqueta en negrita; ausente o vacía = sin lista. */
+  bullets?: LandingLegalBullet[] | null;
+};
+
+/**
+ * Una página legal. `updatedAt` lo sella el servidor y solo cambia cuando el
+ * contenido de ESA página cambia (ISO UTC; "" si nunca se editó).
+ */
+export type LandingLegalPage = {
+  title: string;
+  sections: LandingLegalSection[];
+  updatedAt: string;
+};
+
+/** Las dos páginas legales: /terminos y /privacidad. */
+export type LandingLegal = { terms: LandingLegalPage; privacy: LandingLegalPage };
+
+/** Página /ayuda: introducción, preguntas y bloque de contacto. */
+export type LandingHelp = {
+  title: string;
+  intro: string;
+  items: LandingFaqItem[];
+  contactTitle: string;
+  contactDescription: string;
+};
+
 /** Documento completo servido por GET /api/landing. */
 export type LandingContent = {
   chrome: LandingChrome;
@@ -289,5 +325,7 @@ export type LandingContent = {
   faq: LandingFaq;
   finalCta: LandingFinalCta;
   postular: LandingPostular;
+  legal: LandingLegal;
+  help: LandingHelp;
   updatedAt: string;
 };

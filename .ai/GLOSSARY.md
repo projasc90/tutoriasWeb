@@ -27,6 +27,7 @@ maxLines: 100
 | **Comprobante SINPE** | Notificación/receipt de la transferencia; el backend valida su firma digital. |
 | **Comisión de plataforma** | Porcentaje (0-50 %, default 10) que se **retiene al tutor** al completar la sesión (`booking_rules.platform_commission_percent`). Vive en el ledger como diferencia entre `PriceCrc` y el neto acreditado; nunca se recalcula. |
 | **Cargo de servicio** | Monto **fijo en colones** que se **suma al total del estudiante** (`booking_rules.platform_fee_crc` + `platform_fee_description`). Es ingreso de la plataforma, no del tutor; se cobra **una vez por compra** y queda congelado en `reservations.platform_fee_crc`. Sin monto, ni la página de reserva ni el checkout lo muestran. |
+| **Página legal** | Texto de `/terminos` y `/privacidad`, editable por el Admin. Vive en `landing_settings` como `legal.terms` / `legal.privacy` (`title`, `sections[{heading, paragraphs, bullets}]`, `updatedAt`). El número de sección lo genera el render y la `updatedAt` la sella el servidor **solo cuando esa página cambia**. |
 | **Firma digital** | Validación criptográfica/administrativa del comprobante SINPE para acreditar el pago. |
 | **Slot** | Espacio horario reservable en la agenda del tutor; motor de reservas garantiza exclusividad. |
 | **Reserva** | Operación que bloquea un slot, valida pago y confirma la sesión. |

@@ -74,7 +74,7 @@ public static class LandingContentDefaults
             },
             {
               "label": "Centro de Ayuda",
-              "href": null
+              "href": "/ayuda"
             },
             {
               "label": "Estado del Sistema",
@@ -537,6 +537,184 @@ public static class LandingContentDefaults
         "text": "Verificación en ≤48 horas"
       }
     ]
+  },
+  "legal": {
+    "terms": {
+      "title": "Términos y Condiciones",
+      "updatedAt": "2026-12-06T06:00:00Z",
+      "sections": [
+        {
+          "heading": "Qué es TutHoras",
+          "paragraphs": [
+            "TutHoras es una plataforma costarricense que conecta a estudiantes de colegio y universidad con docentes verificados para impartir tutorías individuales en línea. TutHoras actúa como intermediario: la tutoría la presta el docente, no la plataforma."
+          ]
+        },
+        {
+          "heading": "Cuentas",
+          "paragraphs": [
+            "El acceso se realiza con una cuenta de Google. Al iniciar sesión por primera vez se crea automáticamente una cuenta de estudiante. Eres responsable de la actividad de tu cuenta y de mantener el acceso a tu correo seguro."
+          ]
+        },
+        {
+          "heading": "Reservas y horarios",
+          "paragraphs": [
+            "Al reservar, el horario queda bloqueado para ti durante la ventana de pago que define la plataforma. Si no presentas el comprobante dentro de esa ventana, la reserva expira y el horario vuelve a quedar disponible. Puedes reservar bloques de hasta cuatro horas consecutivas con el mismo docente, que se pagan en un solo comprobante."
+          ]
+        },
+        {
+          "heading": "Pagos por SINPE Móvil",
+          "paragraphs": [
+            "El único método de pago habilitado es SINPE Móvil. El pago se realiza a la cuenta que la plataforma indica al crear la reserva y se confirma manualmente tras la revisión del comprobante. TutHoras no almacena credenciales bancarias.",
+            "Un comprobante falso o que no corresponda al monto y la cuenta indicados puede provocar el rechazo de la reserva y la suspensión de la cuenta."
+          ]
+        },
+        {
+          "heading": "Cancelaciones y monedero",
+          "paragraphs": [
+            "Si el estudiante cancela con al menos el plazo de anticipación vigente (por defecto 12 horas antes del inicio), el monto se acredita al monedero de TutHoras para futuras reservas. Si cancela dentro de ese plazo, no procede el crédito, porque el docente ya reservó ese tiempo.",
+            "El saldo del monedero no es retirable en efectivo: solo se usa para reservar en la plataforma. Un pago realizado con saldo del monedero se confirma de inmediato."
+          ]
+        },
+        {
+          "heading": "Obligaciones del docente",
+          "paragraphs": [
+            "El docente debe acreditar su identidad, título y certificaciones, presentarse a las sesiones confirmadas y mantener información veraz en su perfil. La verificación la realiza el equipo de TutHoras y puede ser revocada si se detecta información falsa."
+          ]
+        },
+        {
+          "heading": "Conducta y reseñas",
+          "paragraphs": [
+            "Las reseñas solo pueden publicarse sobre sesiones efectivamente realizadas. No se permite contenido ofensivo, discriminatorio ni datos personales de terceros en las reseñas ni en los mensajes."
+          ]
+        },
+        {
+          "heading": "Limitación de responsabilidad",
+          "paragraphs": [
+            "TutHoras no garantiza resultados académicos. Su responsabilidad se limita al monto efectivamente pagado por la sesión afectada, en la medida que permita la legislación costarricense."
+          ]
+        },
+        {
+          "heading": "Cambios",
+          "paragraphs": [
+            "Podemos actualizar estos términos. La fecha de la última actualización aparece al inicio de esta página; el uso continuado de la plataforma implica su aceptación."
+          ]
+        },
+        {
+          "heading": "Contacto",
+          "paragraphs": [
+            "Para consultas sobre estos términos, visita la página de ayuda del sitio o escríbenos por el canal de soporte publicado en el pie de página."
+          ]
+        }
+      ]
+    },
+    "privacy": {
+      "title": "Política de Privacidad",
+      "updatedAt": "2026-12-06T06:00:00Z",
+      "sections": [
+        {
+          "heading": "Qué datos tratamos",
+          "paragraphs": [],
+          "bullets": [
+            {
+              "label": "Identidad",
+              "text": "nombre, correo y foto de perfil que obtenemos de tu cuenta de Google al iniciar sesión."
+            },
+            {
+              "label": "Contacto",
+              "text": "número de teléfono que indiques en el comprobante de pago."
+            },
+            {
+              "label": "Reservas y pagos",
+              "text": "sesiones, montos, comprobantes SINPE subidos y el historial de tu monedero."
+            },
+            {
+              "label": "Documentos del docente",
+              "text": "título, certificaciones e identificación, usados solo para verificación."
+            },
+            {
+              "label": "Uso técnico",
+              "text": "registros de acceso y errores, con un identificador de petición para diagnóstico."
+            }
+          ]
+        },
+        {
+          "heading": "Para qué los usamos",
+          "paragraphs": [
+            "Para operar la plataforma: crear y gestionar tu cuenta, procesar reservas y pagos, verificar tutores, habilitar el enlace de la videollamada, mostrarte tu historial y atender consultas. No vendemos tus datos."
+          ]
+        },
+        {
+          "heading": "Con quién los compartimos",
+          "paragraphs": [
+            "Solo con los proveedores necesarios para prestar el servicio: Google (inicio de sesión y videollamadas), el proveedor de base de datos y el de almacenamiento de archivos. El docente ve únicamente los datos necesarios para la sesión (por ejemplo, tu nombre y la materia reservada)."
+          ]
+        },
+        {
+          "heading": "Cuánto tiempo",
+          "paragraphs": [
+            "Conservamos los datos mientras tu cuenta esté activa. Los comprobantes de pago y el historial de reservas se conservan por el plazo necesario para atender reclamaciones y cumplir obligaciones contables."
+          ]
+        },
+        {
+          "heading": "Seguridad",
+          "paragraphs": [
+            "Las contraseñas no se almacenan: el acceso es con Google. Los archivos sensibles están en un almacenamiento privado y solo se descargan con autorización expresa. Los documentos de verificación solo los consulta el equipo de TutHoras."
+          ]
+        },
+        {
+          "heading": "Tus derechos",
+          "paragraphs": [
+            "Puedes solicitar acceso, corrección o eliminación de tus datos escribiendo al canal de contacto de la página de ayuda. Si tu cuenta se desactiva, tus datos dejan de ser visibles públicamente."
+          ]
+        },
+        {
+          "heading": "Cookies",
+          "paragraphs": [
+            "Usamos almacenamiento local del navegador para mantener tu sesión iniciada. No utilizamos cookies publicitarias ni de seguimiento de terceros."
+          ]
+        }
+      ]
+    }
+  },
+  "help": {
+    "title": "Ayuda y preguntas frecuentes",
+    "intro": "Lo esencial para reservar, pagar y resolver dudas sin tener que esperar respuesta.",
+    "items": [
+      {
+        "question": "¿Cómo reservo una tutoría?",
+        "answer": "Busca en el directorio, filtra por institución, valoración o disponibilidad, entra al perfil del docente y elige la materia y uno o varios horarios consecutivos. Después confirmas el pago con el comprobante SINPE."
+      },
+      {
+        "question": "¿Cómo pago?",
+        "answer": "El único método habilitado es SINPE Móvil. Al crear la reserva verás el número receptor y el monto exacto. Haz el SINPE, sube la imagen o PDF del comprobante y espera la confirmación del equipo."
+      },
+      {
+        "question": "¿Cuánto tiempo tengo para pagar?",
+        "answer": "La plataforma define una ventana de pago (por defecto 60 minutos). Si no subes el comprobante dentro de esa ventana, la reserva expira y el horario vuelve a quedar libre."
+      },
+      {
+        "question": "¿Qué pasa si necesito cancelar?",
+        "answer": "Si cancelas con la anticipación mínima vigente (por defecto 12 horas antes del inicio), el monto se acredita a tu monedero para futuras reservas. Si cancelas más tarde, no procede el crédito porque el docente ya reservó ese tiempo."
+      },
+      {
+        "question": "¿Puedo retirar el saldo de mi monedero?",
+        "answer": "No. El saldo del monedero solo sirve para reservar nuevas tutorías en TutHoras; no se puede convertir en efectivo."
+      },
+      {
+        "question": "¿Dónde veo el enlace de la videollamada?",
+        "answer": "En tu panel de reservas, cuando la sesión está confirmada. El enlace se habilita unos minutos antes del inicio y se abre en una pestaña nueva."
+      },
+      {
+        "question": "¿Cómo me convierto en tutor?",
+        "answer": "Entra a “Conviértete en tutor”, completa el formulario con tus datos y sube tu título, certificaciones e identificación. El equipo revisa la documentación antes de publicar tu perfil."
+      },
+      {
+        "question": "¿Cómo escribo a TutHoras?",
+        "answer": "Usa el canal de soporte publicado al pie del sitio. Si el problema es con una reserva concreta, incluye el número de confirmación."
+      }
+    ],
+    "contactTitle": "¿Sigue sin resolverse?",
+    "contactDescription": "Escríbenos con el número de confirmación de tu reserva. El canal de soporte vigente aparece en el pie de página."
   }
 }
 """;

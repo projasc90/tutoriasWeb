@@ -23,11 +23,24 @@ import {
 import type { LandingSection, LandingSectionKey } from "@/lib/types/landing";
 
 /** Entrada seleccionable del editor: sección de portada o bloque global. */
-export type ContentEntryKey = LandingSectionKey | "postular" | "chrome";
+export type ContentEntryKey =
+  | LandingSectionKey
+  | "postular"
+  | "terms"
+  | "privacy"
+  | "help"
+  | "chrome";
 
 /** Bloques globales: no son secciones de la portada, así que no se ordenan. */
-const GLOBAL_ENTRIES: { key: Extract<ContentEntryKey, "postular" | "chrome">; label: string; icon: string }[] = [
+const GLOBAL_ENTRIES: {
+  key: Extract<ContentEntryKey, "postular" | "terms" | "privacy" | "help" | "chrome">;
+  label: string;
+  icon: string;
+}[] = [
   { key: "postular", label: "Página Postular", icon: "person_add" },
+  { key: "terms", label: "Términos y condiciones", icon: "gavel" },
+  { key: "privacy", label: "Política de privacidad", icon: "shield" },
+  { key: "help", label: "Preguntas frecuentes", icon: "help" },
   { key: "chrome", label: "Menú y pie de página", icon: "view_quilt" },
 ];
 

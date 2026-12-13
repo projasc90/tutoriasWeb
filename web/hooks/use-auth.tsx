@@ -84,11 +84,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const logout = useCallback(() => {
     clearSession();
-    setState({ status: "anonymous" });
+
     // Cerrar también en Firebase: si no, el siguiente login reutilizaría la
     // sesión de Google sin pedir la cuenta (y el usuario cree que cerró sesión).
-    void signOutFromFirebase().catch(() => {
+    // El cierre remoto tiene tope: si el popup queda colgado, el usuario sale
+    // igual (el JWT local ya está borrado).
+    const firebaseSignOut = signOutFromFirebase().catch(() => {
       // Sin sesión de Firebase no hay nada que cerrar; el JWT local ya se limpió.
+    });
+    const withTimeout = Promise.race([
+      firebaseSignOut,
+      new Promise<void>((resolve) => setTimeout(resolve, 1200)),
+    ]);
+
+    // Navegación dura a la portada, SIEMPRE y para cualquier rol.
+    //
+    // No se hace `setState({ status: "anonymous" })` a propósito: ese estado
+    // activa las guardas de /panel, /admin/*, /tutor/* y /estudiante/*, que
+    // hacen `router.replace("/login")` y ganarían la carrera contra este
+    // redirect. Con `location.replace` no hay carrera y además el botón
+    // «atrás» no devuelve a la página autenticada. Las guardas siguen intactas
+    // para el caso real que cubren: sesión expirada o cuenta desactivada.
+    void withTimeout.then(() => {
+      window.location.replace("/");
     });
   }, []);
 

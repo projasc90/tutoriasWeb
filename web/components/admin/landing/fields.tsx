@@ -72,17 +72,25 @@ export function StringListField({
   onChange,
   max,
   placeholder,
+  multiline = false,
+  maxLength,
 }: {
   label: string;
   values: string[];
   onChange: (values: string[]) => void;
   max: number;
   placeholder?: string;
+  /** Cada elemento es un párrafo (textarea) en vez de una etiqueta corta. */
+  multiline?: boolean;
+  maxLength?: number;
 }) {
   const update = (index: number, value: string) =>
     onChange(values.map((v, i) => (i === index ? value : v)));
 
   const remove = (index: number) => onChange(values.filter((_, i) => i !== index));
+
+  const inputClasses =
+    "flex-1 rounded-lg border border-outline bg-surface-container-lowest px-3 py-1.5 text-body-md text-on-surface focus-visible:ring-2 focus-visible:ring-primary focus:outline-none";
 
   return (
     <div className="flex flex-col gap-2">
@@ -91,32 +99,47 @@ export function StringListField({
         <span className="font-normal text-on-surface-variant">({values.length}/{max})</span>
       </span>
       {values.map((value, index) => (
-        <div key={index} className="flex items-center gap-2">
-          <input
-            type="text"
-            value={value}
-            onChange={(e) => update(index, e.target.value)}
-            placeholder={placeholder}
-            aria-label={`${label} ${index + 1}`}
-            className="flex-1 rounded-lg border border-outline bg-surface-container-lowest px-3 py-1.5 text-body-md text-on-surface focus-visible:ring-2 focus-visible:ring-primary focus:outline-none"
-          />
-          <IconButton
-            icon="arrow_upward"
-            label={`Subir ${label} ${index + 1}`}
-            disabled={index === 0}
-            onClick={() => onChange(swap(values, index, index - 1))}
-          />
-          <IconButton
-            icon="arrow_downward"
-            label={`Bajar ${label} ${index + 1}`}
-            disabled={index === values.length - 1}
-            onClick={() => onChange(swap(values, index, index + 1))}
-          />
-          <IconButton
-            icon="delete"
-            label={`Quitar ${label} ${index + 1}`}
-            onClick={() => remove(index)}
-          />
+        <div key={index} className={multiline ? "flex items-start gap-2" : "flex items-center gap-2"}>
+          {multiline ? (
+            <textarea
+              value={value}
+              onChange={(e) => update(index, e.target.value)}
+              maxLength={maxLength}
+              placeholder={placeholder}
+              rows={3}
+              aria-label={`${label} ${index + 1}`}
+              className={`${inputClasses} resize-y`}
+            />
+          ) : (
+            <input
+              type="text"
+              value={value}
+              onChange={(e) => update(index, e.target.value)}
+              maxLength={maxLength}
+              placeholder={placeholder}
+              aria-label={`${label} ${index + 1}`}
+              className={inputClasses}
+            />
+          )}
+          <div className="flex shrink-0 flex-col gap-1">
+            <IconButton
+              icon="arrow_upward"
+              label={`Subir ${label} ${index + 1}`}
+              disabled={index === 0}
+              onClick={() => onChange(swap(values, index, index - 1))}
+            />
+            <IconButton
+              icon="arrow_downward"
+              label={`Bajar ${label} ${index + 1}`}
+              disabled={index === values.length - 1}
+              onClick={() => onChange(swap(values, index, index + 1))}
+            />
+            <IconButton
+              icon="delete"
+              label={`Quitar ${label} ${index + 1}`}
+              onClick={() => remove(index)}
+            />
+          </div>
         </div>
       ))}
       {values.length < max ? (

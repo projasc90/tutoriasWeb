@@ -28,12 +28,11 @@ public class SinpeAccountRepository(AuraLearnDbContext db) : ISinpeAccountReposi
         }
         else
         {
-            // Copia sobre la entidad tracked para evitar conflicto de tracking
-            existing.ReceptorPhone = account.ReceptorPhone;
-            existing.ReceptorName = account.ReceptorName;
-            existing.PaymentReason = account.PaymentReason;
-            existing.UpdatedAt = account.UpdatedAt;
-            existing.UpdatedByUserId = account.UpdatedByUserId;
+            // Copia sobre la entidad tracked para evitar conflicto de tracking.
+            // `SetValues` copia todas las escalares por nombre: enumerar campos a
+            // mano hizo que un campo nuevo (platform_fee_crc) se guardara en memoria
+            // pero nunca en BD (ERR-BE-017).
+            db.Entry(existing).CurrentValues.SetValues(account);
         }
 
         await db.SaveChangesAsync(ct);

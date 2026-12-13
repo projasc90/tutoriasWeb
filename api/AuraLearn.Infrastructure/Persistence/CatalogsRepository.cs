@@ -29,9 +29,9 @@ public class CatalogsRepository(AuraLearnDbContext db) : ICatalogsRepository
         else
         {
             // Copia sobre la entidad tracked para evitar conflicto de tracking.
-            existing.Content = catalogs.Content;
-            existing.UpdatedAt = catalogs.UpdatedAt;
-            existing.UpdatedByUserId = catalogs.UpdatedByUserId;
+            // `SetValues` copia todas las escalares por nombre (ERR-BE-017: enumerar
+            // campos a mano descarta en silencio los que se añadan después).
+            db.Entry(existing).CurrentValues.SetValues(catalogs);
         }
 
         await db.SaveChangesAsync(ct);

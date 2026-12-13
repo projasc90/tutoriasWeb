@@ -28,10 +28,10 @@ public class LandingContentRepository(AuraLearnDbContext db) : ILandingContentRe
         }
         else
         {
-            // Copia sobre la entidad tracked para evitar conflicto de tracking
-            existing.Content = settings.Content;
-            existing.UpdatedAt = settings.UpdatedAt;
-            existing.UpdatedByUserId = settings.UpdatedByUserId;
+            // Copia sobre la entidad tracked para evitar conflicto de tracking.
+            // `SetValues` copia todas las escalares por nombre (ERR-BE-017: enumerar
+            // campos a mano descarta en silencio los que se añadan después).
+            db.Entry(existing).CurrentValues.SetValues(settings);
         }
 
         await db.SaveChangesAsync(ct);

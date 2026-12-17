@@ -47,6 +47,7 @@ export function normalizeLandingContent(content: LandingContent): LandingContent
                 imagePath: showcase.imagePath ?? null,
                 showLiveLabel: showcase.showLiveLabel ?? true,
                 showSessionCard: showcase.showSessionCard ?? true,
+                showRating: showcase.showRating ?? true,
               }
             : content.hero.showcase,
         }

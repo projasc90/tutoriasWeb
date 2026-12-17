@@ -28,11 +28,14 @@ export const LEVELS = [
 export const AVAILABILITIES = ["Cualquiera", "Hoy", "Esta semana", "Fines de semana"];
 export const RATINGS = ["Cualquiera", "4.5+", "4.0+", "3.5+"];
 
+/** Piso de la tarifa por hora del tutor (CRC); espejo de `CatalogsJson.PriceMinFloorCrc`. */
+export const MIN_PRICE_CRC = 7000;
+
 export const DEFAULT_FILTERS: FilterState = {
   query: "",
   institution: ALL_INSTITUTIONS,
   availability: "Cualquiera",
   minRating: "Cualquiera",
-  priceMin: 0,
+  priceMin: MIN_PRICE_CRC,
   priceMax: 25000,
 };

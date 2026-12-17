@@ -10,8 +10,9 @@ import { TutorCta } from "@/components/landing/tutor-cta";
 import { Faq } from "@/components/landing/faq";
 import { FinalCta } from "@/components/landing/final-cta";
 import { SiteFooter } from "@/components/landing/footer";
-import { getLandingContent } from "@/lib/landing/server";
+import { getLandingContent, getPlatformRating } from "@/lib/landing/server";
 import type { LandingContent, LandingSectionKey } from "@/lib/types/landing";
+import type { PlatformRatingStats } from "@/lib/types/review";
 import type { JSX } from "react";
 
 /**
@@ -19,9 +20,15 @@ import type { JSX } from "react";
  * visibilidad de secciones) sale de `landing_settings` vía GET /api/landing con
  * una ventana de revalidación de 60 s; si el API no responde se renderiza el
  * documento por defecto, así que la página nunca queda vacía.
+ *
+ * La calificación del hero no vive en el documento: es el agregado real de
+ * reseñas (GET /api/landing/rating) y el Admin solo decide si se muestra.
  */
 export default async function Home() {
-  const content = await getLandingContent();
+  const [content, rating] = await Promise.all([
+    getLandingContent(),
+    getPlatformRating(),
+  ]);
 
   return (
     <>
@@ -29,7 +36,7 @@ export default async function Home() {
       <main className="flex flex-1 flex-col">
         {content.sections
           .filter((section) => section.enabled)
-          .map((section) => renderSection(section.key, content))}
+          .map((section) => renderSection(section.key, content, rating))}
       </main>
       <SiteFooter footer={content.chrome.footer} />
     </>
@@ -37,10 +44,14 @@ export default async function Home() {
 }
 
 /** Mapa clave de sección → componente. El orden lo decide `content.sections`. */
-function renderSection(key: LandingSectionKey, content: LandingContent): JSX.Element | null {
+function renderSection(
+  key: LandingSectionKey,
+  content: LandingContent,
+  rating: PlatformRatingStats | null,
+): JSX.Element | null {
   switch (key) {
     case "hero":
-      return <Hero key={key} hero={content.hero} />;
+      return <Hero key={key} hero={content.hero} rating={rating} />;
     case "trust":
       return <TrustStrip key={key} trust={content.trustStrip} />;
     case "rigor":

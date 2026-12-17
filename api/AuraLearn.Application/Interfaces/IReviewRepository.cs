@@ -23,4 +23,10 @@ public interface IReviewRepository
 
     /// <summary>Promedio y conteo reales de un tutor (fuente del rating denormalizado).</summary>
     Task<(decimal Average, int Count)> GetStatsAsync(Guid tutorId, CancellationToken ct);
+
+    /// <summary>
+    /// Promedio y conteo de <b>todas</b> las reseñas de la plataforma. Alimenta el
+    /// badge de calificación de la portada: cada reseña pesa igual, no cada tutor.
+    /// </summary>
+    Task<(decimal Average, int Count)> GetPlatformStatsAsync(CancellationToken ct);
 }

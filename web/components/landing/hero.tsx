@@ -2,13 +2,21 @@ import { MaterialIcon } from "@/components/material-icon";
 import { HeroSearchCard } from "@/components/landing/hero-search-card";
 import { API_URL } from "@/lib/env";
 import type { LandingHero } from "@/lib/types/landing";
+import type { PlatformRatingStats } from "@/lib/types/review";
 
 /**
  * Hero de la portada. Todo el copy (titular, buscador y tarjetas flotantes)
  * llega por props desde `landing_settings`; antes vivía en constantes de este
- * archivo.
+ * archivo. La calificación del badge es la única excepción: es un agregado real
+ * de reseñas que el servidor pasa por props (`null` = API sin datos).
  */
-export function Hero({ hero }: { hero: LandingHero }) {
+export function Hero({
+  hero,
+  rating,
+}: {
+  hero: LandingHero;
+  rating: PlatformRatingStats | null;
+}) {
   const { search, showcase } = hero;
 
   return (
@@ -49,7 +57,7 @@ export function Hero({ hero }: { hero: LandingHero }) {
             </div>
           </div>
           <div className="lg:col-span-5 relative">
-            <HeroShowcase showcase={showcase} />
+            <HeroShowcase showcase={showcase} rating={rating} />
           </div>
         </div>
       </div>
@@ -57,10 +65,20 @@ export function Hero({ hero }: { hero: LandingHero }) {
   );
 }
 
-function HeroShowcase({ showcase }: { showcase: LandingHero["showcase"] }) {
+function HeroShowcase({
+  showcase,
+  rating,
+}: {
+  showcase: LandingHero["showcase"];
+  rating: PlatformRatingStats | null;
+}) {
   const showLiveLabel = showcase.showLiveLabel ?? true;
   const showSessionCard = showcase.showSessionCard ?? true;
+  const showRating = showcase.showRating ?? true;
   const imagePath = showcase.imagePath ?? null;
+
+  // Sin reseñas reales no se muestra nada: nunca una calificación inventada.
+  const visibleRating = showRating && rating && rating.count > 0 ? rating : null;
 
   // Ruta del storage → endpoint público del API (versionado por la propia ruta
   // para que reemplazar la imagen invalide la caché); URL absoluta → tal cual.
@@ -120,19 +138,22 @@ function HeroShowcase({ showcase }: { showcase: LandingHero["showcase"] }) {
           </span>
         ) : null}
       </div>
-      <div className="absolute -top-4 -right-4 sm:-right-6 flex animate-bounce items-center gap-2.5 rounded-full bg-surface-container-lowest px-4 py-2 shadow-elev-pill [animation-duration:4s]">
-        <div className="grid h-7 w-7 place-items-center rounded-full bg-tertiary-fixed">
-          <MaterialIcon name="star" filled className="text-tertiary text-[18px]" />
+      {visibleRating ? (
+        <div className="absolute -top-4 -right-4 sm:-right-6 flex animate-bounce items-center gap-2.5 rounded-full bg-surface-container-lowest px-4 py-2 shadow-elev-pill [animation-duration:4s]">
+          <div className="grid h-7 w-7 place-items-center rounded-full bg-tertiary-fixed">
+            <MaterialIcon name="star" filled className="text-tertiary text-[18px]" />
+          </div>
+          <div className="pr-1 leading-tight">
+            <span className="block text-title-md font-bold text-on-surface">
+              {visibleRating.average.toFixed(2)} / 5.0
+            </span>
+            <span className="block text-label-sm text-on-surface-variant">
+              {visibleRating.count.toLocaleString("es-CR")}{" "}
+              {visibleRating.count === 1 ? "evaluación" : "evaluaciones"}
+            </span>
+          </div>
         </div>
-        <div className="pr-1 leading-tight">
-          <span className="block text-title-md font-bold text-on-surface">
-            {showcase.ratingValue}
-          </span>
-          <span className="block text-label-sm text-on-surface-variant">
-            {showcase.ratingCaption}
-          </span>
-        </div>
-      </div>
+      ) : null}
       <div className="absolute top-1/3 -left-6 hidden rounded-xl bg-surface-container-lowest p-3 shadow-elev-pill sm:flex items-center gap-3">
         <div className="grid h-9 w-9 place-items-center rounded-lg bg-surface-container-low text-primary">
           <MaterialIcon name="bolt" className="text-[22px]" />

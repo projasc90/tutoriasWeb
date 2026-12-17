@@ -48,7 +48,7 @@ export function StepSubjects({
   const validate = (): boolean => {
     const next: typeof errors = {};
     if (subjects.length === 0) next.subjects = "Agrega al menos una materia.";
-    if (!priceNumber || priceNumber < 1000) next.price = "Ingresa una tarifa válida (mínimo ₡1.000).";
+    if (!priceNumber || priceNumber < 7000) next.price = "Ingresa una tarifa válida (mínimo ₡7.000).";
     if (priceNumber > 50000) next.price = "La tarifa máxima es ₡50.000 por hora.";
     setErrors(next);
     return Object.keys(next).length === 0;
@@ -155,7 +155,7 @@ export function StepSubjects({
         label="Tarifa por hora (₡ CRC)"
         htmlFor="price"
         error={errors.price}
-        hint="Entre ₡1.000 y ₡50.000. Se muestra a los estudiantes en colones."
+        hint="Entre ₡7.000 y ₡50.000. Se muestra a los estudiantes en colones."
       >
         <div className="relative flex items-center">
           <span className="pointer-events-none absolute left-3.5 text-sm font-semibold text-on-surface-variant">

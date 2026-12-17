@@ -23,6 +23,7 @@ import type {
   UpdateReviewPayload,
 } from "@/lib/types/review";
 import type { LandingContent } from "@/lib/types/landing";
+import type { MyProfile, UpdateMyProfilePayload } from "@/lib/types/user-profile";
 import { normalizeLandingContent } from "@/lib/landing/defaults";
 
 // ── Contratos (espejo de los DTOs del backend) ─────────────────────
@@ -34,6 +35,8 @@ export type Tutor = {
   /** Especialización o énfasis del título (opcional). */
   specialization: string | null;
   institution: string;
+  /** Todos los centros educativos del tutor (`institution` es el primero). */
+  institutions?: string[];
   rating: number;
   reviews: number;
   subjects: string[];
@@ -159,7 +162,8 @@ export type AdminPayment = {
   priceCrc: number;
   /** Comisión fija de servicio incluida en el comprobante (0 = sin cargo). */
   platformFeeCrc: number;
-  confirmationNumber: string;
+  /** Número de referencia del comprobante (null si el estudiante no lo escribió). */
+  confirmationNumber: string | null;
   comprobanteAmountCrc: number | null;
   comprobantePhone: string | null;
   submittedAt: string;
@@ -330,16 +334,12 @@ export type AuthResponse = {
   token: string;
   /** Foto del proveedor externo (Google). Opcional: sesiones antiguas no la traen. */
   photoUrl?: string | null;
+  /** Teléfono de contacto opcional. Opcional: sesiones antiguas no lo traen. */
+  phone?: string | null;
 };
 
 /** Datos de /api/auth/me (se leen de la base, no de los claims del JWT). */
-export type MeResponse = {
-  id: string;
-  email: string;
-  role: string;
-  fullName: string;
-  photoUrl: string | null;
-};
+export type MeResponse = MyProfile;
 
 /** POST /api/auth/register — crea la cuenta (rol Estudiante) y devuelve el JWT. */
 export async function registerUser(payload: RegisterPayload): Promise<ApiResult<AuthResponse>> {
@@ -497,6 +497,51 @@ export async function fetchMe(token: string): Promise<ApiResult<MeResponse>> {
   }
 }
 
+/**
+ * PATCH /api/auth/me — edita el nombre visible y el teléfono opcional del
+ * usuario autenticado. Devuelve el perfil canónico tras la escritura.
+ */
+export async function updateMyProfile(
+  token: string,
+  payload: UpdateMyProfilePayload,
+): Promise<ApiResult<MyProfile>> {
+  try {
+    const res = await fetch(`${BASE_URL}/api/auth/me`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({
+        fullName: payload.fullName ?? null,
+        phone: payload.phone ?? null,
+      }),
+    });
+
+    if (res.status === 401) {
+      return { ok: false, error: "Tu sesión expiró. Vuelve a iniciar sesión." };
+    }
+    if (res.status === 422) {
+      const body = (await res.json().catch(() => null)) as { error?: string } | null;
+      switch (body?.error) {
+        case "PROFILE_FULL_NAME_INVALID":
+          return { ok: false, error: "El nombre debe tener entre 3 y 200 caracteres." };
+        case "PROFILE_PHONE_INVALID":
+          return { ok: false, error: "El teléfono debe tener 8 dígitos (por ejemplo 8888-1234)." };
+        case "PROFILE_UPDATE_EMPTY":
+          return { ok: false, error: "No hay cambios que guardar." };
+        default:
+          return { ok: false, error: "No se pudo guardar tu perfil." };
+      }
+    }
+    if (!res.ok) {
+      return { ok: false, error: "No se pudo guardar tu perfil." };
+    }
+
+    const data = (await res.json()) as MyProfile;
+    return { ok: true, data };
+  } catch {
+    return { ok: false, error: "No se pudo conectar con el servidor" };
+  }
+}
+
 // ── Cola admin de postulaciones (espejo de AdminTutorApplicationsController) ──
 
 /** Postulación pendiente visible para el administrador. */
@@ -507,6 +552,7 @@ export type AdminTutorApplication = {
   credentials: string;
   specialization: string | null;
   institution: string;
+  institutions?: string[];
   bio: string;
   subjects: string[];
   priceCrc: number;
@@ -694,6 +740,7 @@ export type AdminTutor = {
   credentials: string;
   specialization: string | null;
   institution: string;
+  institutions?: string[];
   subjects: string[];
   priceCrc: number;
   priceUsd: number;
@@ -758,6 +805,8 @@ export type AdminTutorUpdatePayload = {
   credentials?: string;
   specialization?: string;
   institution?: string;
+  /** Si viene, tiene prioridad sobre `institution`. */
+  institutions?: string[];
   priceCrc?: number;
   bio?: string;
   subjects?: string[];
@@ -779,6 +828,7 @@ export async function updateAdminTutor(
         credentials: payload.credentials ?? null,
         specialization: payload.specialization ?? null,
         institution: payload.institution ?? null,
+        institutions: payload.institutions ?? null,
         priceCrc: payload.priceCrc ?? null,
         bio: payload.bio ?? null,
         subjects: payload.subjects ?? null,
@@ -1566,7 +1616,8 @@ export type CreateReservationPayload = {
   subject?: string;
 };
 export type SubmitComprobantePayload = {
-  confirmationNumber: string;
+  /** Número de referencia (opcional): vacío o null equivale a «sin número». */
+  confirmationNumber: string | null;
   amountCrc: number;
   phone?: string | null;
   /** Archivo del comprobante (obligatorio): se sube antes con `uploadComprobante`. */

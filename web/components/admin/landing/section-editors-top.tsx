@@ -201,6 +201,12 @@ export function HeroEditor({
           checked={hero.showcase.showSessionCard ?? true}
           onChange={(showSessionCard) => setShowcase({ showSessionCard })}
         />
+        <ToggleField
+          label="Calificación real"
+          description="Muestra la media de estrellas de todas las reseñas y cuántas hay. El valor se calcula solo; si aún no hay reseñas, el badge no aparece."
+          checked={hero.showcase.showRating ?? true}
+          onChange={(showRating) => setShowcase({ showRating })}
+        />
       </EditorCard>
 
       <EditorCard
@@ -230,8 +236,6 @@ export function HeroEditor({
           <TextField label="Sesión: título" value={hero.showcase.sessionTitle} maxLength={120} onChange={(sessionTitle) => setShowcase({ sessionTitle })} />
           <TextField label="Sesión: iniciales" value={hero.showcase.sessionInitials} maxLength={4} onChange={(sessionInitials) => setShowcase({ sessionInitials })} />
           <TextField label="Sesión: etiqueta en vivo" value={hero.showcase.liveLabel} maxLength={120} onChange={(liveLabel) => setShowcase({ liveLabel })} />
-          <TextField label="Calificación" value={hero.showcase.ratingValue} maxLength={120} onChange={(ratingValue) => setShowcase({ ratingValue })} />
-          <TextField label="Nota de la calificación" value={hero.showcase.ratingCaption} maxLength={120} onChange={(ratingCaption) => setShowcase({ ratingCaption })} />
           <TextField label="Tarjeta rápida: título" value={hero.showcase.instantTitle} maxLength={120} onChange={(instantTitle) => setShowcase({ instantTitle })} />
           <TextField label="Tarjeta rápida: subtítulo" value={hero.showcase.instantSubtitle} maxLength={120} onChange={(instantSubtitle) => setShowcase({ instantSubtitle })} />
         </div>

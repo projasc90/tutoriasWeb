@@ -370,27 +370,36 @@ public class ReservationService(
             ? groupSessions.Sum(r => r.PriceCrc + r.PlatformFeeCrc)
             : reservation.PriceCrc + reservation.PlatformFeeCrc;
 
+        // El número de referencia es opcional (la evidencia es el archivo): vacío
+        // o solo espacios equivale a «sin número» y no participa en la idempotencia.
+        var confirmationNumber = string.IsNullOrWhiteSpace(request.ConfirmationNumber)
+            ? null
+            : request.ConfirmationNumber.Trim();
+
         // ¿Comprobante ya usado en otro pago? (idempotencia del nº de confirmación)
         //
         // Ojo con los bloques: el nº se escribe en TODAS las reservas del grupo, así
         // que al reenviar solo cambia el id encontrado, no el pago. Se considera
         // «el mismo pago» únicamente cuando **ambos** comparten un `booking_group_id`
         // no nulo e igual: dos reservas sueltas (group = null) son pagos distintos.
-        var existingByConf = await reservations.GetByConfirmationNumberAsync(request.ConfirmationNumber, ct);
-        if (existingByConf is not null && existingByConf.Id != reservationId)
+        if (confirmationNumber is not null)
         {
-            var sameGroup = reservation.BookingGroupId is { } mine
-                          && existingByConf.BookingGroupId == mine;
+            var existingByConf = await reservations.GetByConfirmationNumberAsync(confirmationNumber, ct);
+            if (existingByConf is not null && existingByConf.Id != reservationId)
+            {
+                var sameGroup = reservation.BookingGroupId is { } mine
+                              && existingByConf.BookingGroupId == mine;
 
-            if (!sameGroup)
-                return ReservationResult<ReservationDto>.Conflict();
+                if (!sameGroup)
+                    return ReservationResult<ReservationDto>.Conflict();
+            }
         }
 
         // Validación automática del comprobante
         var slot = await slots.GetByIdAsync(reservation.SlotId, ct);
         var account = await ResolveSinpeAsync(ct);
         var dto = new SinpeComprobanteDto(
-            ConfirmationNumber: request.ConfirmationNumber,
+            ConfirmationNumber: confirmationNumber,
             AmountCrc: request.AmountCrc,
             ReceptorPhone: account.Phone,
             ReservationPhone: account.Phone,
@@ -435,7 +444,7 @@ public class ReservationService(
             {
                 foreach (var r in g)
                 {
-                    r.ConfirmationNumber = request.ConfirmationNumber;
+                    r.ConfirmationNumber = confirmationNumber;
                     r.ComprobanteAmountCrc = request.AmountCrc;
                     r.ComprobantePhone = request.Phone;
                     r.ComprobanteSubmittedAt = DateTime.UtcNow;
@@ -457,7 +466,7 @@ public class ReservationService(
                     slot?.EndAt ?? DateTime.MinValue));
         }
 
-        reservation.ConfirmationNumber = request.ConfirmationNumber;
+        reservation.ConfirmationNumber = confirmationNumber;
         reservation.ComprobanteAmountCrc = request.AmountCrc;
         reservation.ComprobantePhone = request.Phone;
         reservation.ComprobanteSubmittedAt = DateTime.UtcNow;

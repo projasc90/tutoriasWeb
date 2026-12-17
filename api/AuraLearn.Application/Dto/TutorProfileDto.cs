@@ -37,6 +37,12 @@ public record TutorProfileResponse(
     /// perfiles creados antes de existir el campo.
     /// </summary>
     public string? Phone { get; init; }
+
+    /// <summary>
+    /// Todos los centros educativos del tutor. <c>Institution</c> (primer elemento)
+    /// se mantiene por compatibilidad con clientes existentes.
+    /// </summary>
+    public IReadOnlyList<string> Institutions { get; init; } = [];
 }
 
 /// <summary>
@@ -46,12 +52,17 @@ public record TutorProfileResponse(
 public record UpdateTutorProfileRequest(
     string Credentials,
     string? Specialization,
-    string Institution,
+    string? Institution,
     string Bio,
     IReadOnlyList<string> Subjects,
     int PriceCrc,
     int PriceUsd)
 {
+    /// <summary>
+    /// Centros educativos (1-5). Si llega, tiene prioridad sobre <c>Institution</c>
+    /// (campo heredado de un solo valor).
+    /// </summary>
+    public IReadOnlyList<string>? Institutions { get; init; }
     /// <summary>Título del bloque de metodología (≤120). Null = título por defecto.</summary>
     public string? ApproachTitle { get; init; }
 

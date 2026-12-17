@@ -102,8 +102,8 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
       setState(() => _error = 'Agrega al menos una materia.');
       return;
     }
-    if (_priceValue < 1000 || _priceValue > 500000) {
-      setState(() => _error = 'La tarifa debe estar entre ₡1 000 y ₡500 000.');
+    if (_priceValue < 7000 || _priceValue > 500000) {
+      setState(() => _error = 'La tarifa debe estar entre ₡7 000 y ₡500 000.');
       return;
     }
 

@@ -21,7 +21,13 @@ public class CatalogsService(ICatalogsRepository repository)
         if (row is null)
             return CatalogsJson.Defaults(DefaultUpdatedAt);
 
-        return CatalogsJson.TryDeserialize(row.Content)
-               ?? CatalogsJson.Defaults(DefaultUpdatedAt);
+        var stored = CatalogsJson.TryDeserialize(row.Content)
+                     ?? CatalogsJson.Defaults(DefaultUpdatedAt);
+
+        // El piso de precio subió a ₡7.000 (2026-12-16). Una fila guardada antes
+        // puede traer el viejo 0: se eleva al piso para no seguir filtrando desde 0.
+        return stored.PriceMinCrc >= CatalogsJson.PriceMinFloorCrc
+            ? stored
+            : stored with { PriceMinCrc = CatalogsJson.PriceMinFloorCrc };
     }
 }

@@ -11,6 +11,8 @@ export type TutorApplicationPayload = {
   /** Especialización o énfasis del título (opcional). */
   specialization: string | null;
   institution: string;
+  /** Centros educativos (1-5). `institution` se envía como primero por compatibilidad. */
+  institutions: string[];
   bio: string;
   subjects: string[];
   priceCrc: number;

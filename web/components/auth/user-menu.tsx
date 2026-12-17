@@ -47,6 +47,7 @@ const TUTOR_ITEMS: PanelItem[] = [
 const STUDENT_ITEMS: PanelItem[] = [
   { label: "Mis reservas", href: "/estudiante/reservas", icon: "event_available" },
   { label: "Mi monedero", href: "/estudiante/monedero", icon: "account_balance_wallet" },
+  { label: "Mi perfil", href: "/estudiante/perfil", icon: "person" },
 ];
 
 /**

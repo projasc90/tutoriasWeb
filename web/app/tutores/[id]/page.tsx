@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { TutorDetailView } from "@/components/tutor/tutor-detail-view";
 import { fetchTutor } from "@/lib/api";
+import { formatInstitutions } from "@/lib/institutions";
 
 /**
  * Perfil público de un tutor.
@@ -26,7 +27,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
   const tutor = result.data;
   const subjects = tutor.subjects.slice(0, 4).join(", ");
-  const description = `${tutor.name} — ${tutor.credentials}, ${tutor.institution}. Tutorías de ${subjects} a ₡${tutor.priceCrc.toLocaleString("es-CR")}/hora.`;
+  const description = `${tutor.name} — ${tutor.credentials}, ${formatInstitutions(tutor) || tutor.institution}. Tutorías de ${subjects} a ₡${tutor.priceCrc.toLocaleString("es-CR")}/hora.`;
 
   return {
     title: `${tutor.name} — ${tutor.credentials}`,

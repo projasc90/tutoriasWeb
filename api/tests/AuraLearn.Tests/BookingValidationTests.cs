@@ -57,7 +57,7 @@ public class BookingValidationTests
             UserId = TutorUserId,
             Name = "M.Sc. Tutor",
             Credentials = "M.Sc.",
-            Institution = "UCR",
+            Institutions = ["UCR"],
             Bio = "Bio de prueba suficientemente larga.",
             Subjects = (subjects ?? ["Cálculo I"]).ToList(),
             PriceCrc = 14500,
@@ -284,6 +284,35 @@ public class BookingValidationTests
         Assert.Equal("image/png", reservation.ComprobanteContentType);
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task Comprobante_sin_numero_de_referencia_se_acepta_y_no_consulta_unicidad(string? conf)
+    {
+        var studentId = Guid.NewGuid();
+        var slot = MakeSlot(Base);
+        var reservation = PendingReservation(studentId, slot.Id);
+
+        _reservations.GetByIdAsync(reservation.Id, Arg.Any<CancellationToken>()).Returns(reservation);
+        _slots.GetByIdAsync(slot.Id, Arg.Any<CancellationToken>()).Returns(slot);
+        _storage.GetInfoAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(new StoredFileInfo(1024, "image/png"));
+
+        var result = await _sut.SubmitComprobanteAsync(
+            reservation.Id,
+            new SubmitComprobanteRequest(
+                conf, 14500, "88880000",
+                new ComprobanteAttachmentRequest(
+                    $"{studentId:N}/comprobante/sinnumero.png", "sinnumero.png", "image/png", 1024)),
+            default);
+
+        Assert.True(result.IsFound);
+        Assert.Null(reservation.ConfirmationNumber);
+        await _reservations.DidNotReceive()
+            .GetByConfirmationNumberAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
     [Fact]
     public async Task Comprobante_con_el_total_incluyendo_el_cargo_fijo_se_acepta()
     {
@@ -396,7 +425,7 @@ public class BookingGroupProofRegressionTests
         UserId = Guid.NewGuid(),
         Name = "M.Sc. Tutor",
         Credentials = "M.Sc.",
-        Institution = "UCR",
+        Institutions = ["UCR"],
         Bio = "Bio de prueba suficientemente larga.",
         Subjects = ["Cálculo I"],
         PriceCrc = 14500,

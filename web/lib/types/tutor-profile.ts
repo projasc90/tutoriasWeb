@@ -20,6 +20,8 @@ export type TutorProfile = {
   credentials: string;
   specialization: string | null;
   institution: string;
+  /** Todos los centros educativos del tutor (`institution` es el primero). */
+  institutions?: string[];
   bio: string;
   subjects: string[];
   priceCrc: number;
@@ -48,6 +50,8 @@ export type UpdateTutorProfilePayload = {
   credentials: string;
   specialization: string | null;
   institution: string;
+  /** Centros educativos (1-5). `institution` lleva el primero por compatibilidad. */
+  institutions: string[];
   bio: string;
   subjects: string[];
   priceCrc: number;

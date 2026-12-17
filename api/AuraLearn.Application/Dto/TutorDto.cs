@@ -38,6 +38,12 @@ public record TutorDto(
 
     /// <summary>El tutor ocultó la sección de reseñas en su perfil público.</summary>
     public bool ReviewsHidden { get; init; }
+
+    /// <summary>
+    /// Todos los centros educativos del tutor. <c>Institution</c> (primer elemento)
+    /// se mantiene por compatibilidad con clientes existentes.
+    /// </summary>
+    public IReadOnlyList<string> Institutions { get; init; } = [];
 }
 
 /// <summary>Resultado paginado genérico.</summary>

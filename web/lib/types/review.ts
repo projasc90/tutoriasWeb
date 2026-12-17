@@ -6,6 +6,16 @@
  * servidor: el nombre completo nunca llega al cliente en el contrato público.
  */
 
+/**
+ * Agregado real de reseñas de la plataforma (GET /api/landing/rating).
+ * `count` 0 ⇒ el badge del hero no se muestra.
+ */
+export type PlatformRatingStats = {
+  /** Media de estrellas con 2 decimales (0 si no hay reseñas). */
+  average: number;
+  count: number;
+};
+
 /** Reseña pública de un tutor (perfil /tutores/[id]). */
 export type Review = {
   id: string;

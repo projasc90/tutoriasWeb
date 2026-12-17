@@ -10,6 +10,48 @@ maxLines: 90
 Changelog por versión. Clasificación permitida: `feat`, `fix`, `refactor`, `db`, `test`, `docs`.
 > Solo las **4 versiones más recientes**; el histórico (≤ v0.31.0) vive en `.ai/archive/version-changes-historico.md`.
 
+## v0.49.0 — 2026-12-16 (app 0.1.2)
+
+- **feat(tutores): varias instituciones educativas (1-5).** `Tutor.Institutions` en `text[]`
+  (migración `20261216201406_AddTutorInstitutions`: add + backfill desde `university` + drop
+  índice/columna, con ROLLBACK MANUAL). `InstitutionList` centraliza normalización
+  (recorte, dedupe sin mayúsculas) y validación. DTOs duales: `Institution` (primera) se
+  mantiene y `Institutions` (`init`) trae la lista; si llega la lista tiene prioridad sobre el
+  campo heredado (la app Flutter sigue funcionando). Alta, perfil (`/tutor/perfil`) y panel
+  Admin editan la lista; el filtro del directorio busca en cualquiera de los centros.
+- **feat(checkout SINPE):** etiqueta «Número de teléfono de quien envía» y **número de
+  comprobante opcional** en web y API (`SubmitComprobanteRequest`/`SinpeComprobanteDto`
+  nullable; vacío = sin número y no participa en la idempotencia). La cola Admin muestra
+  «Sin número» cuando falta.
+- **feat(filtro):** título del filtro «¿De dónde prefieres que el tutor sea egresado?»;
+  la opción sin filtro sigue siendo «Todas».
+- **feat(precio): piso mínimo ₡7.000.** `CatalogsJson.PriceMinFloorCrc` (default y
+  normalización de filas guardadas en `CatalogsService`); espejos web/Flutter y
+  `DEFAULT_FILTERS.priceMin`; `parseFilters` y el input lo respetan. La tarifa mínima por hora
+  del tutor sube a ₡7.000 en los tres validadores (alta, perfil, Admin) y en la UI web/Flutter
+  (`app 0.1.2`).
+- Tests backend **606** (10 omitidos): `InstitutionListTests`, multi-institución en
+  `TutorProfileServiceTests`, comprobante opcional en `SinpeComprobanteValidatorTests` y
+  `BookingValidationTests`, piso 7000 en `CatalogsServiceTests`.
+
+## v0.48.0 — 2026-12-14
+
+- **feat(estudiante): página `/estudiante/perfil`** con nombre editable y teléfono opcional.
+  `GET/PATCH /api/auth/me` (`UserProfileService` + `UpdateMyProfileValidator`); el teléfono se
+  normaliza con `TutorPhone` (8 dígitos CR) y `""` lo borra. El header muestra el nombre nuevo
+  sin re-login (`useAuth.updateProfile`). Entrada en `student-subnav` y `user-menu`.
+- **db:** migración `20261214222933_AddUserPhone` (`users.phone varchar(20)`, nullable) +
+  rollback manual.
+- **feat(landing): calificación real del hero.** `GET /api/landing/rating` (AVG 2 dec + COUNT
+  de todas las reseñas, `ResponseCache(60)`); el badge muestra `X.XX / 5.0` + `N evaluaciones`
+  solo si `hero.showcase.showRating` y hay reseñas. Se eliminaron `ratingValue`/`ratingCaption`
+  del CMS y se añadió el toggle «Calificación real» en `/admin/landing`.
+- **fix(ci):** `web-ci` *Type-check* fallaba siempre (`TS2304 LayoutProps`). Nuevo script
+  `npm run type-check` = `next typegen && tsc --noEmit`; el workflow lo usa.
+- **fix(ui):** icono `percent` del cargo de servicio a `text-[11px]` (checkout y motor de
+  reserva), a tono con `text-label-sm`.
+- Tests backend **592** (10 omitidos): `UserProfileServiceTests` + caso `ShowRating`.
+
 ## v0.47.0 — 2026-12-13
 
 - **feat(tutores): teléfono de contacto/SINPE** (`tutors.phone`). Se pide en el paso

@@ -13,6 +13,8 @@ export type Tutor = {
   /** Especialización o énfasis del título (opcional). */
   specialization: string | null;
   institution: string;
+  /** Todos los centros educativos del tutor (`institution` es el primero). */
+  institutions?: string[];
   rating: number;
   reviews: number;
   subjects: string[];

@@ -509,8 +509,6 @@ public class LandingContentValidator : AbstractValidator<LandingContentDto>
         yield return ("hero.showcase.liveLabel", showcase?.LiveLabel, MaxShort, true);
         yield return ("hero.showcase.sessionEyebrow", showcase?.SessionEyebrow, MaxShort, true);
         yield return ("hero.showcase.sessionTitle", showcase?.SessionTitle, MaxShort, true);
-        yield return ("hero.showcase.ratingValue", showcase?.RatingValue, MaxShort, true);
-        yield return ("hero.showcase.ratingCaption", showcase?.RatingCaption, MaxShort, true);
         yield return ("hero.showcase.instantTitle", showcase?.InstantTitle, MaxShort, true);
         yield return ("hero.showcase.instantSubtitle", showcase?.InstantSubtitle, MaxShort, true);
 

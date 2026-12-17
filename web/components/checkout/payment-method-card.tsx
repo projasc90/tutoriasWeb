@@ -127,7 +127,7 @@ export function PaymentMethodCard(props: {
         <div className="grid grid-cols-1 gap-4 pt-2 md:grid-cols-2">
           <div className="space-y-1.5">
             <label htmlFor="sinpe-phone" className="text-label-md text-on-surface">
-              Número de Teléfono Emisor
+              Número de teléfono de quien envía
             </label>
             <div className="relative">
               <span className="absolute left-3 top-1/2 -translate-y-1/2 text-outline">+506</span>
@@ -146,17 +146,16 @@ export function PaymentMethodCard(props: {
               />
             </div>
             <p className="text-label-sm text-outline">
-              El número de 8 dígitos desde el que ejecutó el pase SINPE.
+              El número de 8 dígitos desde el que se envió el pase SINPE.
             </p>
           </div>
           <div className="space-y-1.5">
             <label htmlFor="sinpe-ref" className="text-label-md text-on-surface">
-              Número de Comprobante / Referencia
+              Número de comprobante / referencia (opcional)
             </label>
             <input
               id="sinpe-ref"
               type="text"
-              required
               disabled={submitted}
               value={confirmationNumber}
               onChange={(e) => setConfirmationNumber(e.target.value)}
@@ -164,7 +163,7 @@ export function PaymentMethodCard(props: {
               className="font-numeric w-full rounded-lg bg-surface-container-low px-3 py-2.5 text-on-surface placeholder:text-outline focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:opacity-60"
             />
             <p className="text-label-sm text-outline">
-              Código de 6 a 16 dígitos proporcionado por su banco.
+              Opcional. Código de 6 a 16 dígitos que tu banco te dio. Si no lo tienes a mano, puedes enviar el comprobante igual.
             </p>
           </div>
         </div>

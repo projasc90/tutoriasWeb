@@ -982,3 +982,94 @@ aflojar el rol y la propiedad a la vez.
 - `migrations has-pending-model-changes` sigue respondiendo «Changes…» por el drift de
   los tutores semilla (ADR-012), no por esta columna: verificarlo con
   `migrations script`.
+
+## ADR-029
+
+**Título:** Perfil propio del usuario y calificación del hero derivada de reseñas reales
+**Estado:** Vigente · **Fecha:** 2026-12-14
+
+**Contexto:** dos huecos distintos convergieron en la misma entrega. (1) El estudiante no
+tenía dónde editar su nombre ni un teléfono de contacto: `users` no tenía columna de teléfono
+(`tutors.phone` es el número de cobro SINPE del tutor, otro concepto) y `/api/auth/me` era de
+solo lectura. (2) El badge de la portada («4.98 / 5.0 · 1,200+ evaluaciones») era texto libre
+del CMS sin relación con la tabla `reviews`; podía afirmar una calificación inexistente.
+
+**Decisión:**
+
+1. **`users.phone` nullable** (varchar 20), opcional, normalizado con `TutorPhone` (8 dígitos
+   CR). Es el teléfono de **contacto del usuario**; no sustituye a `tutors.phone`.
+2. **`PATCH /api/auth/me`** con semántica PATCH explícita: `null` = no tocar, `""` = borrar el
+   teléfono, sin campos ⇒ 422 `PROFILE_UPDATE_EMPTY`. Devuelve el perfil canónico
+   (`MyProfileResponse`), igual que `GET /api/auth/me` (que ahora también expone `phone`).
+3. **`AuthResponse.Phone` opcional al final** del record para no romper `new(...)` existentes.
+4. **La calificación del hero no vive en el documento editable**: endpoint anónimo
+   `GET /api/landing/rating` (`AVG(stars)` a 2 decimales + `COUNT(*)` global, cada reseña pesa
+   igual; `ResponseCache(60)`). Se eliminan `ratingValue`/`ratingCaption` del DTO, del seed y
+   del editor; se añade `ShowRating` (`WithBlanks` → `true`) como único control del Admin.
+5. **0 reseñas ⇒ badge oculto.** Nunca se muestra una calificación sin datos reales.
+6. **Solo web** en esta entrega; el perfil en la app Flutter queda como follow-up.
+7. **CI**: `type-check` = `next typegen && tsc --noEmit`; no se versiona `next-env.d.ts`.
+
+**Alternativas descartadas:**
+
+- *Reutilizar `tutors.phone` para estudiantes*: la tabla es del perfil de tutor y el número
+  tiene semántica de cobro; mezclarlos filtraría datos entre conceptos.
+- *Un `PUT /api/profile` nuevo*: duplicaría el contrato de `/api/auth/me`; un `PATCH` sobre la
+  misma ruta mantiene un solo recurso.
+- *Guardar la media en la landing settings*: volvería a ser un número escrito a mano que se
+  desactualiza con cada reseña. La media es un dato derivado y se consulta como tal.
+- *Fallback a texto del CMS cuando no hay reseñas*: permitiría publicar de nuevo una cifra
+  inventada; el usuario decidió ocultar el badge.
+
+**Consecuencias:**
+
+- El editor de `/admin/landing` pierde dos campos de texto y gana un toggle.
+- Documentos antiguos con `ratingValue`/`ratingCaption` siguen deserializando (STJ ignora
+  claves desconocidas) y `WithBlanks` resuelve `ShowRating` a `true`.
+- La portada refleja el toggle tras la ventana ISR de 60 s.
+- El nombre editado no se sincroniza con `tutors.name` si la cuenta tiene perfil de tutor.
+
+## ADR-030
+
+**Título:** Varias instituciones por tutor, número de comprobante opcional y piso de tarifa ₡7.000
+**Estado:** Vigente · **Fecha:** 2026-12-16
+
+**Contexto:** el tutor solo podía declarar un centro educativo (`tutors.university`, con índice
+compuesto con rating). El checkout exigía un «número de comprobante» aunque la evidencia real del
+pago es el archivo comprobante. Y el rango de precio del directorio y la tarifa mínima del tutor
+partían de ₡0 y ₡1.000 respectivamente, dejando entrar tutores por debajo del piso de negocio.
+
+**Decisión:**
+
+1. **`Tutor.Institutions` como `text[]`** (1-5 elementos, 2-100 caracteres, sin duplicados sin
+   distinguir mayúsculas), gestionada por `InstitutionList`. Migración `AddTutorInstitutions`
+   con backfill `ARRAY[university]` y eliminación de `university` y su índice.
+2. **Contrato dual compatible con Flutter**: los DTOs mantienen `Institution` (primera) y
+   añaden `Institutions` (`{ get; init; }`); los requests aceptan la lista (prioritaria) o el
+   campo heredado. El filtro del directorio busca en `Institutions.Contains(...)`.
+3. **Número de comprobante opcional**: `ConfirmationNumber` nullable en request y DTO; el
+   validador solo exige 3-100 caracteres si viene y el servicio omite la idempotencia por número
+   cuando es `null` (la evidencia es el archivo).
+4. **Piso de precio ₡7.000** en una constante (`CatalogsJson.PriceMinFloorCrc`): default del
+   catálogo, normalización de filas guardadas con valor inferior en `CatalogsService`, piso del
+   filtro web (`parseFilters`/input) y tarifa mínima del tutor en los validadores de alta,
+   perfil y Admin. El parámetro `institution` del filtro y la opción «Todas» no cambian; solo
+   el título visible («¿De dónde prefieres que el tutor sea egresado?»).
+
+**Alternativas descartadas:**
+
+- *Mantener `university` y añadir una tabla puente `tutor_institutions`*: más normalización de
+  la que el dominio necesita (son etiquetas del catálogo, igual que `subjects`), y añade joins
+  en el catálogo.
+- *Romper `institution` en el contrato*: la app Flutter lo usa y no se actualiza en esta
+  entrega; el contrato dual permite desplegar el API sin romper clientes.
+- *Migrar las tarifas existentes por debajo de ₡7.000*: decisión del usuario no tocar datos;
+  el piso se aplica al guardar y el filtro por defecto los oculta.
+
+**Consecuencias:**
+
+- La app Flutter sigue funcionando; al guardar desde ella una lista multi-institución se
+  reduce a un solo centro (deuda aceptada hasta actualizarla).
+- Tutores existentes con tarifa < ₡7.000 deberán subirla al editar su perfil.
+- La migración elimina `ix_tutors_university_rating`; el filtro sobre `text[]` no lo necesita
+  para el tamaño actual del catálogo.

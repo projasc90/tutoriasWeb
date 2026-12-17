@@ -108,7 +108,9 @@ export function OrderSummary(props: {
             <div className="flex items-center justify-between text-label-sm">
               <span className="flex items-center gap-1">
                 {feeLabel}
-                <MaterialIcon name="percent" className="text-[14px] text-outline" aria-label="Cargo de servicio" />
+                {/* Mismo tamaño que `text-label-sm` (11 px): el glifo debe
+                    concordar con el texto de la fila, no con un icono normal. */}
+                <MaterialIcon name="percent" className="text-[11px] text-outline" aria-label="Cargo de servicio" />
               </span>
               <span className="font-semibold">{formatCrc(platformFeeCrc)}</span>
             </div>

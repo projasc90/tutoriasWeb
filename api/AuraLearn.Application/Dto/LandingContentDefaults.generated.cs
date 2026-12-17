@@ -219,8 +219,7 @@ public static class LandingContentDefaults
       "sessionEyebrow": "Sesión en Curso",
       "sessionTitle": "Cálculo Multivariable",
       "sessionInitials": "CS",
-      "ratingValue": "4.98 / 5.0",
-      "ratingCaption": "1,200+ evaluaciones",
+      "showRating": true,
       "instantTitle": "Confirmación Instantánea",
       "instantSubtitle": "Sin esperas de aprobación"
     }

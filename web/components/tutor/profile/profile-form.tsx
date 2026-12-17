@@ -10,7 +10,8 @@
 import { useMemo, useState, forwardRef } from "react";
 import { MaterialIcon } from "@/components/material-icon";
 import { Field, inputClass } from "@/components/onboarding/shared";
-import { INSTITUTION_GROUPS, institutionsByGroup } from "@/lib/data/institutions";
+import { InstitutionMultiSelect, MAX_INSTITUTIONS } from "@/components/institutions/institution-multi-select";
+import { tutorInstitutions } from "@/lib/institutions";
 import { normalizeSubject, suggestSubjectCorrection } from "@/lib/subjects";
 import { crcToUsdReference } from "@/lib/payments";
 import { useCatalogs } from "@/hooks/use-catalogs";
@@ -36,7 +37,8 @@ const MAX_SUBJECTS = 8;
 type FormState = {
   credentials: string;
   specialization: string;
-  institution: string;
+  /** Centros educativos declarados (1-5). El primero viaja como `institution`. */
+  institutions: string[];
   bio: string;
   subjects: string[];
   priceCrc: string;
@@ -52,7 +54,7 @@ type FormState = {
 const toForm = (p: TutorProfile): FormState => ({
   credentials: p.credentials,
   specialization: p.specialization ?? "",
-  institution: p.institution,
+  institutions: tutorInstitutions(p),
   bio: p.bio,
   subjects: p.subjects,
   priceCrc: String(p.priceCrc),
@@ -117,9 +119,12 @@ export function ProfileForm({
     const next: typeof errors = {};
     if (form.credentials.trim().length < 3) next.credentials = "Ingresa tu título o credencial.";
     if (form.specialization.length > 100) next.specialization = "Máximo 100 caracteres.";
-    if (!form.institution) next.institution = "Selecciona tu colegio o universidad.";
+    if (!form.institutions.length) next.institutions = "Selecciona al menos un colegio o universidad.";
+    if (form.institutions.length > MAX_INSTITUTIONS) {
+      next.institutions = `Puedes declarar hasta ${MAX_INSTITUTIONS} centros educativos.`;
+    }
     if (form.subjects.length === 0) next.subjects = "Agrega al menos una materia.";
-    if (!priceNumber || priceNumber < 1000) next.priceCrc = "Ingresa una tarifa válida (mínimo ₡1.000).";
+    if (!priceNumber || priceNumber < 7000) next.priceCrc = "Ingresa una tarifa válida (mínimo ₡7.000).";
     if (priceNumber > 50000) next.priceCrc = "La tarifa máxima es ₡50.000 por hora.";
     if (form.bio.trim().length < 40) next.bio = "Cuéntanos un poco más (mínimo 40 caracteres).";
     // El número se usa para girar la liquidación: 8 dígitos, con o sin guiones.
@@ -155,7 +160,8 @@ export function ProfileForm({
     onSave({
       credentials: form.credentials.trim(),
       specialization: form.specialization.trim() || null,
-      institution: form.institution,
+      institution: form.institutions[0] ?? "",
+      institutions: form.institutions,
       bio: form.bio.trim(),
       subjects: form.subjects,
       priceCrc: priceNumber,
@@ -252,34 +258,13 @@ export function ProfileForm({
         </div>
       </Field>
 
-      <Field label="Institución de procedencia" htmlFor="profile-institution" error={errors.institution}>
-        <div className="relative">
-          <select
-            id="profile-institution"
-            value={form.institution}
-            onChange={(e) => setForm((f) => ({ ...f, institution: e.target.value }))}
-            aria-invalid={!!errors.institution}
-            className={`${inputClass} appearance-none pr-10 ${form.institution ? "" : "text-outline"}`}
-          >
-            <option value="" disabled>
-              Selecciona tu colegio o universidad
-            </option>
-            {INSTITUTION_GROUPS.map((group) => (
-              <optgroup key={group} label={group}>
-                {institutionsByGroup(group).map((i) => (
-                  <option key={i.value} value={i.value}>
-                    {i.value}
-                  </option>
-                ))}
-              </optgroup>
-            ))}
-          </select>
-          <MaterialIcon
-            name="expand_more"
-            className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[20px] text-on-surface-variant"
-          />
-        </div>
-      </Field>
+      <InstitutionMultiSelect
+        id="profile-institution"
+        label="Centros educativos de procedencia"
+        value={form.institutions}
+        onChange={(institutions) => setForm((f) => ({ ...f, institutions }))}
+        error={errors.institutions}
+      />
 
       <Field
         label="Materias que impartes"
@@ -366,7 +351,7 @@ export function ProfileForm({
         label="Tarifa por hora (CRC)"
         htmlFor="profile-price"
         error={errors.priceCrc}
-        hint="Entre ₡1.000 y ₡50.000 por hora."
+        hint="Entre ₡7.000 y ₡50.000 por hora."
       >
         <div className="relative flex items-center">
           <MaterialIcon

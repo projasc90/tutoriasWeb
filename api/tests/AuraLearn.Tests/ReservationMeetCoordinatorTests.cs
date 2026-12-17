@@ -31,7 +31,7 @@ public class ReservationMeetCoordinatorTests
         UserId = Guid.Parse("11111111-1111-1111-1111-111111111111"),
         Name = "Dr. Carlos Solano",
         Credentials = "PhD Matemáticas",
-        Institution = "UCR",
+        Institutions = ["UCR"],
         Bio = "Mock",
         PriceCrc = 14500,
         VerificationStatus = VerificationStatus.Verified,

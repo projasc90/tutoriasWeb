@@ -12,18 +12,18 @@
 import { useEffect, useState } from "react";
 import { MaterialIcon } from "@/components/material-icon";
 import { fetchAdminTutors, updateAdminTutor } from "@/lib/api";
+import { tutorInstitutions } from "@/lib/institutions";
 import type { AdminTutor, AdminUser } from "@/lib/api";
 
-const INSTITUTIONS = [
-  "UCR", "TEC", "UNA", "UNED", "UTN", "LEAD", "ULACIT",
-  "MEP", "Liceo", "Colegio", "Otro",
-];
+/** Mismo tope que el API (`InstitutionList.MaxItems`). */
+const MAX_INSTITUTIONS = 5;
 
 type FormState = {
   name: string;
   credentials: string;
   specialization: string;
-  institution: string;
+  /** Centros educativos separados por coma (1-5). */
+  institutions: string;
   priceCrc: string;
   bio: string;
   subjects: string;
@@ -72,7 +72,7 @@ export function TutorEditDialog({
         name: found.name,
         credentials: found.credentials,
         specialization: found.specialization ?? "",
-        institution: found.institution,
+        institutions: tutorInstitutions(found).join(", "),
         priceCrc: String(found.priceCrc),
         bio: found.bio,
         subjects: found.subjects.join(", "),
@@ -93,8 +93,18 @@ export function TutorEditDialog({
     if (!tutor || !form) return;
 
     const price = Number(form.priceCrc);
-    if (!Number.isInteger(price) || price < 1000 || price > 500_000) {
-      setError("El precio debe estar entre ₡1.000 y ₡500.000.");
+    if (!Number.isInteger(price) || price < 7000 || price > 500_000) {
+      setError("El precio debe estar entre ₡7.000 y ₡500.000.");
+      return;
+    }
+
+    const institutions = form.institutions
+      .split(",")
+      .map((i) => i.trim())
+      .filter((i) => i.length > 0);
+
+    if (institutions.length < 1 || institutions.length > MAX_INSTITUTIONS) {
+      setError(`Indica entre 1 y ${MAX_INSTITUTIONS} instituciones separadas por coma.`);
       return;
     }
 
@@ -118,7 +128,8 @@ export function TutorEditDialog({
       name: form.name.trim(),
       credentials: form.credentials.trim(),
       specialization: form.specialization.trim(),
-      institution: form.institution.trim(),
+      institution: institutions[0] ?? "",
+      institutions,
       priceCrc: price,
       bio: form.bio.trim(),
       subjects,
@@ -195,26 +206,21 @@ export function TutorEditDialog({
               />
             </Field>
 
-            <Field label="Institución" htmlFor="tutor-institution">
-              <select
+            <Field label="Instituciones (separadas por coma)" htmlFor="tutor-institution">
+              <input
                 id="tutor-institution"
-                value={form.institution}
-                onChange={(e) => set("institution", e.target.value)}
+                value={form.institutions}
+                onChange={(e) => set("institutions", e.target.value)}
+                placeholder="Ej. UCR, TEC"
                 className={inputClass}
-              >
-                {INSTITUTIONS.map((i) => (
-                  <option key={i} value={i}>
-                    {i}
-                  </option>
-                ))}
-              </select>
+              />
             </Field>
 
             <Field label="Precio por sesión (₡)" htmlFor="tutor-price">
               <input
                 id="tutor-price"
                 type="number"
-                min={1000}
+                min={7000}
                 max={500000}
                 step={500}
                 value={form.priceCrc}

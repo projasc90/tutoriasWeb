@@ -1234,3 +1234,32 @@ Al añadir detalle al 400 aparecieron **dos** fallos distintos superpuestos:
   append-only. Editar exige o reescribir (rompe la inmutabilidad) o una operación de
   actualización explícita.
 - **Aprendido en:** 2026-12-12 (`whiteboard-scene.ts`, v0.44.0).
+
+## GOTCHA-091 — `tsc --noEmit` en un checkout limpio falla por `LayoutProps` generado
+
+- **Contexto:** GitHub Actions `web-ci` fallaba **siempre** en *Type-check*, mientras en
+  local pasaba sin problemas.
+- **Causa:** `web/app/layout.tsx` tipa las props con `LayoutProps<"/">`, un tipo global que
+  Next 16 genera en `.next/types/routes.d.ts` (incluido desde `next-env.d.ts`). Tanto
+  `next-env.d.ts` como `.next/` están en `.gitignore`; en CI `npx tsc --noEmit` corría antes
+  de cualquier generación → `TS2304: Cannot find name 'LayoutProps'`.
+- **Solución:** script `npm run type-check` = `next typegen && tsc --noEmit` (el comando que
+  documenta Next 16 en `03-api-reference/06-cli/next.md`); el workflow llama al script.
+  **No** versionar `next-env.d.ts` ni quitar los tipos generados del código para «arreglarlo».
+- **Regla:** si el gate de tipos depende de archivos ignorados por git, el CI necesita el paso
+  de generación antes de `tsc`; reproducirlo borrando `web/.next` y `web/next-env.d.ts`.
+- **Aprendido en:** 2026-12-14 (v0.48.0).
+
+## GOTCHA-092 — El scaffolder de EF propone `DropColumn` antes de `AddColumn` sin backfill al renombrar una columna
+
+- **Contexto:** cambiar `tutors.university` (`varchar(100)`) por `tutors.institutions` (`text[]`).
+- **Qué generó EF:** `DropIndex`, `DropColumn("university")` y después `AddColumn("institutions",
+  nullable: false)` sin default, más 12 `UpdateData` de seeds (drift ADR-012). En una tabla con
+  filas, el add no-null sin default falla y, si se ejecutara, se perderían los valores.
+- **Solución:** reescribir la migración a mano: `AddColumn` con `defaultValue: new List<string>()`,
+  `Sql("UPDATE tutors SET institutions = ARRAY[university] WHERE ...")`, luego `DropIndex` y
+  `DropColumn`. `Down()` hace el inverso reconstruyendo con `institutions[1]`. Bloque
+  `// ROLLBACK MANUAL` con el backup de filas con más de una institución.
+- **Regla:** al reemplazar una columna existente, nunca aceptar el orden del scaffolding;
+  migrar datos **antes** de borrar la columna vieja y declarar `defaultValue` en el add.
+- **Aprendido en:** 2026-12-16 (v0.49.0).

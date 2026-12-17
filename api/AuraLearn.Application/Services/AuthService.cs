@@ -194,5 +194,5 @@ public class AuthService(
     }
 
     private AuthResponse ToResponse(User user) =>
-        new(user.Id, user.Email, user.FullName, user.Role.ToString(), tokens.GenerateToken(user), user.PhotoUrl);
+        new(user.Id, user.Email, user.FullName, user.Role.ToString(), tokens.GenerateToken(user), user.PhotoUrl, user.Phone);
 }

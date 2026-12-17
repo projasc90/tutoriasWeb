@@ -58,6 +58,7 @@ tutoriasWeb/  (monorepo raíz)
     │   ├── tutores/[id]/page.tsx  # Perfil + motor de reserva + listado real de reseñas (paginado)
     │   ├── checkout/[id]/page.tsx # Checkout SINPE (polling 3 s, formulario comprobante)
     │   ├── mis-tutorias/page.tsx  # Panel estudiante: reservas, monedero, cancelar/reprogramar
+    │   ├── estudiante/perfil/page.tsx # Mi perfil del estudiante (nombre + teléfono opcional, PATCH /api/auth/me)
     │   ├── tutor/sesiones/page.tsx       # Panel tutor: sesiones agrupadas (por pagar/próximas/completadas/canceladas)    │   ├── tutor/monedero/page.tsx       # Monedero del tutor: saldo, devengado, girado y liquidaciones recibidas
     │   ├── tutor/disponibilidad/page.tsx # Editor de franjas semanales (PUT)
     │   ├── tutor/layout.tsx      # Layout /tutor/*: SiteHeader + TutorSubnav (Perfil·Disponibilidad·Sesiones·Monedero)
@@ -102,9 +103,11 @@ tutoriasWeb/  (monorepo raíz)
     │   │                   # abierta / aún no abre / finalizada y «Generar enlace» (tutor)
     │   ├── tutor/documents/ # DocumentsManager (/tutor/documentos): agregar títulos/certs,
     │   │                   # ID con candado si Verified, contadores n/5
-    │   └── tutor/profile/   # Panel perfil tutor: tutor-subnav (tabs /tutor/*),
-    │                       # profile-form (alta editable + barra sticky),
-    │                       # profile-status-card (estado de verificación)
+    │   ├── tutor/profile/   # Panel perfil tutor: tutor-subnav (tabs /tutor/*),
+    │   │                   # profile-form (alta editable + barra sticky),
+    │   │                   # profile-status-card (estado de verificación)
+    │   ├── estudiante/profile/student-profile-form.tsx # Perfil del estudiante (nombre + teléfono opcional)
+    │   └── institutions/institution-multi-select.tsx # Selector múltiple de centros educativos (1-5)
     ├── lib/
     │   ├── utils.ts        # Reexporta cn del paquete "cn"
     │   ├── subjects.ts     # normalizeSubject + suggestSubjectCorrection (espejo del backend)
@@ -114,6 +117,7 @@ tutoriasWeb/  (monorepo raíz)
     │   │                   # fetchTutorProfile, updateTutorProfile, uploadTutorDocument,
     │   │                   # fetchTutorDocuments, fetchTutorDocumentBlobUrl) — espejo de los DTOs
     │   ├── auth.ts         # Sesión JWT en localStorage (expiración decodificada del token)
+    │   ├── institutions.ts # tutorInstitutions/formatInstitutions (lista con fallback a institution)
     │   ├── firebase.ts     # Firebase Auth — solo Google; init perezoso desde NEXT_PUBLIC_FIREBASE_*
     │   ├── redirect.ts     # redirect interno seguro post-login (anti open-redirect)
     │   ├── filters.ts      # applySort — orden client-side (el filtrado es server-side)
@@ -127,7 +131,8 @@ tutoriasWeb/  (monorepo raíz)
     │   │   ├── tutor.ts    #   espejo del DTO del backend .NET
     │   │   ├── tutor-application.ts # espejo de TutorApplicationDto.cs (postulación + documentos)
     │   │   ├── tutor-profile.ts     # espejo de TutorProfileDto.cs (perfil editable)
-    │   │   ├── review.ts   #   espejo de ReviewDto.cs (Review, MyReview, payloads)
+    │   │   ├── user-profile.ts    # espejo de AuthDto.cs (MyProfile + UpdateMyProfilePayload)
+    │   │   ├── review.ts   #   espejo de ReviewDto.cs (Review, MyReview, PlatformRatingStats, payloads)
     │   │   └── mentor.ts   #   tipos de los mentores destacados de la landing
     │   ├── data/           # Constantes de filtro de la UI (los datos vienen de la API)
     │   │   ├── institutions.ts # Fuente única de instituciones (colegios + universidades, agrupadas)
@@ -137,6 +142,7 @@ tutoriasWeb/  (monorepo raíz)
     │   ├── use-tutors.ts   # Hook de datos del directorio (estados, AbortController, debounce)
     │   ├── use-tutor-documents.ts # Subida de documentos de verificación (uploads secuenciales + fallos)
     │   ├── use-tutor-profile.ts # Perfil del tutor autenticado (GET/PUT me/profile + save)
+    │   ├── use-my-profile.ts    # Perfil propio (GET /api/auth/me + PATCH vía useAuth.updateProfile)
     │   ├── use-tutor-reviews.ts # Reseñas públicas del tutor (paginación incremental)
     │   ├── use-my-reviews.ts   # Reseñas del estudiante (mapa reservationId → reseña)
     │   ├── use-user-avatar.ts  # Foto del header: perfil del tutor → foto de Google → iniciales

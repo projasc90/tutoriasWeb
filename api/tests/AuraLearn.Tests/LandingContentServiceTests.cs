@@ -564,6 +564,7 @@ public class LandingContentServiceTests
                 {
                     ShowLiveLabel = null,
                     ShowSessionCard = null,
+                    ShowRating = null,
                 },
             },
         };
@@ -577,6 +578,7 @@ public class LandingContentServiceTests
 
         Assert.True(content.Hero.Showcase.ShowLiveLabel);
         Assert.True(content.Hero.Showcase.ShowSessionCard);
+        Assert.True(content.Hero.Showcase.ShowRating);
     }
 
     [Theory]

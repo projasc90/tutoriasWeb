@@ -45,6 +45,13 @@ public class User
     public string? PhotoUrl { get; set; }
 
     /// <summary>
+    /// Teléfono de contacto opcional del usuario (8 dígitos de Costa Rica, sin
+    /// código de país). Se guarda normalizado con <c>TutorPhone.Normalize</c>.
+    /// No es el número de cobro del tutor: ese vive en <c>tutors.phone</c>.
+    /// </summary>
+    public string? Phone { get; set; }
+
+    /// <summary>
     /// Cuenta habilitada. Una cuenta desactivada por el Admin no puede iniciar
     /// sesión y sus JWT vigentes se rechazan en la validación del token; su
     /// perfil de tutor deja de aparecer en el catálogo público.

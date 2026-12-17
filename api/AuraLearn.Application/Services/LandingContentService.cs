@@ -158,7 +158,7 @@ public class LandingContentService(
         return new LandingChromeDto(nav, footer);
     }
 
-    /// <summary>Resuelve los dos interruptores del recuadro a <c>true</c>.</summary>
+    /// <summary>Resuelve los interruptores del recuadro a <c>true</c>.</summary>
     private static LandingHeroDto NormalizeHero(LandingHeroDto hero, LandingHeroDto fallback)
     {
         if (hero.Showcase is null) return hero with { Showcase = fallback.Showcase };
@@ -167,6 +167,9 @@ public class LandingContentService(
         {
             ShowLiveLabel = hero.Showcase.ShowLiveLabel ?? true,
             ShowSessionCard = hero.Showcase.ShowSessionCard ?? true,
+            // El valor de la calificación ya no vive en el documento: se calcula
+            // de las reseñas reales. Aquí solo se decide si se muestra.
+            ShowRating = hero.Showcase.ShowRating ?? true,
         };
 
         return hero with { Showcase = showcase };

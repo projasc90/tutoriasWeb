@@ -22,8 +22,12 @@ public class Tutor
     /// <summary>Especialización o énfasis del título (opcional; ej. "Matemática Aplicada").</summary>
     public string? Specialization { get; set; }
 
-    /// <summary>Institución de procedencia (colegio o universidad).</summary>
-    public required string Institution { get; set; }
+    /// <summary>
+    /// Centros educativos de procedencia (colegio o universidad), máximo 5.
+    /// Se guarda como <c>text[]</c>, igual que <see cref="Subjects"/>; el primero
+    /// se expone como <c>Institution</c> en los contratos heredados.
+    /// </summary>
+    public List<string> Institutions { get; set; } = [];
 
     /// <summary>Valoración promedio (0-5).</summary>
     public decimal Rating { get; set; }

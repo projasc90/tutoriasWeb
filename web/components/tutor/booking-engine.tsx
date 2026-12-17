@@ -304,7 +304,7 @@ export function BookingEngine(props: {
                   y el total. */}
               <div className="flex items-baseline justify-between">
                 <span className="flex items-center gap-1 text-label-sm text-on-surface-variant">
-                  <MaterialIcon name="percent" className="text-[14px]" />
+                  <MaterialIcon name="percent" className="text-[11px]" />
                   {feeLabel}
                 </span>
                 <span className="text-label-sm font-semibold text-on-surface-variant">{formatCrc(platformFee)}</span>

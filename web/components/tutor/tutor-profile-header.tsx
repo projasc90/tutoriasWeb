@@ -12,7 +12,7 @@
 import { MaterialIcon } from "@/components/material-icon";
 import { TutorRating } from "@/components/tutor/tutor-rating";
 import { tutorPhotoUrl, type Tutor } from "@/lib/api";
-
+import { formatInstitutions } from "@/lib/institutions";
 export function TutorProfileHeader({ tutor, initials }: { tutor: Tutor; initials: string }) {
   return (
     <div className="rounded-xl bg-surface-container-lowest p-6 shadow-sm">
@@ -42,13 +42,13 @@ export function TutorProfileHeader({ tutor, initials }: { tutor: Tutor; initials
             </span>
             <span className="inline-flex items-center gap-1 rounded-full bg-surface-container-high px-2.5 py-0.5 text-label-sm text-secondary">
               <MaterialIcon name="school" className="text-[14px]" />
-              {tutor.institution} Docente
+              {formatInstitutions(tutor) || tutor.institution} Docente
             </span>
           </div>
           <h1 className="mb-1 text-headline-lg tracking-tight text-on-surface">{tutor.name}</h1>
           <p className="mb-4 text-title-md text-on-surface-variant">
             {tutor.credentials}
-            {tutor.specialization ? ` — ${tutor.specialization}` : ""} • Docente en {tutor.institution}
+            {tutor.specialization ? ` — ${tutor.specialization}` : ""} • Docente en {formatInstitutions(tutor) || tutor.institution}
           </p>
 
           {/* KPI strip — solo métricas reales (rating/reseñas derivados de reviews) */}

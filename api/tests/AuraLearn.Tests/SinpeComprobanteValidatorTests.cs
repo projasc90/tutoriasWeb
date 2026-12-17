@@ -54,15 +54,51 @@ public class SinpeComprobanteValidatorTests
         result.ShouldHaveValidationErrorFor(x => x.AmountCrc);
     }
 
-    // ── Formato de número de confirmación ──
+    // ── Formato de número de confirmación (opcional) ──
 
     [Theory]
-    [InlineData("")]       // vacío
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void Validate_confirmation_number_ausente_o_vacio_pasa(string? conf)
+    {
+        var dto = new SinpeComprobanteDto(
+            ConfirmationNumber: conf,
+            AmountCrc: 14500,
+            ReceptorPhone: "88888888",
+            ReservationPhone: "88888888",
+            WindowStart: DateTime.UtcNow.AddMinutes(-30),
+            WindowEnd: DateTime.UtcNow.AddMinutes(30),
+            PriceCrc: 14500
+        );
+
+        var result = _validator.TestValidate(dto);
+        result.ShouldNotHaveAnyValidationErrors();
+    }
+
+    [Theory]
     [InlineData("AB")]     // demasiado corto
     public void Validate_confirmation_number_formato_invalido_falla(string conf)
     {
         var dto = new SinpeComprobanteDto(
             ConfirmationNumber: conf,
+            AmountCrc: 14500,
+            ReceptorPhone: "88888888",
+            ReservationPhone: "88888888",
+            WindowStart: DateTime.UtcNow.AddMinutes(-30),
+            WindowEnd: DateTime.UtcNow.AddMinutes(30),
+            PriceCrc: 14500
+        );
+
+        var result = _validator.TestValidate(dto);
+        result.ShouldHaveValidationErrorFor(x => x.ConfirmationNumber);
+    }
+
+    [Fact]
+    public void Validate_confirmation_number_demasiado_largo_falla()
+    {
+        var dto = new SinpeComprobanteDto(
+            ConfirmationNumber: new string('9', 101),
             AmountCrc: 14500,
             ReceptorPhone: "88888888",
             ReservationPhone: "88888888",

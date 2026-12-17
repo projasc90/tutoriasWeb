@@ -28,7 +28,7 @@ public class TutorProfileServiceTests
         Name = "Dra. Ana Mora",
         Credentials = "PhD Matemáticas",
         Specialization = "Matemática Aplicada",
-        Institution = "UCR",
+        Institutions = ["UCR"],
         Rating = 4.9m,
         Reviews = 12,
         Subjects = ["Cálculo I", "Álgebra Lineal"],
@@ -71,6 +71,7 @@ public class TutorProfileServiceTests
         Assert.Equal("PhD Matemáticas", profile.Credentials);
         Assert.Equal("Matemática Aplicada", profile.Specialization);
         Assert.Equal("UCR", profile.Institution);
+        Assert.Equal(["UCR"], profile.Institutions);
         Assert.Equal(2, profile.Subjects.Count);
         Assert.Equal(nameof(VerificationStatus.Verified), profile.VerificationStatus);
     }
@@ -103,7 +104,7 @@ public class TutorProfileServiceTests
         Assert.True(result.IsUpdated);
         Assert.Equal("Estadística Aplicada", tutor.Specialization);
         Assert.Equal("PhD Matemáticas", tutor.Credentials);
-        Assert.Equal("UCR", tutor.Institution);
+        Assert.Equal(["UCR"], tutor.Institutions);
         Assert.Equal(15000, tutor.PriceCrc);
         Assert.Equal(29, tutor.PriceUsd);
         // Materias normalizadas: primera letra mayúscula, conectores en minúscula.
@@ -114,6 +115,24 @@ public class TutorProfileServiceTests
         Assert.False(tutor.Featured);
         Assert.Equal(VerificationStatus.Verified, tutor.VerificationStatus);
         await _tutors.Received(1).UpdateAsync(tutor, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task UpdateProfile_WithInstitutionsList_GuardaVariasInstituciones()
+    {
+        var tutor = CreateTutor();
+        _tutors.GetByUserIdAsync(tutor.UserId!.Value, Arg.Any<CancellationToken>())
+            .Returns(tutor);
+
+        var request = CreateValidRequest() with { Institution = null, Institutions = ["UCR", "TEC"] };
+        var service = CreateService();
+        var result = await service.UpdateProfileForCurrentUserAsync(
+            tutor.UserId!.Value, request, CancellationToken.None);
+
+        Assert.True(result.IsUpdated);
+        Assert.Equal(["UCR", "TEC"], tutor.Institutions);
+        Assert.Equal("UCR", result.Value!.Institution);
+        Assert.Equal(["UCR", "TEC"], result.Value.Institutions);
     }
 
     [Fact]

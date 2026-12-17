@@ -19,6 +19,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useTutor } from "@/hooks/use-tutor";
 import { useSinpeAccount } from "@/hooks/use-sinpe-account";
 import { uploadComprobante, updateReservationTopics, tutorPhotoUrl, timeZoneLabelOf } from "@/lib/api";
+import { formatInstitutions } from "@/lib/institutions";
 import { formatCrc } from "@/lib/time";
 import type { Reservation } from "@/lib/api";
 import { CheckoutStepper } from "@/components/checkout/checkout-stepper";
@@ -114,11 +115,6 @@ export default function CheckoutPage() {
           toast.error(message);
           return { ok: false, error: message };
         }
-        if (!confirmationNumber.trim()) {
-          const message = "Escribe el número de comprobante del SINPE.";
-          toast.error(message);
-          return { ok: false, error: message };
-        }
 
         setUploading(true);
         const uploaded = await uploadComprobante(token, proof, reservation.id);
@@ -137,7 +133,8 @@ export default function CheckoutPage() {
         }
 
         const result = await reservationApi.submitComprobante(token, reservation.id, {
-          confirmationNumber,
+          // El número de referencia es opcional: vacío se envía como null.
+          confirmationNumber: confirmationNumber.trim() || null,
           // El comprobante es único para todo el bloque: se declara el monto total
           // (precio de las sesiones + cargo de servicio).
           amountCrc: reservation.paymentInfo?.amountCrc ?? reservation.group?.totalCrc ?? reservation.totalCrc,
@@ -315,7 +312,7 @@ function CheckoutForm(props: CheckoutFormProps) {
             <aside className="lg:col-span-5 xl:col-span-4">
               <OrderSummary
                 tutorName={reservation.tutorName}
-                tutorCredentials={tutor ? `${tutor.credentials} · ${tutor.institution}` : "Tutor verificado"}
+                tutorCredentials={tutor ? `${tutor.credentials} · ${formatInstitutions(tutor) || tutor.institution}` : "Tutor verificado"}
                 tutorPhotoUrl={tutor?.photoUrl ? tutorPhotoUrl(tutor.id) : null}
                 tutorRating={tutor?.rating ?? 0}
                 tutorReviews={tutor?.reviews ?? 0}

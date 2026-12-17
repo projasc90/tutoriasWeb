@@ -32,10 +32,17 @@ public static class CatalogsJson
     }
 
     /// <summary>
+    /// Piso de la tarifa por hora del tutor en colones (CRC). Coincide con el mínimo
+    /// que exigen los validadores del alta, del perfil y del panel Admin.
+    /// </summary>
+    public const int PriceMinFloorCrc = 7000;
+
+    /// <summary>
     /// Catálogos por defecto: los valores que estaban hardcodeados en
     /// <c>web/lib/data/*.ts</c>, <c>web/lib/api.ts</c> y
     /// <c>AvailabilityService.SupportedTimeZones</c>.
     /// </summary>
+
     public static CatalogsDto Defaults(DateTime updatedAt) => new(
         Institutions: InstitutionDefaults,
         InstitutionGroups: ["Universidad", "Colegio"],
@@ -44,7 +51,7 @@ public static class CatalogsJson
         RatingFilters: ["Cualquiera", "4.5+", "4.0+", "3.5+"],
         TimeZones: DefaultTimeZones,
         SuggestedSubjects: DefaultSuggestedSubjects,
-        PriceMinCrc: 0,
+        PriceMinCrc: PriceMinFloorCrc,
         PriceMaxCrc: 25000,
         PriceStepCrc: 1000,
         MaxBlockSessions: 4,

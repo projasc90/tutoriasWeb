@@ -8,7 +8,7 @@ namespace AuraLearn.Application.Services;
 
 /// <summary>
 /// Validador de la postulación de un profesor. Reglas de negocio:
-/// nombre/título/universidad/bio requeridos, 1-8 materias, tarifa CRC 1000-50000.
+/// nombre/título/universidad/bio requeridos, 1-8 materias, tarifa CRC 7000-50000.
 /// </summary>
 public class SubmitTutorApplicationValidator : AbstractValidator<SubmitTutorApplicationRequest>
 {
@@ -17,11 +17,13 @@ public class SubmitTutorApplicationValidator : AbstractValidator<SubmitTutorAppl
         RuleFor(r => r.FullName).NotEmpty().MaximumLength(200);
         RuleFor(r => r.Credentials).NotEmpty().MaximumLength(200);
         RuleFor(r => r.Specialization).MaximumLength(100);
-        RuleFor(r => r.Institution).NotEmpty().MaximumLength(100);
+        RuleFor(r => r.Institutions)
+            .Must((request, institutions) => InstitutionList.IsValid(request.Institution, institutions))
+            .WithMessage($"Selecciona entre 1 y {InstitutionList.MaxItems} instituciones (cada una de 2 a 100 caracteres).");
         RuleFor(r => r.Bio).NotEmpty().MaximumLength(1000);
         RuleFor(r => r.Subjects).NotEmpty().Must(s => s.Count <= 8)
             .WithMessage("Se permiten entre 1 y 8 materias");
-        RuleFor(r => r.PriceCrc).InclusiveBetween(1000, 50000);
+        RuleFor(r => r.PriceCrc).InclusiveBetween(7000, 50000);
         RuleFor(r => r.PriceUsd).InclusiveBetween(1, 100);
 
         // Teléfono de contacto/SINPE: obligatorio porque el giro de la liquidación se
@@ -69,7 +71,7 @@ public class TutorApplicationService(
             existing.Name = request.FullName;
             existing.Credentials = request.Credentials;
             existing.Specialization = request.Specialization;
-            existing.Institution = request.Institution;
+            existing.Institutions = InstitutionList.Resolve(request.Institution, request.Institutions);
             existing.Bio = request.Bio;
             existing.Subjects = [.. request.Subjects.Select(SubjectNormalizer.Normalize)];
             existing.PriceCrc = request.PriceCrc;
@@ -90,7 +92,7 @@ public class TutorApplicationService(
             Name = request.FullName,
             Credentials = request.Credentials,
             Specialization = request.Specialization,
-            Institution = request.Institution,
+            Institutions = InstitutionList.Resolve(request.Institution, request.Institutions),
             Bio = request.Bio,
             Subjects = [.. request.Subjects.Select(SubjectNormalizer.Normalize)],
             PriceCrc = request.PriceCrc,
@@ -188,11 +190,13 @@ public class TutorApplicationService(
 
     private static AdminTutorApplicationDto ToAdminDto(Tutor t, IReadOnlyList<TutorDocument> docs) =>
         new(
-            t.Id, t.UserId ?? Guid.Empty, t.Name, t.Credentials, t.Specialization, t.Institution, t.Bio,
+            t.Id, t.UserId ?? Guid.Empty, t.Name, t.Credentials, t.Specialization,
+            t.Institutions.FirstOrDefault() ?? "", t.Bio,
             t.Subjects, t.PriceCrc, t.PriceUsd, t.VerificationStatus.ToString(), t.CreatedAt,
             [.. docs.Select(d => new TutorDocumentItemDto(d.Id, d.Kind, d.FileName, d.ContentType, d.SizeBytes, d.UploadedAt))])
         {
             Phone = t.Phone,
+            Institutions = t.Institutions,
         };
 
     /// <summary>Etiqueta en español del tipo de documento (para el detalle del 409).</summary>

@@ -16,10 +16,11 @@ public class SinpeComprobanteValidator : AbstractValidator<SinpeComprobanteDto>
             .Equal(x => x.PriceCrc)
             .WithMessage("El monto del comprobante no coincide con el precio de la reserva.");
 
+        // El número de referencia es opcional: el archivo de evidencia es la prueba
+        // del pago. Si viene, se exige el formato mínimo/máximo de la columna.
         RuleFor(x => x.ConfirmationNumber)
-            .NotEmpty()
-            .MinimumLength(3)
-            .WithMessage("El número de confirmación debe tener al menos 3 caracteres.");
+            .Must(v => string.IsNullOrWhiteSpace(v) || (v.Trim().Length is >= 3 and <= 100))
+            .WithMessage("El número de confirmación debe tener entre 3 y 100 caracteres.");
 
         RuleFor(x => x.ReceptorPhone)
             .Equal(x => x.ReservationPhone)

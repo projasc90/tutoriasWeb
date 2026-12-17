@@ -11,12 +11,18 @@ public record SubmitTutorApplicationRequest(
     string FullName,
     string Credentials,
     string? Specialization,
-    string Institution,
+    string? Institution,
     string Bio,
     IReadOnlyList<string> Subjects,
     int PriceCrc,
     int PriceUsd)
 {
+    /// <summary>
+    /// Centros educativos (1-5). Si llega, tiene prioridad sobre <c>Institution</c>
+    /// (campo heredado de un solo valor).
+    /// </summary>
+    public IReadOnlyList<string>? Institutions { get; init; }
+
     /// <summary>
     /// Teléfono de contacto y de cobro (SINPE Móvil). Obligatorio y de 8 dígitos;
     /// se normaliza descartando guiones, espacios y el prefijo +506.
@@ -53,6 +59,9 @@ public record AdminTutorApplicationDto(
 {
     /// <summary>Teléfono de contacto/SINPE declarado en la postulación (8 dígitos).</summary>
     public string? Phone { get; init; }
+
+    /// <summary>Todos los centros educativos declarados en la postulación.</summary>
+    public IReadOnlyList<string> Institutions { get; init; } = [];
 }
 
 /// <summary>Decisión del administrador sobre una postulación.</summary>

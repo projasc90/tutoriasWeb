@@ -459,11 +459,10 @@ namespace AuraLearn.Infrastructure.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("featured");
 
-                    b.Property<string>("Institution")
+                    b.PrimitiveCollection<List<string>>("Institutions")
                         .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)")
-                        .HasColumnName("university");
+                        .HasColumnType("text[]")
+                        .HasColumnName("institutions");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -540,9 +539,6 @@ namespace AuraLearn.Infrastructure.Migrations
                     b.HasIndex("VerificationStatus")
                         .HasDatabaseName("ix_tutors_verification_status");
 
-                    b.HasIndex("Institution", "Rating")
-                        .HasDatabaseName("ix_tutors_university_rating");
-
                     b.ToTable("tutors", (string)null);
 
                     b.HasData(
@@ -555,7 +551,7 @@ namespace AuraLearn.Infrastructure.Migrations
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Credentials = "PhD Matemáticas",
                             Featured = true,
-                            Institution = "UCR",
+                            Institutions = new List<string> { "UCR" },
                             Name = "Dr. Carlos Solano",
                             PriceCrc = 14500,
                             PriceUsd = 28,
@@ -575,7 +571,7 @@ namespace AuraLearn.Infrastructure.Migrations
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Credentials = "M.Sc. Computación",
                             Featured = true,
-                            Institution = "TEC",
+                            Institutions = new List<string> { "TEC" },
                             Name = "Ing. Sofía Hernández",
                             PriceCrc = 16000,
                             PriceUsd = 31,
@@ -595,7 +591,7 @@ namespace AuraLearn.Infrastructure.Migrations
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Credentials = "M.Sc. Física",
                             Featured = false,
-                            Institution = "UCR",
+                            Institutions = new List<string> { "UCR" },
                             Name = "Prof. David Morales",
                             PriceCrc = 12000,
                             PriceUsd = 23,
@@ -615,7 +611,7 @@ namespace AuraLearn.Infrastructure.Migrations
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Credentials = "PhD Química",
                             Featured = false,
-                            Institution = "UNA",
+                            Institutions = new List<string> { "UNA" },
                             Name = "Dra. Marcela Vargas",
                             PriceCrc = 15000,
                             PriceUsd = 29,
@@ -635,7 +631,7 @@ namespace AuraLearn.Infrastructure.Migrations
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Credentials = "M.Sc. Economía",
                             Featured = false,
-                            Institution = "TEC",
+                            Institutions = new List<string> { "TEC" },
                             Name = "M.Sc. Javier Rodríguez",
                             PriceCrc = 13500,
                             PriceUsd = 26,
@@ -655,7 +651,7 @@ namespace AuraLearn.Infrastructure.Migrations
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Credentials = "PhD Biología",
                             Featured = false,
-                            Institution = "UCR",
+                            Institutions = new List<string> { "UCR" },
                             Name = "Dra. Laura Prop",
                             PriceCrc = 14000,
                             PriceUsd = 27,
@@ -675,7 +671,7 @@ namespace AuraLearn.Infrastructure.Migrations
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Credentials = "M.Sc. Ing. Eléctrica",
                             Featured = false,
-                            Institution = "TEC",
+                            Institutions = new List<string> { "TEC" },
                             Name = "Ing. Andrés González",
                             PriceCrc = 13000,
                             PriceUsd = 25,
@@ -695,7 +691,7 @@ namespace AuraLearn.Infrastructure.Migrations
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Credentials = "PhD Estadística",
                             Featured = false,
-                            Institution = "UCR",
+                            Institutions = new List<string> { "UCR" },
                             Name = "Dra. Carolina Morales",
                             PriceCrc = 15500,
                             PriceUsd = 30,
@@ -715,7 +711,7 @@ namespace AuraLearn.Infrastructure.Migrations
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Credentials = "M.Sc. Matemáticas",
                             Featured = true,
-                            Institution = "UNA",
+                            Institutions = new List<string> { "UNA" },
                             Name = "M.Sc. Ricardo Fernández",
                             PriceCrc = 12500,
                             PriceUsd = 24,
@@ -735,7 +731,7 @@ namespace AuraLearn.Infrastructure.Migrations
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Credentials = "M.Sc. Lingüística",
                             Featured = false,
-                            Institution = "UCR",
+                            Institutions = new List<string> { "UCR" },
                             Name = "M.Sc. María Pérez",
                             PriceCrc = 11000,
                             PriceUsd = 21,
@@ -755,7 +751,7 @@ namespace AuraLearn.Infrastructure.Migrations
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Credentials = "PhD Física Médica",
                             Featured = false,
-                            Institution = "TEC",
+                            Institutions = new List<string> { "TEC" },
                             Name = "Dr. Jorge Torres",
                             PriceCrc = 17000,
                             PriceUsd = 33,
@@ -775,7 +771,7 @@ namespace AuraLearn.Infrastructure.Migrations
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Credentials = "Ing. Civil",
                             Featured = false,
-                            Institution = "TEC",
+                            Institutions = new List<string> { "TEC" },
                             Name = "Ing. Ana Salas",
                             PriceCrc = 14000,
                             PriceUsd = 27,
@@ -1081,6 +1077,11 @@ namespace AuraLearn.Infrastructure.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
                         .HasColumnName("password_hash");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("phone");
 
                     b.Property<string>("PhotoUrl")
                         .HasMaxLength(500)

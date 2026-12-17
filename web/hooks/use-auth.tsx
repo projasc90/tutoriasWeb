@@ -11,8 +11,17 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { clearSession, readSession, saveSession, toSession, type StoredSession } from "@/lib/auth";
-import { googleLoginUser, loginUser, registerUser, type LoginPayload, type RegisterPayload } from "@/lib/api";
+import {
+  fetchMe,
+  googleLoginUser,
+  loginUser,
+  registerUser,
+  updateMyProfile as updateMyProfileRequest,
+  type LoginPayload,
+  type RegisterPayload,
+} from "@/lib/api";
 import { describeGoogleAuthError, signInWithGoogleIdToken, signOutFromFirebase } from "@/lib/firebase";
+import type { MyProfile, UpdateMyProfilePayload } from "@/lib/types/user-profile";
 
 type AuthState =
   | { status: "loading" } // restaurando del storage (evita flash del header)
@@ -29,6 +38,19 @@ type AuthContextValue = {
    * autenticación de la UI (login y registro comparten este flujo).
    */
   loginWithGoogle: () => Promise<{ ok: boolean; error?: string }>;
+  /**
+   * Guarda el nombre y el teléfono propios (PATCH /api/auth/me) y fusiona el
+   * perfil canónico en la sesión: el header muestra el nombre nuevo sin re-login.
+   */
+  updateProfile: (
+    payload: UpdateMyProfilePayload,
+  ) => Promise<{ ok: true; data: MyProfile } | { ok: false; error: string }>;
+  /**
+   * Relee el perfil del servidor (GET /api/auth/me) y actualiza la sesión
+   * persistida. Sin datos nuevos no hace nada; un fallo se ignora en silencio
+   * para no romper la página que lo invoca.
+   */
+  refreshProfile: () => Promise<void>;
   logout: () => void;
 };
 
@@ -82,6 +104,49 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return { ok: true };
   }, []);
 
+  // Ambos leen la sesión de localStorage en vez de depender de `state`: así el
+  // callback es estable (no cambia de identidad al renovar la sesión) y nunca
+  // trabaja con un token obsoleto por un cierre de render.
+  const updateProfile = useCallback(async (payload: UpdateMyProfilePayload) => {
+    const session = readSession();
+    if (!session) return { ok: false as const, error: "Tu sesión expiró. Vuelve a iniciar sesión." };
+
+    const result = await updateMyProfileRequest(session.token, payload);
+    if (!result.ok) return { ok: false as const, error: result.error };
+
+    const next: StoredSession = {
+      ...session,
+      fullName: result.data.fullName,
+      photoUrl: result.data.photoUrl,
+      phone: result.data.phone,
+    };
+    saveSession(next);
+    setState({ status: "authenticated", session: next });
+    return { ok: true as const, data: result.data };
+  }, []);
+
+  const refreshProfile = useCallback(async () => {
+    const session = readSession();
+    if (!session) return;
+
+    const result = await fetchMe(session.token);
+    if (!result.ok) return;
+
+    // Relee la sesión tras la espera: si el usuario cerró sesión mientras
+    // tanto, no se debe resucitar una sesión que ya no existe.
+    const current = readSession();
+    if (!current) return;
+
+    const next: StoredSession = {
+      ...current,
+      fullName: result.data.fullName,
+      photoUrl: result.data.photoUrl,
+      phone: result.data.phone,
+    };
+    saveSession(next);
+    setState({ status: "authenticated", session: next });
+  }, []);
+
   const logout = useCallback(() => {
     clearSession();
 
@@ -111,8 +176,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ state, login, register, loginWithGoogle, logout }),
-    [state, login, register, loginWithGoogle, logout],
+    () => ({
+      state,
+      login,
+      register,
+      loginWithGoogle,
+      updateProfile,
+      refreshProfile,
+      logout,
+    }),
+    [state, login, register, loginWithGoogle, updateProfile, refreshProfile, logout],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

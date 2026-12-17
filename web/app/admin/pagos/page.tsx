@@ -140,7 +140,9 @@ export default function AdminPaymentsPage() {
                         )}
                         <div>
                           <dt className="text-on-surface-variant">Nº confirmación</dt>
-                          <dd className="font-mono text-on-surface">{p.confirmationNumber}</dd>
+                          <dd className="font-mono text-on-surface">
+                            {p.confirmationNumber ?? "Sin número"}
+                          </dd>
                         </div>
                         <div>
                           <dt className="text-on-surface-variant">Monto reportado</dt>
@@ -199,7 +201,8 @@ export default function AdminPaymentsPage() {
             <div className="w-full max-w-md rounded-xl bg-surface-container-lowest p-6 shadow-xl">
               <h2 className="text-title-md font-bold text-on-surface">Rechazar comprobante</h2>
               <p className="mt-2 text-body-md text-on-surface-variant">
-                {rejectFor.tutorName} · {rejectFor.confirmationNumber}
+                {rejectFor.tutorName}
+                {rejectFor.confirmationNumber ? ` · ${rejectFor.confirmationNumber}` : ""}
               </p>
               <label className="mt-4 flex flex-col gap-1.5">
                 <span className="text-label-md font-semibold text-on-surface">Motivo (mínimo 10 caracteres)</span>

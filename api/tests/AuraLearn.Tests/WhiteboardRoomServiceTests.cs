@@ -60,7 +60,7 @@ public class WhiteboardRoomServiceTests
             UserId = TutorUserId,
             Name = "Ana",
             Credentials = "MSc",
-            Institution = "UCR",
+            Institutions = ["UCR"],
             Bio = "bio",
             PriceCrc = 10000,
         };

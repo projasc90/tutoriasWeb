@@ -12,6 +12,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { SiteHeader } from "@/components/landing/site-header";
 import { MaterialIcon } from "@/components/material-icon";
+import { formatInstitutions } from "@/lib/institutions";
 import { useTutorSlots } from "@/hooks/use-tutor-slots";
 import { useReservation } from "@/hooks/use-reservation";
 import { useAuth } from "@/hooks/use-auth";
@@ -235,7 +236,9 @@ export function TutorDetailView({ tutorId, tutor }: { tutorId: string; tutor: Tu
                         <MaterialIcon name="verified" className="text-[14px]" /> Verificado por TutHoras
                       </span>
                     </div>
-                    <p className="text-body-md text-on-surface-variant">{tutor.institution}</p>
+                    <p className="text-body-md text-on-surface-variant">
+                      {formatInstitutions(tutor) || tutor.institution}
+                    </p>
                   </div>
                 </div>
               </div>

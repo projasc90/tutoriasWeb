@@ -70,4 +70,15 @@ public class ReviewRepository(AuraLearnDbContext db) : IReviewRepository
         var average = await query.AverageAsync(r => (double)r.Stars, ct);
         return (Math.Round((decimal)average, 2, MidpointRounding.AwayFromZero), count);
     }
+
+    /// <inheritdoc />
+    public async Task<(decimal Average, int Count)> GetPlatformStatsAsync(CancellationToken ct)
+    {
+        var query = db.Reviews.AsNoTracking();
+        var count = await query.CountAsync(ct);
+        if (count == 0) return (0m, 0);
+
+        var average = await query.AverageAsync(r => (double)r.Stars, ct);
+        return (Math.Round((decimal)average, 2, MidpointRounding.AwayFromZero), count);
+    }
 }

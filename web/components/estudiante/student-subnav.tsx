@@ -2,7 +2,8 @@
 
 /**
  * Sub-navegación del panel del estudiante (/estudiante/*): Reservas ·
- * Monedero. Espejo de TutorSubnav; resaltado por ruta activa con usePathname.
+ * Monedero · Mi perfil. Espejo de TutorSubnav; resaltado por ruta activa con
+ * usePathname.
  */
 
 import Link from "next/link";
@@ -12,6 +13,7 @@ import { MaterialIcon } from "@/components/material-icon";
 const LINKS = [
   { href: "/estudiante/reservas", label: "Reservas", icon: "event_available" },
   { href: "/estudiante/monedero", label: "Monedero", icon: "account_balance_wallet" },
+  { href: "/estudiante/perfil", label: "Mi perfil", icon: "person" },
 ];
 
 export function StudentSubnav() {

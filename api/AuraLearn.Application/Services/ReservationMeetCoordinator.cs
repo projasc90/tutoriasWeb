@@ -140,7 +140,9 @@ public class ReservationMeetCoordinator(
             '\n',
             "Sesión 1-a-1 de TutHoras.",
             $"Tutor: {tutorName}",
-            !string.IsNullOrWhiteSpace(tutor?.Institution) ? $"Institución: {tutor.Institution}" : null,
+            tutor?.Institutions is { Count: > 0 } institutions
+                ? $"Institución: {string.Join(", ", institutions)}"
+                : null,
             $"Reserva: {reservation.Id}",
             "El enlace de esta videollamada también está en Mis reservas.",
             "Incluye pizarra colaborativa.");

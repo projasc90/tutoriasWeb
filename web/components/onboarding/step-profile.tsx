@@ -3,12 +3,13 @@
 import { useState } from "react";
 import { Field, inputClass } from "./shared";
 import { MaterialIcon } from "@/components/material-icon";
-import { INSTITUTION_GROUPS, institutionsByGroup } from "@/lib/data/institutions";
+import { InstitutionMultiSelect, MAX_INSTITUTIONS } from "@/components/institutions/institution-multi-select";
 
 export type ProfileData = {
   credentials: string;
   specialization: string;
-  institution: string;
+  /** Centros educativos declarados (1-5). El primero viaja como `institution`. */
+  institutions: string[];
   bio: string;
 };
 
@@ -28,7 +29,10 @@ export function StepProfile({
     const next: typeof errors = {};
     if (data.credentials.trim().length < 3) next.credentials = "Ingresa tu título o credencial.";
     if (data.specialization.length > 100) next.specialization = "Máximo 100 caracteres.";
-    if (!data.institution) next.institution = "Selecciona tu colegio o universidad.";
+    if (!data.institutions.length) next.institutions = "Selecciona al menos un colegio o universidad.";
+    if (data.institutions.length > MAX_INSTITUTIONS) {
+      next.institutions = `Puedes declarar hasta ${MAX_INSTITUTIONS} centros educativos.`;
+    }
     if (data.bio.trim().length < 40) next.bio = "Cuéntanos un poco más (mínimo 40 caracteres).";
     setErrors(next);
     return Object.keys(next).length === 0;
@@ -85,34 +89,13 @@ export function StepProfile({
         />
       </Field>
 
-      <Field label="Institución de procedencia" htmlFor="institution" error={errors.institution}>
-        <div className="relative">
-          <select
-            id="institution"
-            value={data.institution}
-            onChange={(e) => setData((d) => ({ ...d, institution: e.target.value }))}
-            aria-invalid={!!errors.institution}
-            className={`${inputClass} appearance-none pr-10 ${data.institution ? "" : "text-outline"}`}
-          >
-            <option value="" disabled>
-              Selecciona tu colegio o universidad
-            </option>
-            {INSTITUTION_GROUPS.map((group) => (
-              <optgroup key={group} label={group}>
-                {institutionsByGroup(group).map((i) => (
-                  <option key={i.value} value={i.value}>
-                    {i.value}
-                  </option>
-                ))}
-              </optgroup>
-            ))}
-          </select>
-          <MaterialIcon
-            name="expand_more"
-            className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[20px] text-on-surface-variant"
-          />
-        </div>
-      </Field>
+      <InstitutionMultiSelect
+        id="institution"
+        label="Centros educativos de procedencia"
+        value={data.institutions}
+        onChange={(institutions) => setData((d) => ({ ...d, institutions }))}
+        error={errors.institutions}
+      />
 
       <Field
         label="Cuéntanos sobre ti"

@@ -12,7 +12,7 @@
  * `availability`, `minRating`, `priceMin`, `priceMax`).
  */
 
-import { ALL_INSTITUTIONS, AVAILABILITIES, DEFAULT_FILTERS } from "@/lib/data/tutors";
+import { ALL_INSTITUTIONS, AVAILABILITIES, DEFAULT_FILTERS, MIN_PRICE_CRC } from "@/lib/data/tutors";
 import type { FilterState } from "@/lib/types/tutor";
 
 /**
@@ -48,8 +48,9 @@ export function parseFilters(params: URLSearchParams): FilterState {
     availability: normalizeAvailability(params.get("availability")),
     // Solo se aceptan las opciones que ofrece la UI; el resto cae al default.
     minRating: minRating && /^\d(\.\d)?$/.test(minRating) ? `${minRating}+` : DEFAULT_FILTERS.minRating,
-    priceMin: Number.isFinite(priceMin) && priceMin > 0 ? priceMin : DEFAULT_FILTERS.priceMin,
-    priceMax: Number.isFinite(priceMax) && priceMax > 0 && priceMax < DEFAULT_FILTERS.priceMax
+    // El piso de precio es ₡7.000: un valor menor cae al default (no se admite ₡0).
+    priceMin: Number.isFinite(priceMin) && priceMin >= MIN_PRICE_CRC ? priceMin : DEFAULT_FILTERS.priceMin,
+    priceMax: Number.isFinite(priceMax) && priceMax > 0 && priceMax <= DEFAULT_FILTERS.priceMax
       ? priceMax
       : DEFAULT_FILTERS.priceMax,
   };

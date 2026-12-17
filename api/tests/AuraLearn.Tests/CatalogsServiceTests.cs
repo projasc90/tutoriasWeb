@@ -34,9 +34,22 @@ public class CatalogsServiceTests
         Assert.Equal(10, catalogs.SuggestedSubjects.Count);
         Assert.Equal(4, catalogs.MaxBlockSessions);
         Assert.Equal(520, catalogs.CrcPerUsd);
-        Assert.Equal(0, catalogs.PriceMinCrc);
+        Assert.Equal(7000, catalogs.PriceMinCrc);
         Assert.Equal(25000, catalogs.PriceMaxCrc);
         Assert.Equal(1000, catalogs.PriceStepCrc);
+    }
+
+    [Fact]
+    public async Task Get_con_fila_guardada_bajo_el_piso_de_precio_devuelve_7000()
+    {
+        var stored = CatalogsJson.Defaults(new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc))
+            with { PriceMinCrc = 0 };
+        _repository.GetAsync(Arg.Any<CancellationToken>())
+            .Returns(new PlatformCatalog { Content = CatalogsJson.Serialize(stored) });
+
+        var catalogs = await _service.GetAsync(default);
+
+        Assert.Equal(7000, catalogs.PriceMinCrc);
     }
 
     [Fact]

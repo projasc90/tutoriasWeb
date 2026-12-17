@@ -8,7 +8,8 @@ import { SiteHeader } from "@/components/landing/site-header";
 import { TutorRating } from "@/components/tutor/tutor-rating";
 import { useTutors } from "@/hooks/use-tutors";
 import { tutorPhotoUrl } from "@/lib/api";
-import { ALL_INSTITUTIONS, DEFAULT_FILTERS } from "@/lib/data/tutors";
+import { ALL_INSTITUTIONS, DEFAULT_FILTERS, MIN_PRICE_CRC } from "@/lib/data/tutors";
+import { formatInstitutions } from "@/lib/institutions";
 import { useCatalogs } from "@/hooks/use-catalogs";
 import type { PlatformCatalogs } from "@/lib/catalogs";
 import { applySort } from "@/lib/filters";
@@ -36,7 +37,7 @@ export function TutoresDirectory({ initialFilters }: { initialFilters?: FilterSt
     query: filters.query || undefined,
     institution: filters.institution,
     minRating: filters.minRating === "Cualquiera" ? undefined : parseFloat(filters.minRating),
-    priceMin: filters.priceMin > 0 ? filters.priceMin : undefined,
+    priceMin: filters.priceMin >= MIN_PRICE_CRC ? filters.priceMin : undefined,
     priceMax: filters.priceMax < 25000 ? filters.priceMax : undefined,
     // Filtro por slots reales, no por una columna inventada en el cliente.
     availability: filters.availability,
@@ -189,7 +190,9 @@ function FilterSidebar({
   return (
     <div className="flex flex-col gap-6 rounded-xl bg-surface-container-lowest p-5 shadow-sm">
       <div>
-        <h3 className="mb-3 text-title-md font-bold text-on-surface">Institución</h3>
+        <h3 className="mb-3 text-title-md font-bold text-on-surface">
+          ¿De dónde prefieres que el tutor sea egresado?
+        </h3>
         <div className="flex flex-col gap-2">
           {institutionOptions.map((inst) => (
             <label key={inst} className="flex cursor-pointer items-center gap-2.5">
@@ -242,8 +245,13 @@ function FilterSidebar({
             min={catalogs.priceMinCrc}
             max={catalogs.priceMaxCrc}
             step={catalogs.priceStepCrc}
-            value={filters.priceMin}
-            onChange={(e) => onChange({ ...filters, priceMin: Number(e.target.value) })}
+            value={Math.max(filters.priceMin, MIN_PRICE_CRC)}
+            onChange={(e) =>
+              onChange({
+                ...filters,
+                priceMin: Math.max(MIN_PRICE_CRC, Number(e.target.value) || MIN_PRICE_CRC),
+              })
+            }
             className="w-full rounded-lg bg-surface-container-low px-3 py-2 text-on-surface text-sm focus:outline-none focus:ring-2 focus:ring-primary"
             placeholder="Mín"
           />
@@ -336,7 +344,9 @@ function TutorCard({ tutor }: { tutor: Tutor }) {
               )}
             </div>
             <p className="text-primary text-label-md font-semibold">{tutor.credentials}</p>
-            <p className="text-label-sm text-on-surface-variant">{tutor.institution}</p>
+            <p className="text-label-sm text-on-surface-variant">
+              {formatInstitutions(tutor) || tutor.institution}
+            </p>
             <div className="mt-1">
               <TutorRating rating={tutor.rating} reviews={tutor.reviews} />
             </div>

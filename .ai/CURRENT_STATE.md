@@ -7,55 +7,40 @@ maxLines: 60
 
 # Estado actual — TutHoras
 
-**Fecha:** 2026-12-13 · **web:** 0.47.0 · **app:** 0.1.1 · **api:** .NET 10 (589 tests)
+**Fecha:** 2026-12-16 · **web:** 0.49.0 · **app:** 0.1.2 · **api:** .NET 10 (606 tests)
 
 ## Componentes
 
 | Componente | Estado |
 |------------|--------|
-| `api/` | Activo. 589 tests (10 omitidos sin `AURALEARN_TEST_POSTGRES`). Teléfono SINPE del tutor en alta, perfil, liquidación y reserva. |
-| `web/` | Activo. 39 rutas. Fila del cargo de servicio a `text-label-sm`. |
-| `app/` | Activo. 49 tests. **Desalineada**: no muestra el cargo de servicio (el checkout sí cobra el monto correcto). |
+| `api/` | Activo. 606 tests (10 omitidos sin `AURALEARN_TEST_POSTGRES`). Multi-institución (`tutors.institutions`) y comprobante sin número opcional. |
+| `web/` | Activo. Filtro «¿De dónde prefieres que el tutor sea egresado?», piso ₡7.000 y hasta 5 centros en perfil/alta. |
+| `app/` | Activo. 49 tests. **Desalineada**: sin cargo de servicio, perfil de estudiante ni multi-institución (API compatible). |
 | `docs/manual/` | Activo. PDF de 46 páginas; falta captura de `/checkout/<id>`. |
 | `portal/` | Reservado. |
 
-## Último entregado (0.47.0 — 2026-12-13)
-**Teléfono de contacto/SINPE del tutor + fila del cargo más pequeña.**
-- `tutors.phone` obligatorio (8 dígitos, normalizado) en el alta (paso Documentos) y en el perfil.
-- El Admin lo ve y lo precarga al girar; el estudiante lo ve solo en reservas pagadas
-  (el API lo anula en `PendingPayment`).
-- El catálogo público **no** expone el número.
+## Último entregado (0.49.0 — 2026-12-16)
+**Checkout SINPE, múltiples instituciones y mínimo ₡7.000.**
+- Checkout: etiqueta «Número de teléfono de quien envía» y número de comprobante opcional.
+- Tutores: hasta 5 centros educativos (`tutors.institutions text[]`); el filtro por institución
+  encuentra al tutor en cualquiera. `institution` (primera) se conserva para la app Flutter.
+- Filtro de precio y tarifa mínima del tutor en **₡7.000** (catálogo, defaults, validadores y UI).
+- Tests backend **606** (10 omitidos): `InstitutionListTests` + casos de comprobante opcional.
 
-## Anterior (0.46.0 — 2026-12-13)
-**Términos, privacidad y ayuda editables**, logout a la portada e iconos de contacto.
+## Anterior (0.48.0 — 2026-12-14)
+Perfil del estudiante `/estudiante/perfil` (`users.phone`, `PATCH /api/auth/me`), calificación
+real del hero (`GET /api/landing/rating` + toggle `showRating`) y CI con `next typegen`.
 
-## Anterior (0.45.0 — 2026-12-12)
-**Cargo de servicio de la plataforma + icono `percent` + `/admin/ingresos`.**
-- Regla nueva (monto ₡ + descripción) que se **suma al total del estudiante**, una vez por
-  compra; vacía ⇒ no aparece en la reserva ni en el checkout. Snapshot en
-  `reservations.platform_fee_crc`.
-- La **comisión %** de siempre no cambió: se retiene al tutor al completar la sesión.
-- `GET /api/admin/revenue` agrega cargos (por `confirmed_at`) y comisiones (del ledger).
-
-## Anterior (0.44.0 — 2026-12-12)
-**Paleta de matemáticas con riel vertical y tamaño previo** (GOTCHA-090). Detalle en
-`version-changes.md`.
-
-## Anterior (0.43.0 — 2026-12-12)
-Texto escribible (GOTCHA-088) y raíz cuadrada dibujada.
-
-## Anterior (0.42.0 — 2026-12-12)
-El Gestor de Disponibilidad marca los cupos reservados (ventana de 7 días).
+## Anterior (0.47.0 — 2026-12-13)
+Teléfono SINPE del tutor (`tutors.phone`), visible al girar y en reservas pagadas.
 
 ## Pendientes inmediatos
-1. **Cargo de servicio en Flutter**: `booking_sheet.dart` y `checkout_screen.dart`.
+1. **App Flutter**: cargo de servicio, perfil de estudiante y multi-institución.
 2. **Pizarra — Fase 3**: dos participantes reales (formas, goma cruzada, cierre brusco).
-3. **App Flutter**: `checkout_screen.dart` con `88888888`; zona horaria fija en
-   `booking-engine` y `lib/time.ts`.
-4. **`/checkout/<id>`**: crear reserva y capturar con `scripts/capture.mjs`.
-5. Despliegue real: env de ambos Vercel + `migrate` + `scripts/smoke.sh`; email de
+3. **`/checkout/<id>`**: crear reserva y capturar con `scripts/capture.mjs`.
+4. Despliegue real: env de ambos Vercel + `migrate` + `scripts/smoke.sh`; email de
    confirmación; Firebase móvil (`google-services.json`).
-6. CSP: endurecer `Report-Only` · editor de catálogos · guard server-side (ADR).
+5. CSP: endurecer `Report-Only` · editor de catálogos · guard server-side (ADR).
 
 ## Reglas vivas (el catálogo completo está en `CONVENTIONS.md`)
 

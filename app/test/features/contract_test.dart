@@ -19,7 +19,7 @@ void main() {
       'ratingFilters': ['Cualquiera', '4.5+', '4.0+', '3.5+'],
       'timeZones': ['America/Costa_Rica', 'UTC'],
       'suggestedSubjects': ['Matemáticas', 'Física'],
-      'priceMinCrc': 0,
+      'priceMinCrc': 7000,
       'priceMaxCrc': 25000,
       'priceStepCrc': 1000,
       'maxBlockSessions': 4,

@@ -10,7 +10,70 @@ maxLines: 120
 > Máximo 5 entradas. La más reciente arriba con detalle; las anteriores en tabla
 > compacta.
 
-## Sprint actual — Teléfono SINPE del tutor (0.47.0)
+## Sprint actual — Checkout SINPE, multi-institución y mínimo ₡7.000 (0.49.0)
+
+**Periodo:** 2026-12-16 · plan `docs/plans/2026-12-16-checkout-instituciones-minimo/`
+
+### Qué motivó el cambio
+Cuatro peticiones: renombrar el teléfono del emisor en el checkout (y hacer opcional el
+número de comprobante), permitir varios centros educativos por tutor, cambiar el título del
+filtro de institución y subir el mínimo de precio de ₡0 a ₡7.000.
+
+### Decisiones cerradas (no reabrir)
+- **Multi-institución solo web**: `Tutor.Institutions` (`text[]`, 1-5, sin duplicados) y
+  `InstitutionList` como única regla. Los DTOs conservan `Institution` (primera) y añaden
+  `Institutions` (`init`); si llega la lista tiene prioridad sobre el campo heredado.
+- **El comprobante sin número no participa en la idempotencia**: `ConfirmationNumber`
+  nullable en DTOs; la unicidad solo se consulta si viene número.
+- **₡7.000 es el piso del filtro y la tarifa mínima del tutor**: `CatalogsJson.PriceMinFloorCrc`;
+  `CatalogsService` eleva filas guardadas con 0 a 7000; validadores del alta/perfil/Admin a 7000.
+- **El filtro de institución conserva el parámetro `institution`** y la opción «Todas»; solo
+  cambia el título («¿De dónde prefieres que el tutor sea egresado?»).
+- App Flutter: solo se alineó el mínimo de tarifa/catálogo; no cambia el contrato.
+
+### Trampas encontradas
+- La migración scaffoldada de EF propone `DropColumn university` **antes** de `AddColumn
+  institutions` y sin backfill (pérdida de datos): se reescribió a mano
+  (add + `UPDATE … ARRAY[university]` + drop índice/columna) y se limpiaron los `UpdateData`.
+- El `sed` en tests cambió `Institution = "X"` a `Institutions = ["X"]`, pero quedaron
+  aserciones con `Institution` heredado y un constructor de `Slot` con `Institution = _tutor.Institution`
+  que había que migrar a mano.
+
+### Siguiente
+Probar en navegador el checkout sin número de comprobante y el multiselect; valorar
+multi-institución en Flutter.
+
+## Sprint anterior — Perfil del estudiante, calificación real y CI (0.48.0)
+
+**Periodo:** 2026-12-14 · plan `docs/plans/2026-12-14-perfil-rating-ci/`
+
+### Qué motivó el cambio
+Cuatro peticiones: icono `%` del checkout demasiado grande, página de perfil del estudiante,
+el *Type-check* de `web-ci` fallaba siempre, y el badge «4.98 / 5.0» de la portada era texto
+inventado del CMS.
+
+### Decisiones cerradas (no reabrir)
+- **Perfil solo web**: la app Flutter queda como follow-up.
+- **`users.phone` es contacto del usuario**; `tutors.phone` sigue siendo el cobro SINPE. Se
+  normaliza con `TutorPhone` (8 dígitos CR). `PATCH /api/auth/me`: `null` = no tocar,
+  `""` = borrar; sin campos ⇒ 422.
+- **La calificación del hero es derivada**: `GET /api/landing/rating` = AVG(2 dec) + COUNT de
+  `reviews`. Se quitaron `ratingValue`/`ratingCaption` del CMS; solo queda `showRating`
+  (`WithBlanks` → true). **0 reseñas ⇒ badge oculto.**
+- **CI**: `type-check` = `next typegen && tsc --noEmit`; no versionar `next-env.d.ts`.
+- **Icono `%`**: `text-[11px]` (tamaño real de `text-label-sm`), no `size-4`.
+
+### Trampas encontradas
+- El scaffolder de EF volvió a meter los 12 `UpdateData` de `tutors` (GOTCHA-025): se
+  limpiaron a mano en `AddUserPhone`.
+- `GET /api/landing` sin fila en BD devuelve `LandingContentJson.Defaults` **sin** pasar por
+  `WithBlanks`: los flags salen `null` y los resuelve el frontend con `?? true`.
+- Sin `next typegen`, `tsc` falla en un checkout limpio por `LayoutProps<"/">` (GOTCHA-091).
+
+### Siguiente
+Probar en navegador `/estudiante/perfil` y el toggle del hero; replicar perfil en Flutter.
+
+## Sprint anterior — Teléfono SINPE del tutor (0.47.0)
 
 **Periodo:** 2026-12-13 · plan `docs/plans/2026-12-13-tutor-contact-phone/`
 

@@ -188,7 +188,10 @@ public static class BookingBlockLimits
 /// <summary>
 /// Solicitud de comprobante SINPE del estudiante.
 /// </summary>
-/// <param name="ConfirmationNumber">Número de referencia del comprobante.</param>
+/// <param name="ConfirmationNumber">
+/// Número de referencia del comprobante. <b>Opcional</b>: null, vacío o solo
+/// espacios equivale a «sin número» (no se usa para idempotencia).
+/// </param>
 /// <param name="AmountCrc">Monto declarado (se valida contra el total de la reserva o del bloque).</param>
 /// <param name="Phone">Teléfono emisor.</param>
 /// <param name="Comprobante">
@@ -197,7 +200,7 @@ public static class BookingBlockLimits
 /// id del estudiante (nadie puede adoptar el archivo de otro).
 /// </param>
 public record SubmitComprobanteRequest(
-    string ConfirmationNumber,
+    string? ConfirmationNumber,
     int AmountCrc,
     string? Phone,
     ComprobanteAttachmentRequest? Comprobante = null);
@@ -245,7 +248,7 @@ public record AdminPaymentDto(
     string TutorName,
     DateTime StartAt,
     int PriceCrc,
-    string ConfirmationNumber,
+    string? ConfirmationNumber,
     int? ComprobanteAmountCrc,
     string? ComprobantePhone,
     DateTime SubmittedAt)
@@ -270,7 +273,7 @@ public sealed record SinpeConfig(string ReceptorPhone);
 /// antes de llamar al validador).
 /// </summary>
 public record SinpeComprobanteDto(
-    string ConfirmationNumber,
+    string? ConfirmationNumber,
     int AmountCrc,
     string ReceptorPhone,
     string ReservationPhone,

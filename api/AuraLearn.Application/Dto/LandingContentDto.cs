@@ -85,6 +85,14 @@ public record LandingLinkDto(string Label, string? Href, bool? Hidden = null);
 /// <summary>Icono Material + texto (distintivos del hero y del footer).</summary>
 public record LandingBadgeDto(string Icon, string Text);
 
+/// <summary>
+/// Agregado real de reseñas de la plataforma para el badge del hero.
+/// <see cref="Count"/> 0 ⇒ el badge no se muestra: nunca una calificación inventada.
+/// </summary>
+/// <param name="Average">Media de estrellas con 2 decimales (0 si no hay reseñas).</param>
+/// <param name="Count">Número total de reseñas.</param>
+public record PlatformRatingDto(decimal Average, int Count);
+
 /// <summary>Hero: titular, buscador y tarjetas decorativas.</summary>
 public record LandingHeroDto(
     string Eyebrow,
@@ -117,18 +125,21 @@ public record LandingHeroSearchDto(
 /// </param>
 /// <param name="ShowLiveLabel">Muestra la píldora «En Vivo». null → true.</param>
 /// <param name="ShowSessionCard">Muestra la tarjeta inferior de la sesión. null → true.</param>
+/// <param name="ShowRating">
+/// Muestra el badge de calificación del hero. null → true. El <b>valor</b> ya no
+/// se edita aquí: se calcula de las reseñas reales (<c>GET /api/landing/rating</c>).
+/// </param>
 public record LandingHeroShowcaseDto(
     string LiveLabel,
     string SessionEyebrow,
     string SessionTitle,
     string SessionInitials,
-    string RatingValue,
-    string RatingCaption,
     string InstantTitle,
     string InstantSubtitle,
     string? ImagePath = null,
     bool? ShowLiveLabel = null,
-    bool? ShowSessionCard = null);
+    bool? ShowSessionCard = null,
+    bool? ShowRating = null);
 
 /// <summary>Franja de instituciones (siglas + nombre + tono + icono opcional).</summary>
 public record LandingTrustStripDto(

@@ -70,7 +70,7 @@ export const CATALOGS_FALLBACK: PlatformCatalogs = {
     "Programación",
     "Estadística",
   ],
-  priceMinCrc: 0,
+  priceMinCrc: 7000,
   priceMaxCrc: 25000,
   priceStepCrc: 1000,
   maxBlockSessions: 4,

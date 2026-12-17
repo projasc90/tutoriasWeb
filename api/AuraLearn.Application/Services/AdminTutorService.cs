@@ -26,10 +26,13 @@ public class AdminUpdateTutorValidator : AbstractValidator<AdminUpdateTutorReque
         RuleFor(r => r.Name).Length(3, 200).When(r => r.Name is not null);
         RuleFor(r => r.Credentials).Length(2, 200).When(r => r.Credentials is not null);
         RuleFor(r => r.Specialization).MaximumLength(100).When(r => r.Specialization is not null);
-        RuleFor(r => r.Institution).Length(2, 100).When(r => r.Institution is not null);
+        RuleFor(r => r.Institutions)
+            .Must((request, institutions) => InstitutionList.IsValid(request.Institution, institutions))
+            .When(r => r.Institutions is not null || r.Institution is not null)
+            .WithMessage($"Selecciona entre 1 y {InstitutionList.MaxItems} instituciones (cada una de 2 a 100 caracteres).");
         // Rango amplio pero acotado: por debajo no cubre ni una hora de trabajo,
         // por encima no es una tarifa de tutoría realista en colones.
-        RuleFor(r => r.PriceCrc).InclusiveBetween(1000, 500_000).When(r => r.PriceCrc.HasValue);
+        RuleFor(r => r.PriceCrc).InclusiveBetween(7000, 500_000).When(r => r.PriceCrc.HasValue);
         RuleFor(r => r.Bio).Length(20, 1000).When(r => r.Bio is not null);
         RuleFor(r => r.Subjects)
             .Must(s => s!.Count is >= 1 and <= 12)
@@ -121,9 +124,9 @@ public class AdminTutorService(
             tutor.Specialization = Normalize(request.Specialization);
             changed = true;
         }
-        if (request.Institution is not null)
+        if (request.Institutions is not null || request.Institution is not null)
         {
-            tutor.Institution = request.Institution.Trim();
+            tutor.Institutions = InstitutionList.Resolve(request.Institution, request.Institutions);
             changed = true;
         }
         if (request.PriceCrc is not null)
@@ -180,7 +183,7 @@ public class AdminTutorService(
         row.Email,
         row.Tutor.Credentials,
         row.Tutor.Specialization,
-        row.Tutor.Institution,
+        row.Tutor.Institutions.FirstOrDefault() ?? "",
         row.Tutor.Subjects,
         row.Tutor.PriceCrc,
         row.Tutor.PriceUsd,
@@ -192,7 +195,10 @@ public class AdminTutorService(
         row.IsActive,
         row.CompletedSessions,
         row.PendingPayoutCrc,
-        row.Tutor.CreatedAt);
+        row.Tutor.CreatedAt)
+    {
+        Institutions = row.Tutor.Institutions,
+    };
 
     private static string ErrorCodeFor(string propertyName) => propertyName switch
     {
@@ -200,6 +206,7 @@ public class AdminTutorService(
         nameof(AdminUpdateTutorRequest.Credentials) => AdminTutorErrors.InvalidCredentials,
         nameof(AdminUpdateTutorRequest.Specialization) => AdminTutorErrors.InvalidSpecialization,
         nameof(AdminUpdateTutorRequest.Institution) => AdminTutorErrors.InvalidInstitution,
+        nameof(AdminUpdateTutorRequest.Institutions) => AdminTutorErrors.InvalidInstitution,
         nameof(AdminUpdateTutorRequest.PriceCrc) => AdminTutorErrors.InvalidPrice,
         nameof(AdminUpdateTutorRequest.Bio) => AdminTutorErrors.InvalidBio,
         nameof(AdminUpdateTutorRequest.Subjects) => AdminTutorErrors.InvalidSubjects,

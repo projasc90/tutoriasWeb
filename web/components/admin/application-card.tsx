@@ -9,6 +9,7 @@
 import { useState } from "react";
 import { MaterialIcon } from "@/components/material-icon";
 import { fetchTutorDocumentBlobUrl, type AdminTutorApplication } from "@/lib/api";
+import { tutorInstitutions } from "@/lib/institutions";
 import type { TutorDocumentItem, TutorDocumentKindName } from "@/lib/types/tutor-application";
 
 const STATUS_LABELS: Record<string, { label: string; className: string }> = {
@@ -93,7 +94,7 @@ export function ApplicationCard({
             {application.specialization ? ` — ${application.specialization}` : ""}
           </p>
           <p className="text-label-sm text-on-surface-variant">
-            {application.institution} · postuló el {submitted}
+            {tutorInstitutions(application).join(" · ") || application.institution} · postuló el {submitted}
           </p>
         </div>
       </div>

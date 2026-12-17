@@ -16,11 +16,13 @@ public class UpdateTutorProfileValidator : AbstractValidator<UpdateTutorProfileR
     {
         RuleFor(r => r.Credentials).NotEmpty().MaximumLength(200);
         RuleFor(r => r.Specialization).MaximumLength(100);
-        RuleFor(r => r.Institution).NotEmpty().MaximumLength(100);
+        RuleFor(r => r.Institutions)
+            .Must((request, institutions) => InstitutionList.IsValid(request.Institution, institutions))
+            .WithMessage($"Selecciona entre 1 y {InstitutionList.MaxItems} instituciones (cada una de 2 a 100 caracteres).");
         RuleFor(r => r.Bio).NotEmpty().MaximumLength(1000);
         RuleFor(r => r.Subjects).NotEmpty().Must(s => s.Count <= 8)
             .WithMessage("Se permiten entre 1 y 8 materias");
-        RuleFor(r => r.PriceCrc).InclusiveBetween(1000, 50000);
+        RuleFor(r => r.PriceCrc).InclusiveBetween(7000, 50000);
         RuleFor(r => r.PriceUsd).InclusiveBetween(1, 100);
 
         // Misma regla que el alta: el número se usa para girar la liquidación, así
@@ -82,7 +84,7 @@ public class TutorProfileService(
 
         tutor.Credentials = request.Credentials;
         tutor.Specialization = request.Specialization;
-        tutor.Institution = request.Institution;
+        tutor.Institutions = InstitutionList.Resolve(request.Institution, request.Institutions);
         tutor.Bio = request.Bio;
         tutor.Subjects = [.. request.Subjects.Select(SubjectNormalizer.Normalize)];
         tutor.PriceCrc = request.PriceCrc;
@@ -117,7 +119,7 @@ public class TutorProfileService(
     }
 
     private static TutorProfileResponse ToResponse(Tutor t) =>
-        new(t.Id, t.Name, t.Credentials, t.Specialization, t.Institution, t.Bio,
+        new(t.Id, t.Name, t.Credentials, t.Specialization, t.Institutions.FirstOrDefault() ?? "", t.Bio,
             t.Subjects, t.PriceCrc, t.PriceUsd, t.VerificationStatus.ToString(), t.RejectionReason,
             TutorPhotoService.PhotoUrlOrNull(t))
         {
@@ -126,5 +128,6 @@ public class TutorProfileService(
             ApproachHidden = t.ApproachHidden,
             ReviewsHidden = t.ReviewsHidden,
             Phone = t.Phone,
+            Institutions = t.Institutions,
         };
 }

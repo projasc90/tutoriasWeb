@@ -97,3 +97,18 @@
   guardar medianoche local o formatear con `timeZone: "UTC"`; nunca dejar que un `00:00Z` se
   convierta a otra zona.
 - **Contexto:** 2026-12-13 — páginas legales editables (`web/lib/landing/legal.ts`).
+
+## ERR-FE-008 — `web-ci` falla siempre en *Type-check*: `Cannot find name 'LayoutProps'`
+
+- **Nombre:** `error TS2304: Cannot find name 'LayoutProps'` en GitHub Actions (en local pasa)
+- **Síntoma:** el job `web-ci` se pone rojo en el paso `npx tsc --noEmit` con
+  `app/layout.tsx(85): Cannot find name 'LayoutProps'`, aunque `npm run lint`, `next build` y el
+  editor funcionan en la máquina de desarrollo.
+- **Causa:** `LayoutProps<"/">` es un tipo global que Next 16 genera en `.next/types/routes.d.ts`
+  y al que apunta `next-env.d.ts`. Ambos están en `.gitignore`; en un checkout limpio de CI no
+  existen y `tsc` corre antes de que cualquier comando de Next los genere.
+- **Solución:** ejecutar `next typegen` antes de `tsc`. El repo lo encapsula en
+  `web/package.json` → `"type-check": "next typegen && tsc --noEmit"` y el workflow usa
+  `npm run type-check`. Para reproducirlo localmente: borrar `web/.next` y `web/next-env.d.ts`
+  y correr el script.
+- **Contexto:** 2026-12-14 — GOTCHA-091, v0.48.0.

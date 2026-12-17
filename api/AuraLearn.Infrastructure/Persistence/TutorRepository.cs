@@ -32,7 +32,7 @@ public class TutorRepository(AuraLearnDbContext db) : ITutorRepository
         }
 
         if (!string.IsNullOrWhiteSpace(criteria.Institution) && criteria.Institution != "Todas")
-            query = query.Where(t => t.Institution == criteria.Institution);
+            query = query.Where(t => t.Institutions.Contains(criteria.Institution));
 
         if (criteria.MinRating.HasValue)
             query = query.Where(t => t.Rating >= criteria.MinRating.Value);

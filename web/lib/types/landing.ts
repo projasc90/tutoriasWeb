@@ -105,8 +105,6 @@ export type LandingHeroShowcase = {
   sessionEyebrow: string;
   sessionTitle: string;
   sessionInitials: string;
-  ratingValue: string;
-  ratingCaption: string;
   instantTitle: string;
   instantSubtitle: string;
   /**
@@ -118,6 +116,11 @@ export type LandingHeroShowcase = {
   showLiveLabel?: boolean;
   /** Muestra la tarjeta inferior de la sesión (por defecto sí). */
   showSessionCard?: boolean;
+  /**
+   * Muestra el badge de calificación del hero (por defecto sí). El valor NO se
+   * edita aquí: sale de las reseñas reales (`GET /api/landing/rating`).
+   */
+  showRating?: boolean;
 };
 
 export type LandingHero = {

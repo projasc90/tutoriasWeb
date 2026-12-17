@@ -121,7 +121,7 @@ public class EfTransactionStrategyTests : IAsyncLifetime
             UserId = tutorUser.Id,
             Name = "M.Sc. Tutor de Prueba",
             Credentials = "M.Sc. Pruebas",
-            Institution = "TEC",
+            Institutions = ["TEC"],
             Subjects = ["Cálculo I"],
             PriceCrc = 14500,
             PriceUsd = 28,

@@ -29,7 +29,11 @@ public record AdminTutorDto(
     bool IsActive,
     int CompletedSessions,
     int PendingPayoutCrc,
-    DateTime CreatedAt);
+    DateTime CreatedAt)
+{
+    /// <summary>Todos los centros educativos del tutor (1-5).</summary>
+    public IReadOnlyList<string> Institutions { get; init; } = [];
+}
 
 /// <summary>
 /// Edición de los datos de perfil de un tutor desde el panel Admin.
@@ -44,7 +48,11 @@ public record AdminUpdateTutorRequest(
     int? PriceCrc,
     string? Bio,
     IReadOnlyList<string>? Subjects,
-    bool? Featured);
+    bool? Featured)
+{
+    /// <summary>Centros educativos (1-5). Si llega, tiene prioridad sobre <c>Institution</c>.</summary>
+    public IReadOnlyList<string>? Institutions { get; init; }
+}
 
 /// <summary>Criterios de búsqueda de tutores del panel Admin.</summary>
 public record AdminTutorSearchCriteria(

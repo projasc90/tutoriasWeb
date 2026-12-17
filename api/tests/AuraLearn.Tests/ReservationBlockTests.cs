@@ -70,7 +70,7 @@ public class ReservationBlockTests
             UserId = tutorUserId ?? TutorUserId,
             Name = "M.Sc. Tutor",
             Credentials = "M.Sc.",
-            Institution = "UCR",
+            Institutions = ["UCR"],
             Bio = "Bio de prueba suficientemente larga.",
             Subjects = ["Cálculo I"],
             PriceCrc = 14500,

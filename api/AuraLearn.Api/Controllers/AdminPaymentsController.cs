@@ -30,7 +30,7 @@ public class AdminPaymentsController(
             r.Slot.Tutor.Name,
             r.Slot.StartAt,
             r.PriceCrc,
-            r.ConfirmationNumber!,
+            r.ConfirmationNumber,
             r.ComprobanteAmountCrc,
             r.ComprobantePhone,
             r.ComprobanteSubmittedAt!.Value)

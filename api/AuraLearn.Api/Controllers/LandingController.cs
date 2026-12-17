@@ -1,4 +1,5 @@
 using AuraLearn.Application.Dto;
+using AuraLearn.Application.Interfaces;
 using AuraLearn.Application.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -11,7 +12,10 @@ namespace AuraLearn.Api.Controllers;
 /// sesión) y edición exclusiva del Admin desde /admin/landing.
 /// </summary>
 [ApiController]
-public class LandingController(LandingContentService service, LandingImageService images) : ControllerBase
+public class LandingController(
+    LandingContentService service,
+    LandingImageService images,
+    IReviewRepository reviews) : ControllerBase
 {
     private Guid GetUserId() =>
         Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)
@@ -22,6 +26,21 @@ public class LandingController(LandingContentService service, LandingImageServic
     [AllowAnonymous] // sin PII: son textos públicos de marketing
     public async Task<ActionResult<LandingContentDto>> Get(CancellationToken ct)
         => Ok(await service.GetAsync(ct));
+
+    /// <summary>
+    /// Calificación real de la plataforma para el badge del hero. Es un dato
+    /// derivado de las reseñas (no editable): el Admin solo decide si se muestra
+    /// (<c>hero.showcase.showRating</c>). Público y cacheado 60 s.
+    /// </summary>
+    [HttpGet("api/landing/rating")]
+    [AllowAnonymous]
+    [ResponseCache(Duration = 60, Location = ResponseCacheLocation.Any)]
+    [ProducesResponseType(typeof(PlatformRatingDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<PlatformRatingDto>> GetRating(CancellationToken ct)
+    {
+        var (average, count) = await reviews.GetPlatformStatsAsync(ct);
+        return Ok(new PlatformRatingDto(average, count));
+    }
 
     /// <summary>Reemplaza el contenido completo (fila única; solo Admin).</summary>
     [HttpPut("api/admin/landing")]

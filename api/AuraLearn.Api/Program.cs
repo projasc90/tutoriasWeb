@@ -215,6 +215,8 @@ builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
 builder.Services.AddScoped<RegisterRequestValidator>();
 builder.Services.AddScoped<GoogleLoginRequestValidator>();
 builder.Services.AddScoped<AuthService>();
+builder.Services.AddScoped<UpdateMyProfileValidator>();
+builder.Services.AddScoped<UserProfileService>();
 
 // Login con Google: el ID token de Firebase se valida contra las llaves públicas
 // del proyecto (Firebase__ProjectId). Se resuelve al arrancar para fallar temprano

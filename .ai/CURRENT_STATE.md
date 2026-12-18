@@ -7,14 +7,14 @@ maxLines: 60
 
 # Estado actual — TutHoras
 
-**Fecha:** 2026-12-16 · **web:** 0.49.0 · **app:** 0.1.2 · **api:** .NET 10 (606 tests)
+**Fecha:** 2026-12-18 · **web:** 0.49.1 · **app:** 0.1.2 · **api:** .NET 10 (606 tests)
 
 ## Componentes
 
 | Componente | Estado |
 |------------|--------|
 | `api/` | Activo. 606 tests (10 omitidos sin `AURALEARN_TEST_POSTGRES`). Multi-institución (`tutors.institutions`) y comprobante sin número opcional. |
-| `web/` | Activo. Filtro «¿De dónde prefieres que el tutor sea egresado?», piso ₡7.000 y hasta 5 centros en perfil/alta. |
+| `web/` | Activo. Directorio sin RSC por tecla (`history.replaceState`), `/tutores/[id]` dedup de `fetchTutor`, filtro de institución y piso ₡7.000. |
 | `app/` | Activo. 49 tests. **Desalineada**: sin cargo de servicio, perfil de estudiante ni multi-institución (API compatible). |
 | `docs/manual/` | Activo. PDF de 46 páginas; falta captura de `/checkout/<id>`. |
 | `portal/` | Reservado. |

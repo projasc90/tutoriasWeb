@@ -10,6 +10,16 @@ maxLines: 90
 Changelog por versión. Clasificación permitida: `feat`, `fix`, `refactor`, `db`, `test`, `docs`.
 > Solo las **4 versiones más recientes**; el histórico (≤ v0.31.0) vive en `.ai/archive/version-changes-historico.md`.
 
+## v0.49.1 — 2026-12-18
+
+- **perf(web):** el directorio `/tutores` ya no invoca el RSC en cada tecla/cambio de filtro.
+  `tutores-directory.tsx` sincroniza la URL con `window.history.replaceState` (History API
+  nativa, integrada al router de Next 16) en lugar de `router.replace`, que disparaba una
+  nueva petición RSC a la Function en cada cambio. Reduce consumo de Fluid Provisioned Memory.
+- **perf(web):** `/tutores/[id]` deduplica `fetchTutor` entre `generateMetadata` y la página
+  con `cache` de React: una sola llamada a `GET /api/tutors/{id}` por request.
+- Gate web: lint 0 errores, `type-check` y `build` OK.
+
 ## v0.49.0 — 2026-12-16 (app 0.1.2)
 
 - **feat(tutores): varias instituciones educativas (1-5).** `Tutor.Institutions` en `text[]`

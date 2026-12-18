@@ -10,9 +10,15 @@ maxLines: 120
 > Máximo 5 entradas. La más reciente arriba con detalle; las anteriores en tabla
 > compacta.
 
-## Sprint actual — Checkout SINPE, multi-institución y mínimo ₡7.000 (0.49.0)
+## Sprint actual — Checkout SINPE, multi-institución y mínimo ₡7.000 (0.49.0 → 0.49.1)
 
-**Periodo:** 2026-12-16 · plan `docs/plans/2026-12-16-checkout-instituciones-minimo/`
+**Periodo:** 2026-12-16/18 · plan `docs/plans/2026-12-16-checkout-instituciones-minimo/`
+
+### 0.49.1 (2026-12-18)
+- **Fix de consumo Vercel:** el directorio usaba `router.replace` por cada tecla del buscador
+  → petición RSC + Function por cambio. Ahora `window.history.replaceState` (GOTCHA-093).
+- `/tutores/[id]`: `cache()` de React deduplica `fetchTutor` entre metadata y página.
+- `api/vercel.json` solo tiene 1 cron diario (`purge` de pizarra, 04:00 UTC).
 
 ### Qué motivó el cambio
 Cuatro peticiones: renombrar el teléfono del emisor en el checkout (y hacer opcional el

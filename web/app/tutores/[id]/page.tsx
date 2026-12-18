@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { cache } from "react";
 import { TutorDetailView } from "@/components/tutor/tutor-detail-view";
 import { fetchTutor } from "@/lib/api";
 import { formatInstitutions } from "@/lib/institutions";
@@ -14,9 +15,13 @@ import { formatInstitutions } from "@/lib/institutions";
  */
 type PageProps = { params: Promise<{ id: string }> };
 
+// `cache` de React deduplica la petición entre `generateMetadata` y la página
+// dentro del mismo request: una sola llamada a `GET /api/tutors/{id}` por visita.
+const getTutor = cache((id: string) => fetchTutor(id));
+
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { id } = await params;
-  const result = await fetchTutor(id);
+  const result = await getTutor(id);
 
   if (!result.ok) {
     return {
@@ -44,7 +49,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 export default async function TutorDetailPage({ params }: PageProps) {
   const { id } = await params;
-  const result = await fetchTutor(id);
+  const result = await getTutor(id);
 
   if (!result.ok) notFound();
 

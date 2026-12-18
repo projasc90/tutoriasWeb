@@ -1263,3 +1263,20 @@ Al añadir detalle al 400 aparecieron **dos** fallos distintos superpuestos:
 - **Regla:** al reemplazar una columna existente, nunca aceptar el orden del scaffolding;
   migrar datos **antes** de borrar la columna vieja y declarar `defaultValue` en el add.
 - **Aprendido en:** 2026-12-16 (v0.49.0).
+
+## GOTCHA-093 — `router.replace` por cada tecla invoca el RSC y consume Function en Vercel
+
+- **Contexto:** `/tutores` sincronizaba la URL de filtros con `router.replace` en un `useEffect`
+  dependiente de `JSON.stringify(filters)`. El buscador actualiza `filters` en cada `onChange`.
+- **Causa:** una ruta dinámica con Server Component que lee `searchParams` no se sirve desde
+  caché; cada `router.replace` pide el payload RSC al servidor y ejecuta la Function de Vercel
+  (Fluid Provisioned Memory). El estado de los filtros ya vive en el cliente: el round-trip no
+  aportaba datos.
+- **Solución:** `window.history.replaceState(null, "", "/tutores" + query)` — History API
+  nativa integrada con el router de Next 16 (sincroniza `usePathname`/`useSearchParams` sin
+  petición RSC). Precedente para cualquier filtro/orden que se refleje en query string.
+  Además, en `/tutores/[id]` se envuelve `fetchTutor` con `cache` de React para deduplicar
+  `generateMetadata` + página.
+- **Regla:** refrescar la URL con `router.replace` es una navegación (network); si el objetivo
+  es solo hacer compartible un estado que ya existe en el cliente, usar `history.replaceState`.
+- **Aprendido en:** 2026-12-18 (v0.49.1).

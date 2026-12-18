@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { MaterialIcon } from "@/components/material-icon";
 import { SiteHeader } from "@/components/landing/site-header";
 import { TutorRating } from "@/components/tutor/tutor-rating";
@@ -23,7 +22,6 @@ export function TutoresDirectory({ initialFilters }: { initialFilters?: FilterSt
   const [filters, setFilters] = useState<FilterState>(initialFilters ?? DEFAULT_FILTERS);
   const [sort, setSort] = useState<SortOption>("rating");
   const [page, setPage] = useState(1);
-  const router = useRouter();
   // La URL solo se reescribe cuando el usuario cambia algo, no al montar.
   const hydrated = useRef(false);
   // Listas de filtros desde la API (ADR-023); el hook ya trae fallback local.
@@ -54,13 +52,19 @@ export function TutoresDirectory({ initialFilters }: { initialFilters?: FilterSt
 
   // Mantiene la URL compartible: `/tutores?query=…&availability=…`. Se omite en
   // el primer render para no reescribir la URL que ya traía los parámetros.
+  //
+  // `history.replaceState` (History API nativa, integrada con el router de Next
+  // 16) cambia la URL y sincroniza `usePathname`/`useSearchParams` **sin** pedir
+  // el payload RSC al servidor. Con `router.replace`, cada tecla del buscador
+  // disparaba una nueva invocación de la Function de `/tutores` (consumo
+  // innecesario de Fluid Provisioned Memory: los filtros ya viven en el cliente).
   useEffect(() => {
     if (!hydrated.current) {
       hydrated.current = true;
       return;
     }
     const query = filtersToQueryString(filters);
-    router.replace(`/tutores${query}`, { scroll: false });
+    window.history.replaceState(null, "", `/tutores${query}`);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [JSON.stringify(filters)]);
 
